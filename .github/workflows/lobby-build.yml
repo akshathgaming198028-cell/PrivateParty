@@ -30,6 +30,14 @@ jobs:
                'Assets/Scenes/Game/PVE_Hyakki*'
           echo "Assets extracted: $(find Lobby/Assets -type f | wc -l)"
 
+      - name: Remove placeholder scripts with invalid C# class names
+        run: |
+          set -e
+          # AssetRipper placeholders with dots in the class name (e.g. "class CsvReader.RecordEnumerator")
+          # do not compile. They are empty stubs, so removing them only drops empty components.
+          grep -rlE '^public class [A-Za-z0-9_]+\.[A-Za-z0-9_.]+ ' Lobby/Assets --include=*.cs | tee /dev/stderr | xargs -r rm -f
+          echo "Removed invalid placeholder scripts."
+
       - name: Build Lobby APK
         uses: game-ci/unity-builder@v4
         env:
