@@ -30,6 +30,19 @@ jobs:
                'Assets/Scenes/Game/PVE_Hyakki*'
           echo "Assets extracted: $(find Lobby/Assets -type f | wc -l)"
 
+      - name: Stage male lobby character meshes and textures for runtime loading
+        run: |
+          set -e
+          mkdir -p Lobby/Assets/Resources/char/tex
+          cp -v Lobby/Assets/Mesh/male_cos_no1_*.asset Lobby/Assets/Resources/char/ || true
+          cp -v Lobby/Assets/Mesh/male_lobby_cos_no1_*.asset Lobby/Assets/Resources/char/ || true
+          cp -v Lobby/Assets/Mesh/male_lobby_undershirt_*.asset Lobby/Assets/Resources/char/ || true
+          cp -v Lobby/Assets/Mesh/male_lobby_short_*.asset Lobby/Assets/Resources/char/ || true
+          for f in Lobby/Assets/Texture2D/male_cos_no1_*_[Dd].png Lobby/Assets/Texture2D/male_lobby_undershirt_*_[Dd].png Lobby/Assets/Texture2D/male_lobby_short_*_[Dd].png; do
+            [ -f "$f" ] && cp -v "$f" Lobby/Assets/Resources/char/tex/ || true
+          done
+          echo "Staged: $(ls Lobby/Assets/Resources/char | wc -l) meshes, $(ls Lobby/Assets/Resources/char/tex | wc -l) textures"
+
       - name: Remove placeholder scripts with invalid C# class names
         run: |
           set -e
