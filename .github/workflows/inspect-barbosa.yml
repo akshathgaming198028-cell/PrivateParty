@@ -46,6 +46,9 @@ jobs:
           DOTNET_ROLL_FORWARD: Major
         run: |
           set -e
+          curl -fL -o "$RUNNER_TEMP/plugins.zip" https://github.com/djkaty/Il2CppInspectorPlugins/releases/latest/download/plugins.zip
+          unzip -q -o "$RUNNER_TEMP/plugins.zip" -d "$RUNNER_TEMP/iinsp"
+          ls "$RUNNER_TEMP/iinsp" | head -30
           ls -la "$RUNNER_TEMP/iinsp" | head -40
           CLI="$RUNNER_TEMP/iinsp/Il2CppInspector"
           chmod +x "$CLI"; test -x "$CLI"; echo "cli: $CLI"
