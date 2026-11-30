@@ -22,13 +22,23 @@ if not dumper:
     sys.exit("Il2CppDumper not found")
 exe = dumper[0]
 cmd = ["dotnet", exe, il2cpp, meta, dump] if exe.endswith(".dll") else [exe, il2cpp, meta, dump]
-# Il2CppDumper asks for the Unity version when it cannot detect it.
-subprocess.run(cmd, input="5.6.3f1\n", text=True, check=False)
+# Il2CppDumper asks for the Unity version when it cannot detect it. The engine
+# version is not readable from the APK, so try likely candidates until one works.
+CANDIDATES = ["2018.3.0f2", "2018.4.36f1", "2019.4.41f2", "5.6.3f1"]
+dlls = []
+for version in CANDIDATES:
+    shutil.rmtree(dump, ignore_errors=True)
+    os.makedirs(dump, exist_ok=True)
+    print("Trying Unity version", version, flush=True)
+    subprocess.run(cmd, input=version + "\n", text=True, check=False)
+    dlls = glob.glob(os.path.join(dump, "**", "*.dll"), recursive=True)
+    if dlls:
+        print("Success with", version)
+        break
 
-dlls = glob.glob(os.path.join(dump, "**", "*.dll"), recursive=True)
 print("Recovered DLLs:", [os.path.basename(d) for d in dlls])
 if not dlls:
-    sys.exit("No DLLs recovered")
+    sys.exit("No DLLs recovered for any candidate version")
 
 src = os.path.join(out, "csharp")
 for dll in dlls:
