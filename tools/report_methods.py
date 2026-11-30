@@ -29,7 +29,7 @@ def main(src, dst):
     walk(data, "")
     with open(dst, "w") as f:
         f.write("matches: %d\n" % len(hits))
-        for path, flat in hits[:400]:
+        for path, flat in hits:
             f.write(path[:160] + "\n    " + json.dumps(flat)[:400] + "\n")
     print("matches", len(hits))
 
