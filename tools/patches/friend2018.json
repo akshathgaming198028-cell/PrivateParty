@@ -1,0 +1,11 @@
+{
+  "source_asset": "2018-OFFLINE.apk",
+  "output_name": "PrivateParty-2018-patched.apk",
+  "patches": [
+    {"name": "Demo.InitBuglySDK",             "rva": "0x14E1B84", "kind": "void"},
+    {"name": "BuglyAgent.InitBuglyAgent",     "rva": "0x14D8608", "kind": "void"},
+    {"name": "GameStartup.InitBuglySDK",      "rva": "0x8F8F68",  "kind": "void"},
+    {"name": "AppsFlyerMgr.trackEventLogin",  "rva": "0x18CE724", "kind": "void"},
+    {"name": "UILobbyAdsController.onAdsClicked", "rva": "0x123626C", "kind": "void"}
+  ]
+}
