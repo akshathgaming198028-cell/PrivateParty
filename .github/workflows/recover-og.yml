@@ -1,0 +1,47 @@
+name: Recover C# from original APK
+
+on:
+  workflow_dispatch:
+
+jobs:
+  recover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Install ILSpy CLI
+        run: dotnet tool install -g ilspycmd && echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
+
+      - name: Fetch Il2CppDumper
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          gh api repos/Perfare/Il2CppDumper/releases/latest --jq '.assets[].name'
+          URL=$(gh api repos/Perfare/Il2CppDumper/releases/latest --jq '.assets[] | select(.name | test("net.*\\.zip$"; "i")) | .browser_download_url' | head -1)
+          echo "Using $URL"
+          curl -fsSL "$URL" -o il2cppdumper.zip
+          mkdir -p tools/Il2CppDumper && unzip -q il2cppdumper.zip -d tools/Il2CppDumper
+
+      - name: Fetch original APK from the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          ID=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | .assets[] | select(.name=="OG.Reference.apk") | .id' | head -1)
+          gh api "repos/$GITHUB_REPOSITORY/releases/assets/$ID" -H "Accept: application/octet-stream" > "$RUNNER_TEMP/OG.Reference.apk"
+          ls -la "$RUNNER_TEMP/OG.Reference.apk"
+
+      - name: Recover readable C#
+        run: python3 tools/recover_og.py "$RUNNER_TEMP/OG.Reference.apk" "$RUNNER_TEMP/recovered"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OG-decompiled-csharp
+          path: ${{ runner.temp }}/recovered/OG-decompiled-csharp.zip
+          retention-days: 30
