@@ -1,0 +1,55 @@
+name: Build Lobby (Mono ARMv7, tablet test)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'Lobby/**'
+      - '.github/workflows/lobby-build.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch project zip from the work release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release download work --repo "$GITHUB_REPOSITORY" --pattern PartyProject.zip --dir "$RUNNER_TEMP"
+
+      - name: Extract only the assets the lobby needs
+        run: |
+          set -e
+          unzip -q "$RUNNER_TEMP/PartyProject.zip" \
+            'Assets/Resources.meta' \
+            'Assets/Resources/audio.meta' \
+            'Assets/Resources/audio/ui/*' \
+            'Assets/Resources/audio/bgm/BGM_UI_Lobby.ogg*' \
+            -d Lobby
+          find Lobby/Assets -type f | wc -l
+
+      - name: Build Lobby APK
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: Lobby
+          unityVersion: 2019.4.41f2
+          targetPlatform: Android
+          buildMethod: CIBuild.Build
+          versioning: None
+          androidKeystoreBase64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          androidKeystorePass: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          androidKeyaliasName: ${{ secrets.ANDROID_KEYALIAS_NAME }}
+          androidKeyaliasPass: ${{ secrets.ANDROID_KEYALIAS_PASS }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PrivateParty-Lobby-APK
+          path: Lobby/Build/*.apk
+          retention-days: 14

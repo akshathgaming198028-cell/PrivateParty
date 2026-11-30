@@ -1,0 +1,11 @@
+Lobby/Library/
+Lobby/Temp/
+Lobby/Logs/
+Lobby/Obj/
+Lobby/Build/
+Lobby/UserSettings/
+Lobby/Assets/Resources/
+Lobby/Assets/Scenes/
+*.zip
+*.apk
+*.xapk
