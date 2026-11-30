@@ -37,6 +37,10 @@ jobs:
           # do not compile. They are empty stubs, so removing them only drops empty components.
           grep -rlE '^public class [A-Za-z0-9_]+\.[A-Za-z0-9_.]+ ' Lobby/Assets --include=*.cs | tee /dev/stderr | xargs -r rm -f
           echo "Removed invalid placeholder scripts."
+          # Placeholder copies of Unity's own namespaces (UnityEngine.UI, UnityEngine.Networking...)
+          # shadow the real engine classes. The real engine provides them, so drop the stubs.
+          rm -rf Lobby/Assets/Scripts/UnityEngine.*
+          echo "Removed placeholder engine namespaces."
 
       - name: Build Lobby APK
         uses: game-ci/unity-builder@v4
