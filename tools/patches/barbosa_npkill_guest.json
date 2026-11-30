@@ -1,0 +1,9 @@
+{
+  "source_asset": "NP-kills-Barbosa.apk",
+  "output_name": "Barbosa-npkill-guest.apk",
+  "xor": 75,
+  "note": "Guest button branches to the offline login handler, applied on top of the NP signature-kill build. Code offsets verified identical to the original.",
+  "patches": [
+    {"name": "UILoginController_OnBtnGuestLogin -> OnBtnLoginOfflineClick", "rva": "0xC6D42C", "kind": "bytes", "hex": "54feffea"}
+  ]
+}
