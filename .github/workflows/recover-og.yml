@@ -8,6 +8,9 @@ on:
         required: false
         default: '2018-OFFLINE.apk'
 
+permissions:
+  contents: write
+
 jobs:
   recover:
     runs-on: ubuntu-latest
@@ -67,3 +70,11 @@ jobs:
           name: OG-decompiled-csharp
           path: ${{ runner.temp }}/recovered/OG-decompiled-csharp.zip
           retention-days: 30
+
+      - name: Publish recovered C# to the work release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          gh release upload work "$RUNNER_TEMP/recovered/OG-decompiled-csharp.zip" --repo "$GITHUB_REPOSITORY" --clobber
+          echo "Uploaded OG-decompiled-csharp.zip to release work"
