@@ -3,10 +3,10 @@ name: Clone 1.39 as a separate app
 on:
   workflow_dispatch:
     inputs:
-      source:
-        description: 'xapk on the work release'
+      source_url:
+        description: 'Direct download URL of the xapk'
         required: false
-        default: 'OG.reference.xapk'
+        default: 'https://github.com/akshathgaming198028-cell/PrivateParty/releases/download/TheAbsolutOG/OG.reference.xapk'
       new_package:
         description: 'New package name, exactly 18 characters'
         required: false
@@ -22,15 +22,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Fetch the xapk from the work release
+      - name: Download the xapk
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
-          SRC="${{ github.event.inputs.source || 'OG.reference.xapk' }}"
-          ID=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq ".[] | .assets[] | select(.name==\"$SRC\") | .id" | head -1)
-          test -n "$ID"
-          gh api "repos/$GITHUB_REPOSITORY/releases/assets/$ID" -H "Accept: application/octet-stream" > "$RUNNER_TEMP/src.xapk"
+          URL="${{ github.event.inputs.source_url || 'https://github.com/akshathgaming198028-cell/PrivateParty/releases/download/TheAbsolutOG/OG.reference.xapk' }}"
+          curl -fL --retry 3 -o "$RUNNER_TEMP/src.xapk" "$URL"
+          ls -la "$RUNNER_TEMP/src.xapk"
           mkdir -p "$RUNNER_TEMP/xapk" && unzip -q -o "$RUNNER_TEMP/src.xapk" -d "$RUNNER_TEMP/xapk"
           ls -la "$RUNNER_TEMP/xapk" "$RUNNER_TEMP/xapk/Android/Obb"/*
 
