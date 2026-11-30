@@ -39,7 +39,7 @@ jobs:
           URL=$(gh api repos/SamboyCoding/Cpp2IL/releases/latest --jq '.assets[] | select(.name | test("linux"; "i")) | .browser_download_url' | head -1)
           echo "Cpp2IL url: $URL"
           if [ -n "$URL" ]; then
-            curl -fsSL "$URL" -o cpp2il.zip && mkdir -p tools/Cpp2IL && unzip -q cpp2il.zip -d tools/Cpp2IL
+            mkdir -p tools/Cpp2IL && curl -fsSL "$URL" -o tools/Cpp2IL/Cpp2IL && chmod +x tools/Cpp2IL/Cpp2IL
           fi
           exit 0
 
