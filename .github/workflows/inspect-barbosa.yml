@@ -51,7 +51,7 @@ jobs:
           chmod +x "$CLI"; test -x "$CLI"; echo "cli: $CLI"
           $CLI --help 2>&1 | head -80 || true
           OUT="$RUNNER_TEMP/out"; mkdir -p "$OUT"
-          $CLI -i "$RUNNER_TEMP/ex/lib/armeabi-v7a/libil2cpp.so" -m "$RUNNER_TEMP/ex/assets/bin/Data/Managed/Metadata/global-metadata.dat" -o "$OUT" 2>&1 | tail -60 || true
+          $CLI -i "$RUNNER_TEMP/ex/lib/armeabi-v7a/libil2cpp.so" -m "$RUNNER_TEMP/ex/assets/bin/Data/Managed/Metadata/global-metadata.dat" -c "$OUT/types.cs" -o "$OUT/metadata.json" -p "$OUT/il2cpp.py" -d "$OUT/dll" > "$OUT/run.log" 2>&1; echo "exit=$?"; tail -40 "$OUT/run.log"; ls -la "$OUT"
           find "$OUT" -maxdepth 3 -type f | head -40 || true
           tar -czf "$RUNNER_TEMP/inspector-out.tgz" -C "$OUT" . 2>/dev/null || true
           ls -la "$RUNNER_TEMP/inspector-out.tgz" 2>/dev/null || echo "no output"
