@@ -30,6 +30,19 @@ jobs:
           curl -fsSL "$URL" -o il2cppdumper.zip
           mkdir -p tools/Il2CppDumper && unzip -q il2cppdumper.zip -d tools/Il2CppDumper
 
+      - name: Fetch Cpp2IL (fallback)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set +e
+          gh api repos/SamboyCoding/Cpp2IL/releases/latest --jq '.assets[].name'
+          URL=$(gh api repos/SamboyCoding/Cpp2IL/releases/latest --jq '.assets[] | select(.name | test("linux"; "i")) | .browser_download_url' | head -1)
+          echo "Cpp2IL url: $URL"
+          if [ -n "$URL" ]; then
+            curl -fsSL "$URL" -o cpp2il.zip && mkdir -p tools/Cpp2IL && unzip -q cpp2il.zip -d tools/Cpp2IL
+          fi
+          exit 0
+
       - name: Fetch original APK from the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
