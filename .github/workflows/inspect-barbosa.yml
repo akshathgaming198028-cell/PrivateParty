@@ -35,7 +35,7 @@ jobs:
       - name: Build Il2CppInspector from source
         run: |
           set -e
-          git clone --depth 1 https://github.com/djkaty/Il2CppInspector.git "$RUNNER_TEMP/il2i"
+          git clone --depth 1 --recurse-submodules --shallow-submodules https://github.com/djkaty/Il2CppInspector.git "$RUNNER_TEMP/il2i"
           CSPROJ=$(find "$RUNNER_TEMP/il2i" -name '*.csproj' | grep -i 'cli' | head -1)
           echo "project: $CSPROJ"
           dotnet publish "$CSPROJ" -c Release -o "$RUNNER_TEMP/iinsp"
