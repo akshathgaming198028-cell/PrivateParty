@@ -45,9 +45,8 @@ jobs:
         run: |
           set -e
           ls -la "$RUNNER_TEMP/iinsp" | head -40
-          DLL=$(find "$RUNNER_TEMP/iinsp" -maxdepth 1 -name "Il2CppInspector*.dll" | grep -v -i "common\|bin2" | head -1)
-          echo "dll: $DLL"; test -n "$DLL"
-          CLI="dotnet $DLL"
+          CLI="$RUNNER_TEMP/iinsp/Il2CppInspector"
+          chmod +x "$CLI"; test -x "$CLI"; echo "cli: $CLI"
           $CLI --help 2>&1 | head -80 || true
           OUT="$RUNNER_TEMP/out"; mkdir -p "$OUT"
           $CLI -i "$RUNNER_TEMP/ex/lib/armeabi-v7a/libil2cpp.so" -m "$RUNNER_TEMP/ex/assets/bin/Data/Managed/Metadata/global-metadata.dat" -o "$OUT" 2>&1 | tail -60 || true
