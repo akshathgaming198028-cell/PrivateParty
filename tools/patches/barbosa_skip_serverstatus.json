@@ -1,0 +1,9 @@
+{
+  "source_asset": "OG.Reference.apk",
+  "output_name": "Barbosa-skip-serverstatus.apk",
+  "xor": 75,
+  "note": "Isolated test: login server-status request returns immediately (void stub). No other change.",
+  "patches": [
+    {"name": "UIModelLogin_RequestServerStatus -> return", "rva": "0xF53BE4", "kind": "void"}
+  ]
+}
