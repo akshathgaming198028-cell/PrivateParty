@@ -1,0 +1,9 @@
+{
+  "source_asset": "OG.Reference.apk",
+  "output_name": "Barbosa-offline-test.apk",
+  "xor": 75,
+  "note": "Guest button handler branches to the offline login handler (plain bytes below, XOR-encoded when written).",
+  "patches": [
+    {"name": "UILoginController_OnBtnGuestLogin -> OnBtnLoginOfflineClick", "rva": "0xC6D42C", "kind": "bytes", "hex": "54feffea"}
+  ]
+}

@@ -19,17 +19,25 @@ def vaddr_to_offset(so, va):
 
 def main(src, dst, spec_path):
     spec = json.load(open(spec_path))
+    xor = spec.get("xor")  # some builds store the code section XOR-encoded in the file
     zin = zipfile.ZipFile(src)
     so = bytearray(zin.read(LIB))
     for p in spec["patches"]:
         va = int(p["rva"], 16)
         off = vaddr_to_offset(so, va)
-        stub = STUBS[p["kind"]]
+        if p["kind"] == "bytes":
+            stub = bytes.fromhex(p["hex"])
+        else:
+            stub = STUBS[p["kind"]]
+        if xor is not None:
+            stub = bytes(b ^ xor for b in stub)
         before = bytes(so[off:off + len(stub)])
         so[off:off + len(stub)] = stub
         print("patched %-32s rva=%s off=%x was=%s" % (p["name"], p["rva"], off, before.hex(" ")))
     with zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED) as zout:
         for item in zin.infolist():
+            if item.filename.startswith("META-INF/") and item.filename.endswith((".SF", ".RSA", ".DSA", ".EC", "MANIFEST.MF")):
+                continue  # old signature: the output is re-signed by the workflow
             data = bytes(so) if item.filename == LIB else zin.read(item.filename)
             zout.writestr(item, data, compress_type=zipfile.ZIP_STORED if item.filename.endswith((".so", ".arsc")) else zipfile.ZIP_DEFLATED)
     print("wrote", dst)
