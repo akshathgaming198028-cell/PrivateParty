@@ -31,6 +31,21 @@ jobs:
           echo "Assets extracted: $(find Lobby/Assets -type f | wc -l)"
           cat Lobby/ProjectSettings/ProjectVersion.txt
 
+      - name: Pick a Unity 5.6.3f1 Android image from Docker Hub
+        id: img
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request
+          url = "https://hub.docker.com/v2/repositories/unityci/editor/tags?page_size=100&name=5.6.3f1"
+          tags = [t["name"] for t in json.load(urllib.request.urlopen(url, timeout=60)).get("results", [])]
+          print("5.6.3f1 tags:", tags)
+          android = sorted([t for t in tags if "android" in t and "5.6.3f1" in t])
+          image = "unityci/editor:" + (android[-1] if android else "ubuntu-5.6.3f1-android-3")
+          print("Using", image)
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              f.write("image=" + image + "\n")
+          PY
+
       - name: Build Lobby APK
         uses: game-ci/unity-builder@v4
         env:
@@ -40,6 +55,7 @@ jobs:
         with:
           projectPath: Lobby
           unityVersion: 5.6.3f1
+          customImage: ${{ steps.img.outputs.image }}
           targetPlatform: Android
           buildMethod: CIBuild.Build
           versioning: None
