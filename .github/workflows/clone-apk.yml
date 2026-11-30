@@ -1,0 +1,75 @@
+name: Clone 1.39 as a separate app
+
+on:
+  workflow_dispatch:
+    inputs:
+      source:
+        description: 'xapk on the work release'
+        required: false
+        default: 'OG.reference.xapk'
+      new_package:
+        description: 'New package name, exactly 18 characters'
+        required: false
+        default: 'com.privpty.lobby1'
+
+permissions:
+  contents: write
+
+jobs:
+  clone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch the xapk from the work release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          SRC="${{ github.event.inputs.source || 'OG.reference.xapk' }}"
+          ID=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq ".[] | .assets[] | select(.name==\"$SRC\") | .id" | head -1)
+          test -n "$ID"
+          gh api "repos/$GITHUB_REPOSITORY/releases/assets/$ID" -H "Accept: application/octet-stream" > "$RUNNER_TEMP/src.xapk"
+          mkdir -p "$RUNNER_TEMP/xapk" && unzip -q -o "$RUNNER_TEMP/src.xapk" -d "$RUNNER_TEMP/xapk"
+          ls -la "$RUNNER_TEMP/xapk" "$RUNNER_TEMP/xapk/Android/Obb"/*
+
+      - name: Clone the base APK under the new package and rename the OBB
+        run: |
+          set -e
+          NEW="${{ github.event.inputs.new_package || 'com.privpty.lobby1' }}"
+          python3 tools/clone_package.py "$RUNNER_TEMP/xapk/base.apk" "$RUNNER_TEMP/clone.apk" "$NEW"
+          OBB=$(ls "$RUNNER_TEMP"/xapk/Android/Obb/*/*.obb | head -1)
+          NAME=$(basename "$OBB")                          # main.<ver>.com.dts.freefireth.obb
+          NEWNAME=$(echo "$NAME" | sed "s/com\.dts\.freefireth/$NEW/")
+          cp "$OBB" "$RUNNER_TEMP/$NEWNAME"
+          echo "OBB_NAME=$NEWNAME" >> "$GITHUB_ENV"
+          echo "APP_NAME=PrivateParty-139-clone.apk" >> "$GITHUB_ENV"
+          echo "NEW=$NEW" >> "$GITHUB_ENV"
+
+      - name: Sign (v1 JAR signature, debug key) and page-align
+        run: |
+          set -e
+          keytool -genkeypair -keystore "$RUNNER_TEMP/debug.jks" -storepass android -keypass android \
+            -alias debug -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=PrivateParty" -noprompt
+          cp "$RUNNER_TEMP/clone.apk" "$RUNNER_TEMP/signed.apk"
+          jarsigner -keystore "$RUNNER_TEMP/debug.jks" -storepass android -keypass android \
+            -sigalg SHA256withRSA -digestalg SHA-256 "$RUNNER_TEMP/signed.apk" debug
+          jarsigner -verify "$RUNNER_TEMP/signed.apk" | grep -q "jar verified"
+          python3 tools/align_apk.py "$RUNNER_TEMP/signed.apk" "$RUNNER_TEMP/$APP_NAME"
+          ls -la "$RUNNER_TEMP/$APP_NAME"
+
+      - name: Publish to the work release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          gh release upload work "$RUNNER_TEMP/$APP_NAME" --repo "$GITHUB_REPOSITORY" --clobber
+          gh release upload work "$RUNNER_TEMP/$OBB_NAME" --repo "$GITHUB_REPOSITORY" --clobber
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: clone-139
+          path: |
+            ${{ runner.temp }}/${{ env.APP_NAME }}
+          retention-days: 14
