@@ -23,7 +23,7 @@ jobs:
       - name: Extract original project assets (no battle or map scenes)
         run: |
           set -e
-          unzip -q "$RUNNER_TEMP/PartyProject.zip" -d Lobby \
+          unzip -q -o "$RUNNER_TEMP/PartyProject.zip" -d Lobby \
             -x 'Assets/Scenes/Game/BattleSplitScenes/*' \
                'Assets/Scenes/Game/PVP_Azores*' \
                'Assets/Scenes/Game/PVP_Paradise*' \
