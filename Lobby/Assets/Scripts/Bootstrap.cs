@@ -2,14 +2,20 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
-// Offline-only flow: Loading -> Login (guest) -> Lobby -> fake matchmaking (10 s) -> waiting island (45 s).
-// Everything is built in code so the scene file stays tiny. No network calls anywhere.
+// Offline flow on top of the ORIGINAL scenes from the zip:
+// Loading -> FrontEnd (snow lobby, real 3D scene) -> login (guest) -> lobby
+// -> exit dialog -> fake matchmaking (10 s) -> PVP_WaitingIsland (real scene, 45 s countdown).
+// Menus are drawn with uGUI for now. The NGUI buttons/labels need the recovered code (later).
+// No network calls anywhere.
 public class Bootstrap : MonoBehaviour
 {
     const string GuestKey = "pp_guest_id";
-    const float LoadingSeconds = 2.5f;
+    const string FrontEndScene = "FrontEnd";
+    const string IslandScene = "PVP_WaitingIsland";
+    const float LoadingMin = 2.5f;
     const float MatchmakingSeconds = 10f;
     const float IslandSeconds = 45f;
 
@@ -19,11 +25,8 @@ public class Bootstrap : MonoBehaviour
     Font font;
     AudioSource sfx;
     AudioSource bgm;
-    GameObject loadingPanel;
-    GameObject loginPanel;
-    GameObject lobbyPanel;
-    GameObject matchPanel;
-    GameObject islandPanel;
+    Image background;
+    GameObject loadingPanel, loginPanel, lobbyPanel, exitPanel, matchPanel, islandPanel;
     Text loadingText;
     Image loadingFill;
     Text lobbyInfo;
@@ -33,12 +36,15 @@ public class Bootstrap : MonoBehaviour
     Text islandText;
     int modeIndex;
     string guestId;
+    string loadedSceneName;
 
     void Start()
     {
-        Screen.orientation = ScreenOrientation.Portrait;
+        Screen.orientation = ScreenOrientation.AutoRotation;
         Application.runInBackground = false;
-        font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+        font = Resources.Load<Font>("font/OpenSans-Regular");
+        if (font == null) font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+
         sfx = gameObject.AddComponent<AudioSource>();
         bgm = gameObject.AddComponent<AudioSource>();
         bgm.loop = true;
@@ -51,16 +57,35 @@ public class Bootstrap : MonoBehaviour
 
     IEnumerator RunFlow()
     {
+        // Load the real lobby scene additively while the loading bar runs.
+        var load = SceneManager.LoadSceneAsync(FrontEndScene, LoadSceneMode.Additive);
         float t = 0f;
-        while (t < LoadingSeconds)
+        while (t < LoadingMin || !load.isDone)
         {
             t += Time.deltaTime;
-            float p = Mathf.Clamp01(t / LoadingSeconds);
+            float p = Mathf.Clamp01(Mathf.Min(t / LoadingMin, load.progress / 0.9f));
             if (loadingFill != null) loadingFill.fillAmount = p;
             if (loadingText != null) loadingText.text = "Loading " + Mathf.RoundToInt(p * 100f) + "%";
             yield return null;
         }
+        loadedSceneName = FrontEndScene;
+        DisableBootCameras();
+        SetBackgroundVisible(false);
+        PlayBgm("audio/bgm/BGM_UI_Lobby");
         ShowOnly(loginPanel);
+    }
+
+    void DisableBootCameras()
+    {
+        foreach (var cam in FindObjectsOfType<Camera>())
+        {
+            if (cam.gameObject.scene.name == "Boot") cam.enabled = false;
+        }
+    }
+
+    void SetBackgroundVisible(bool on)
+    {
+        if (background != null) background.color = on ? new Color(0.05f, 0.07f, 0.12f, 1f) : Color.clear;
     }
 
     void BuildCanvas()
@@ -71,7 +96,7 @@ public class Bootstrap : MonoBehaviour
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         var scaler = canvasGo.GetComponent<CanvasScaler>();
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        scaler.referenceResolution = new Vector2(1080, 1920);
+        scaler.referenceResolution = new Vector2(1920, 1080);
         scaler.matchWidthOrHeight = 0.5f;
 
         if (FindObjectOfType<EventSystem>() == null)
@@ -80,14 +105,13 @@ public class Bootstrap : MonoBehaviour
             es.transform.SetParent(transform, false);
         }
 
-        var background = CreatePanel(canvasGo.transform, "Background", new Color(0.05f, 0.07f, 0.12f, 1f));
-
+        background = CreatePanel(canvasGo.transform, "Background", new Color(0.05f, 0.07f, 0.12f, 1f)).GetComponent<Image>();
         loadingPanel = BuildLoading(canvasGo.transform);
         loginPanel = BuildLogin(canvasGo.transform);
         lobbyPanel = BuildLobby(canvasGo.transform);
+        exitPanel = BuildExitDialog(canvasGo.transform);
         matchPanel = BuildMatchmaking(canvasGo.transform);
         islandPanel = BuildIsland(canvasGo.transform);
-        background.transform.SetAsFirstSibling();
     }
 
     // ---- Screens ----
@@ -95,17 +119,11 @@ public class Bootstrap : MonoBehaviour
     GameObject BuildLoading(Transform parent)
     {
         var panel = CreatePanel(parent, "Loading", Color.clear);
-        var title = CreateText(panel.transform, "Private Party", 72, new Vector2(0, 260));
-        title.alignment = TextAnchor.MiddleCenter;
-        loadingText = CreateText(panel.transform, "Loading 0%", 36, new Vector2(0, -60));
-        loadingText.alignment = TextAnchor.MiddleCenter;
+        CreateText(panel.transform, "Private Party", 80, new Vector2(0, 300), TextAnchor.MiddleCenter);
+        loadingText = CreateText(panel.transform, "Loading 0%", 36, new Vector2(0, -60), TextAnchor.MiddleCenter);
 
         var barBg = CreatePanel(panel.transform, "BarBg", new Color(1f, 1f, 1f, 0.15f));
-        var barRt = barBg.GetComponent<RectTransform>();
-        barRt.anchorMin = new Vector2(0.5f, 0.5f);
-        barRt.anchorMax = new Vector2(0.5f, 0.5f);
-        barRt.sizeDelta = new Vector2(600, 24);
-        barRt.anchoredPosition = new Vector2(0, -120);
+        SetCenter(barBg, new Vector2(800, 26), new Vector2(0, -130));
 
         var fillGo = new GameObject("Fill", typeof(Image));
         fillGo.transform.SetParent(barBg.transform, false);
@@ -114,28 +132,21 @@ public class Bootstrap : MonoBehaviour
         loadingFill.fillMethod = Image.FillMethod.Horizontal;
         loadingFill.color = new Color(1f, 0.8f, 0.2f, 1f);
         loadingFill.fillAmount = 0f;
-        var fillRt = fillGo.GetComponent<RectTransform>();
-        fillRt.anchorMin = Vector2.zero;
-        fillRt.anchorMax = Vector2.one;
-        fillRt.offsetMin = Vector2.zero;
-        fillRt.offsetMax = Vector2.zero;
+        StretchFull(fillGo);
         return panel;
     }
 
     GameObject BuildLogin(Transform parent)
     {
         var panel = CreatePanel(parent, "Login", Color.clear);
-        var title = CreateText(panel.transform, "Private Party", 72, new Vector2(0, 260));
-        title.alignment = TextAnchor.MiddleCenter;
-        var sub = CreateText(panel.transform, "Offline. No account needed.", 32, new Vector2(0, 170));
-        sub.alignment = TextAnchor.MiddleCenter;
-        CreateButton(panel.transform, "Play as Guest", new Vector2(0, -60), new Vector2(560, 120), () =>
+        CreateText(panel.transform, "Private Party", 80, new Vector2(0, 300), TextAnchor.MiddleCenter);
+        CreateText(panel.transform, "Offline. No account needed.", 34, new Vector2(0, 200), TextAnchor.MiddleCenter);
+        CreateButton(panel.transform, "Play as Guest", new Vector2(0, -60), new Vector2(640, 130), () =>
         {
             EnsureGuest();
             PlaySfx("audio/ui/SFX_UI_Confirm");
-            RefreshLobbyInfo();
+            if (lobbyInfo != null) lobbyInfo.text = "Guest: " + guestId;
             ShowOnly(lobbyPanel);
-            PlayBgm("audio/bgm/BGM_UI_Lobby");
         }, null);
         return panel;
     }
@@ -143,60 +154,58 @@ public class Bootstrap : MonoBehaviour
     GameObject BuildLobby(Transform parent)
     {
         var panel = CreatePanel(parent, "Lobby", Color.clear);
-        var title = CreateText(panel.transform, "Lobby", 56, new Vector2(0, 700));
-        title.alignment = TextAnchor.MiddleCenter;
-        lobbyInfo = CreateText(panel.transform, "", 30, new Vector2(0, 620));
-        lobbyInfo.alignment = TextAnchor.MiddleCenter;
+        lobbyInfo = CreateText(panel.transform, "", 30, new Vector2(0, 460), TextAnchor.MiddleCenter);
 
-        // Adam placeholder until the character is added in the next build.
-        var adam = CreatePanel(panel.transform, "AdamPlaceholder", new Color(1f, 1f, 1f, 0.08f));
-        var adamRt = adam.GetComponent<RectTransform>();
-        adamRt.anchorMin = adamRt.anchorMax = new Vector2(0.5f, 0.5f);
-        adamRt.sizeDelta = new Vector2(420, 620);
-        adamRt.anchoredPosition = new Vector2(0, 120);
-        var adamText = CreateText(adam.transform, "Adam", 40, Vector2.zero);
-        adamText.alignment = TextAnchor.MiddleCenter;
+        modeText = CreateText(panel.transform, Modes[modeIndex], 44, new Vector2(0, -320), TextAnchor.MiddleCenter);
+        CreateButton(panel.transform, "<", new Vector2(-380, -320), new Vector2(120, 120), () => CycleMode(-1), null);
+        CreateButton(panel.transform, ">", new Vector2(380, -320), new Vector2(120, 120), () => CycleMode(1), null);
 
-        modeText = CreateText(panel.transform, Modes[modeIndex], 44, new Vector2(0, -330));
-        modeText.alignment = TextAnchor.MiddleCenter;
-        CreateButton(panel.transform, "<", new Vector2(-300, -330), new Vector2(110, 110), () => CycleMode(-1), null);
-        CreateButton(panel.transform, ">", new Vector2(300, -330), new Vector2(110, 110), () => CycleMode(1), null);
-
-        CreateButton(panel.transform, "Match", new Vector2(0, -520), new Vector2(560, 150), StartMatchmaking, null);
-        CreateButton(panel.transform, "Exit", new Vector2(0, -700), new Vector2(360, 110), () =>
+        CreateButton(panel.transform, "Match", new Vector2(0, -470), new Vector2(640, 150), StartMatchmaking, null);
+        CreateButton(panel.transform, "Exit", new Vector2(0, -650), new Vector2(360, 110), () =>
         {
             PlaySfx("audio/ui/SFX_UI_Button_Exit");
+            ShowExitDialog(true);
+        }, null);
+        return panel;
+    }
+
+    GameObject BuildExitDialog(Transform parent)
+    {
+        var panel = CreatePanel(parent, "ExitDialog", new Color(0f, 0f, 0f, 0.7f));
+        var box = CreatePanel(panel.transform, "Box", new Color(0.12f, 0.14f, 0.2f, 1f));
+        SetCenter(box, new Vector2(760, 420), Vector2.zero);
+        CreateText(box.transform, "Quit Private Party?", 50, new Vector2(0, 90), TextAnchor.MiddleCenter);
+        CreateButton(box.transform, "Yes", new Vector2(-180, -120), new Vector2(280, 120), () =>
+        {
+            PlaySfx("audio/ui/SFX_UI_Confirm");
             Application.Quit();
         }, null);
+        CreateButton(box.transform, "No", new Vector2(180, -120), new Vector2(280, 120), () =>
+        {
+            PlaySfx("audio/ui/SFX_UI_Cancle");
+            ShowExitDialog(false);
+        }, null);
+        panel.SetActive(false);
         return panel;
     }
 
     GameObject BuildMatchmaking(Transform parent)
     {
         var panel = CreatePanel(parent, "Matchmaking", Color.clear);
-        var title = CreateText(panel.transform, "Finding players...", 52, new Vector2(0, 500));
-        title.alignment = TextAnchor.MiddleCenter;
-        matchText = CreateText(panel.transform, "", 36, new Vector2(0, 380));
-        matchText.alignment = TextAnchor.MiddleCenter;
-        matchPlayers = CreateText(panel.transform, "", 34, new Vector2(0, 0));
-        matchPlayers.alignment = TextAnchor.UpperCenter;
-        matchPlayers.rectTransform.sizeDelta = new Vector2(900, 800);
-        CreateButton(panel.transform, "Cancel", new Vector2(0, -700), new Vector2(360, 110), CancelMatchmaking, null);
+        CreateText(panel.transform, "Finding players...", 52, new Vector2(0, 420), TextAnchor.MiddleCenter);
+        matchText = CreateText(panel.transform, "", 36, new Vector2(0, 330), TextAnchor.MiddleCenter);
+        matchPlayers = CreateText(panel.transform, "", 34, new Vector2(0, -60), TextAnchor.UpperCenter);
+        matchPlayers.rectTransform.sizeDelta = new Vector2(900, 700);
+        CreateButton(panel.transform, "Cancel", new Vector2(0, -470), new Vector2(360, 110), CancelMatchmaking, null);
         return panel;
     }
 
     GameObject BuildIsland(Transform parent)
     {
         var panel = CreatePanel(parent, "Island", Color.clear);
-        var title = CreateText(panel.transform, "Waiting Island", 56, new Vector2(0, 500));
-        title.alignment = TextAnchor.MiddleCenter;
-        islandText = CreateText(panel.transform, "", 40, new Vector2(0, 0));
-        islandText.alignment = TextAnchor.MiddleCenter;
-        CreateButton(panel.transform, "Back to Lobby", new Vector2(0, -700), new Vector2(560, 120), () =>
-        {
-            PlaySfx("audio/ui/SFX_UI_Button_Hall");
-            ShowOnly(lobbyPanel);
-        }, null);
+        islandText = CreateText(panel.transform, "", 40, new Vector2(0, 360), TextAnchor.MiddleCenter);
+        islandText.rectTransform.sizeDelta = new Vector2(1000, 300);
+        CreateButton(panel.transform, "Back to Lobby", new Vector2(0, -470), new Vector2(560, 120), BackToLobby, null);
         return panel;
     }
 
@@ -221,9 +230,9 @@ public class Bootstrap : MonoBehaviour
         }
     }
 
-    void RefreshLobbyInfo()
+    void ShowExitDialog(bool on)
     {
-        if (lobbyInfo != null) lobbyInfo.text = "Guest: " + (guestId ?? "guest");
+        if (exitPanel != null) exitPanel.SetActive(on);
     }
 
     void CycleMode(int step)
@@ -254,24 +263,54 @@ public class Bootstrap : MonoBehaviour
             if (matchPlayers != null) matchPlayers.text = BuildPlayerList(guestId, shown);
             yield return null;
         }
-        StartCoroutine(IslandRoutine());
+        yield return StartCoroutine(LoadIsland());
     }
 
-    IEnumerator IslandRoutine()
+    IEnumerator LoadIsland()
     {
-        ShowOnly(islandPanel);
+        var load = SceneManager.LoadSceneAsync(IslandScene, LoadSceneMode.Additive);
+        while (!load.isDone) yield return null;
+        if (loadedSceneName != null) SceneManager.UnloadSceneAsync(loadedSceneName);
+        loadedSceneName = IslandScene;
+        SetBackgroundVisible(false);
+        DisableBootCameras();
         PlayBgm(null);
+        ShowOnly(islandPanel);
+        yield return StartCoroutine(IslandCountdown());
+    }
+
+    IEnumerator IslandCountdown()
+    {
         float t = IslandSeconds;
         while (t > 0f)
         {
             t -= Time.deltaTime;
             if (islandText != null)
             {
-                islandText.text = Modes[modeIndex] + "\nMatch starts in " + Mathf.CeilToInt(Mathf.Max(0f, t)) + "s\n\n(Map and plane come in a later build)";
+                islandText.text = Modes[modeIndex] + "\nMatch starts in " + Mathf.CeilToInt(Mathf.Max(0f, t)) + "s";
             }
             yield return null;
         }
-        if (islandText != null) islandText.text = Modes[modeIndex] + "\n\nMap is not in this build yet.";
+        if (islandText != null) islandText.text = Modes[modeIndex] + "\n\nMatch start is not in this build yet.";
+    }
+
+    void BackToLobby()
+    {
+        PlaySfx("audio/ui/SFX_UI_Button_Hall");
+        StopAllCoroutines();
+        StartCoroutine(ReloadLobby());
+    }
+
+    IEnumerator ReloadLobby()
+    {
+        var load = SceneManager.LoadSceneAsync(FrontEndScene, LoadSceneMode.Additive);
+        while (!load.isDone) yield return null;
+        if (loadedSceneName != null) SceneManager.UnloadSceneAsync(loadedSceneName);
+        loadedSceneName = FrontEndScene;
+        SetBackgroundVisible(false);
+        DisableBootCameras();
+        PlayBgm("audio/bgm/BGM_UI_Lobby");
+        ShowOnly(lobbyPanel);
     }
 
     void CancelMatchmaking()
@@ -336,23 +375,38 @@ public class Bootstrap : MonoBehaviour
         {
             if (p != null) p.SetActive(p == target);
         }
+        if (exitPanel != null && target == lobbyPanel) exitPanel.SetActive(false);
     }
 
     GameObject CreatePanel(Transform parent, string name, Color color)
     {
         var go = new GameObject(name, typeof(RectTransform), typeof(Image));
         go.transform.SetParent(parent, false);
+        StretchFull(go);
+        var img = go.GetComponent<Image>();
+        img.color = color;
+        img.raycastTarget = color.a > 0f;
+        return go;
+    }
+
+    static void StretchFull(GameObject go)
+    {
         var rt = go.GetComponent<RectTransform>();
         rt.anchorMin = Vector2.zero;
         rt.anchorMax = Vector2.one;
         rt.offsetMin = Vector2.zero;
         rt.offsetMax = Vector2.zero;
-        go.GetComponent<Image>().color = color;
-        go.GetComponent<Image>().raycastTarget = color.a > 0f;
-        return go;
     }
 
-    Text CreateText(Transform parent, string value, int size, Vector2 pos)
+    static void SetCenter(GameObject go, Vector2 size, Vector2 pos)
+    {
+        var rt = go.GetComponent<RectTransform>();
+        rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
+        rt.sizeDelta = size;
+        rt.anchoredPosition = pos;
+    }
+
+    Text CreateText(Transform parent, string value, int size, Vector2 pos, TextAnchor align)
     {
         var go = new GameObject("Text", typeof(RectTransform), typeof(Text));
         go.transform.SetParent(parent, false);
@@ -361,12 +415,10 @@ public class Bootstrap : MonoBehaviour
         text.fontSize = size;
         text.color = Color.white;
         text.text = value;
+        text.alignment = align;
         text.horizontalOverflow = HorizontalWrapMode.Wrap;
         text.verticalOverflow = VerticalWrapMode.Overflow;
-        var rt = go.GetComponent<RectTransform>();
-        rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
-        rt.sizeDelta = new Vector2(900, 200);
-        rt.anchoredPosition = pos;
+        SetCenter(go, new Vector2(1000, 200), pos);
         return text;
     }
 
@@ -374,20 +426,14 @@ public class Bootstrap : MonoBehaviour
     {
         var go = new GameObject(label + "Button", typeof(RectTransform), typeof(Image), typeof(Button));
         go.transform.SetParent(parent, false);
-        var img = go.GetComponent<Image>();
-        img.color = new Color(0.95f, 0.75f, 0.2f, 1f);
-        var rt = go.GetComponent<RectTransform>();
-        rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
-        rt.sizeDelta = size;
-        rt.anchoredPosition = pos;
+        go.GetComponent<Image>().color = new Color(0.95f, 0.75f, 0.2f, 1f);
+        SetCenter(go, size, pos);
 
-        var labelText = CreateText(go.transform, label, 38, Vector2.zero);
+        var labelText = CreateText(go.transform, label, 38, Vector2.zero, TextAnchor.MiddleCenter);
         labelText.color = new Color(0.1f, 0.1f, 0.1f, 1f);
-        labelText.alignment = TextAnchor.MiddleCenter;
         labelText.rectTransform.sizeDelta = size;
 
-        var button = go.GetComponent<Button>();
-        button.onClick.AddListener(() =>
+        go.GetComponent<Button>().onClick.AddListener(() =>
         {
             if (sound != null) PlaySfx(sound);
             if (onClick != null) onClick();

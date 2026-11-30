@@ -1,4 +1,4 @@
-name: Build Lobby (Mono ARMv7, tablet test)
+name: Build Lobby (Unity 5.6.3f1, Mono ARMv7, tablet test)
 
 on:
   workflow_dispatch:
@@ -11,7 +11,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@v4
 
@@ -20,14 +20,16 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh release download work --repo "$GITHUB_REPOSITORY" --pattern PartyProject.zip --dir "$RUNNER_TEMP"
 
-      - name: Extract only the assets the lobby needs
+      - name: Extract original project assets (no battle or map scenes)
         run: |
           set -e
-          unzip -q "$RUNNER_TEMP/PartyProject.zip" \
-            'Assets/Resources/audio/ui/*' \
-            'Assets/Resources/audio/bgm/BGM_UI_Lobby.ogg*' \
-            -d Lobby
-          find Lobby/Assets -type f | wc -l
+          unzip -q "$RUNNER_TEMP/PartyProject.zip" -d Lobby \
+            -x 'Assets/Scenes/Game/BattleSplitScenes/*' \
+               'Assets/Scenes/Game/PVP_Azores*' \
+               'Assets/Scenes/Game/PVP_Paradise*' \
+               'Assets/Scenes/Game/PVE_Hyakki*'
+          echo "Assets extracted: $(find Lobby/Assets -type f | wc -l)"
+          cat Lobby/ProjectSettings/ProjectVersion.txt
 
       - name: Build Lobby APK
         uses: game-ci/unity-builder@v4
@@ -37,7 +39,7 @@ jobs:
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         with:
           projectPath: Lobby
-          unityVersion: 2019.4.41f2
+          unityVersion: 5.6.3f1
           targetPlatform: Android
           buildMethod: CIBuild.Build
           versioning: None

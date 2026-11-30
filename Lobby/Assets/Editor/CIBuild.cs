@@ -4,10 +4,10 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 
-// CI entry point: builds the Boot scene as a Mono ARMv7 APK for the first tablet test.
+// CI entry point. Unity 5.6.3f1 (matches the original project), Mono ARMv7 APK, landscape.
 public static class CIBuild
 {
-    const string ScenePath = "Assets/Scenes/Boot.unity";
+    const string BootScene = "Assets/Scenes/Boot.unity";
     const string BuildDir = "Build";
     const string ApkName = "PrivateParty-Lobby.apk";
 
@@ -23,43 +23,48 @@ public static class CIBuild
 
         var boot = new GameObject("Bootstrap");
         boot.AddComponent<Bootstrap>();
-        EditorSceneManager.SaveScene(scene, ScenePath);
+        EditorSceneManager.SaveScene(scene, BootScene);
 
-        EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
+        // Boot loads the real scenes additively: FrontEnd (snow lobby) and PVP_WaitingIsland.
+        EditorBuildSettings.scenes = new[]
+        {
+            new EditorBuildSettingsScene(BootScene, true),
+            new EditorBuildSettingsScene("Assets/Scenes/Game/FrontEnd.unity", true),
+            new EditorBuildSettingsScene("Assets/Scenes/Game/PVP_WaitingIsland.unity", true),
+        };
 
         PlayerSettings.productName = "Private Party";
         PlayerSettings.companyName = "PrivateParty";
-        PlayerSettings.SplashScreen.show = false;
-        PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
-        PlayerSettings.allowedAutorotateToLandscapeLeft = false;
-        PlayerSettings.allowedAutorotateToLandscapeRight = false;
+        PlayerSettings.showUnitySplashScreen = false;
+        PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
+        PlayerSettings.allowedAutorotateToPortrait = false;
         PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
+        PlayerSettings.allowedAutorotateToLandscapeLeft = true;
+        PlayerSettings.allowedAutorotateToLandscapeRight = true;
 
         PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, "com.privateparty.lobby");
         PlayerSettings.Android.bundleVersionCode = ReadRunNumber();
-        PlayerSettings.bundleVersion = "0.1." + PlayerSettings.Android.bundleVersionCode;
+        PlayerSettings.bundleVersion = "0.2." + PlayerSettings.Android.bundleVersionCode;
         PlayerSettings.SetScriptingBackend(BuildTargetGroup.Android, ScriptingImplementation.Mono2x);
         PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARMv7;
-        PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel19;
 
         Directory.CreateDirectory(BuildDir);
-        var report = BuildPipeline.BuildPlayer(
-            new[] { ScenePath },
+        string error = BuildPipeline.BuildPlayer(
+            new[] { BootScene, "Assets/Scenes/Game/FrontEnd.unity", "Assets/Scenes/Game/PVP_WaitingIsland.unity" },
             Path.Combine(BuildDir, ApkName),
             BuildTarget.Android,
             BuildOptions.None);
 
-        if (report.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded)
+        if (!string.IsNullOrEmpty(error))
         {
-            throw new Exception("Build failed: " + report.summary.result);
+            throw new Exception("Build failed: " + error);
         }
         Debug.Log("Built " + Path.Combine(BuildDir, ApkName));
     }
 
     static int ReadRunNumber()
     {
-        var run = Environment.GetEnvironmentVariable("GITHUB_RUN_NUMBER");
         int n;
-        return int.TryParse(run, out n) ? n : 1;
+        return int.TryParse(Environment.GetEnvironmentVariable("GITHUB_RUN_NUMBER"), out n) ? n : 1;
     }
 }
