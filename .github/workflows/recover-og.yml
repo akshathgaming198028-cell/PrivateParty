@@ -2,6 +2,11 @@ name: Recover C# from original APK
 
 on:
   workflow_dispatch:
+    inputs:
+      asset_name:
+        description: 'APK asset name in the work release'
+        required: false
+        default: '2018-OFFLINE.apk'
 
 jobs:
   recover:
@@ -48,12 +53,14 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
-          ID=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | .assets[] | select(.name=="OG.Reference.apk") | .id' | head -1)
-          gh api "repos/$GITHUB_REPOSITORY/releases/assets/$ID" -H "Accept: application/octet-stream" > "$RUNNER_TEMP/OG.Reference.apk"
-          ls -la "$RUNNER_TEMP/OG.Reference.apk"
+          NAME="${{ github.event.inputs.asset_name || '2018-OFFLINE.apk' }}"
+          ID=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq ".[] | .assets[] | select(.name==\"$NAME\") | .id" | head -1)
+          echo "Asset $NAME id=$ID"
+          gh api "repos/$GITHUB_REPOSITORY/releases/assets/$ID" -H "Accept: application/octet-stream" > "$RUNNER_TEMP/game.apk"
+          ls -la "$RUNNER_TEMP/game.apk"
 
       - name: Recover readable C#
-        run: python3 tools/recover_og.py "$RUNNER_TEMP/OG.Reference.apk" "$RUNNER_TEMP/recovered"
+        run: python3 tools/recover_og.py "$RUNNER_TEMP/game.apk" "$RUNNER_TEMP/recovered"
 
       - uses: actions/upload-artifact@v4
         with:
