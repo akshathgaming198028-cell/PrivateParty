@@ -24,8 +24,6 @@ jobs:
         run: |
           set -e
           unzip -q "$RUNNER_TEMP/PartyProject.zip" \
-            'Assets/Resources.meta' \
-            'Assets/Resources/audio.meta' \
             'Assets/Resources/audio/ui/*' \
             'Assets/Resources/audio/bgm/BGM_UI_Lobby.ogg*' \
             -d Lobby
