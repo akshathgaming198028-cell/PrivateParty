@@ -9,3 +9,4 @@ Lobby/Assets/Scenes/
 *.zip
 *.apk
 *.xapk
+__pycache__/
