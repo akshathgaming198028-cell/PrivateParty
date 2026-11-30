@@ -4,7 +4,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 
-// CI entry point. Unity 5.6.3f1 (matches the original project), Mono ARMv7 APK, landscape.
+// CI entry point. Unity 2019.4.41f2 (ResurfVegas image), Mono ARMv7 APK, landscape.
 public static class CIBuild
 {
     const string BootScene = "Assets/Scenes/Boot.unity";
@@ -35,7 +35,7 @@ public static class CIBuild
 
         PlayerSettings.productName = "Private Party";
         PlayerSettings.companyName = "PrivateParty";
-        PlayerSettings.showUnitySplashScreen = false;
+        PlayerSettings.SplashScreen.show = false;
         PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
         PlayerSettings.allowedAutorotateToPortrait = false;
         PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
@@ -49,15 +49,15 @@ public static class CIBuild
         PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARMv7;
 
         Directory.CreateDirectory(BuildDir);
-        string error = BuildPipeline.BuildPlayer(
+        var report = BuildPipeline.BuildPlayer(
             new[] { BootScene, "Assets/Scenes/Game/FrontEnd.unity", "Assets/Scenes/Game/PVP_WaitingIsland.unity" },
             Path.Combine(BuildDir, ApkName),
             BuildTarget.Android,
             BuildOptions.None);
 
-        if (!string.IsNullOrEmpty(error))
+        if (report.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded)
         {
-            throw new Exception("Build failed: " + error);
+            throw new Exception("Build failed: " + report.summary.result);
         }
         Debug.Log("Built " + Path.Combine(BuildDir, ApkName));
     }
