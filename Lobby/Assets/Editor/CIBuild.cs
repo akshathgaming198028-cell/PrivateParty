@@ -25,13 +25,8 @@ public static class CIBuild
         boot.AddComponent<Bootstrap>();
         EditorSceneManager.SaveScene(scene, BootScene);
 
-        // Boot loads the real scenes additively: FrontEnd (snow lobby) and PVP_WaitingIsland.
-        EditorBuildSettings.scenes = new[]
-        {
-            new EditorBuildSettingsScene(BootScene, true),
-            new EditorBuildSettingsScene("Assets/Scenes/Game/FrontEnd.unity", true),
-            new EditorBuildSettingsScene("Assets/Scenes/Game/PVP_WaitingIsland.unity", true),
-        };
+        // Base lobby only: one scene. The lobby background is a 2D picture from Resources.
+        EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(BootScene, true) };
 
         PlayerSettings.productName = "Private Party";
         PlayerSettings.companyName = "PrivateParty";
@@ -50,7 +45,7 @@ public static class CIBuild
 
         Directory.CreateDirectory(BuildDir);
         var report = BuildPipeline.BuildPlayer(
-            new[] { BootScene, "Assets/Scenes/Game/FrontEnd.unity", "Assets/Scenes/Game/PVP_WaitingIsland.unity" },
+            new[] { BootScene },
             Path.Combine(BuildDir, ApkName),
             BuildTarget.Android,
             BuildOptions.None);
