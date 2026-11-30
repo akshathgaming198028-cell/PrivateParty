@@ -59,6 +59,15 @@ jobs:
           tar -czf "$RUNNER_TEMP/inspector-out.tgz" -C "$OUT" . 2>/dev/null || true
           ls -la "$RUNNER_TEMP/inspector-out.tgz" 2>/dev/null || echo "no output"
 
+      - name: Report offline and login methods with addresses
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          python3 tools/report_methods.py "$RUNNER_TEMP/out/metadata.json" "$RUNNER_TEMP/report.txt"
+          head -c 3000 "$RUNNER_TEMP/report.txt"
+          gh release upload work "$RUNNER_TEMP/report.txt" --repo "$GITHUB_REPOSITORY" --clobber
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:

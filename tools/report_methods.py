@@ -1,0 +1,38 @@
+#!/usr/bin/env python3
+"""Search Il2CppInspector metadata.json for login, offline, version and hot-update methods.
+
+Usage: report_methods.py <metadata.json> <report.txt>
+"""
+import json
+import re
+import sys
+
+PATTERN = re.compile(r"Offline|SwitchToOffline|UIModelLogin|GuestLogin|Login|VersionCheck|HotUpdate|Hotupdater|Bugly|Guest", re.I)
+
+
+def main(src, dst):
+    data = json.load(open(src))
+    hits = []
+
+    def walk(node, path):
+        if isinstance(node, dict):
+            strings = [v for v in node.values() if isinstance(v, str)]
+            if any(PATTERN.search(v) for v in strings):
+                flat = {k: v for k, v in node.items() if not isinstance(v, (dict, list))}
+                hits.append((path, flat))
+            for k, v in node.items():
+                walk(v, path + "/" + str(k))
+        elif isinstance(node, list):
+            for i, v in enumerate(node):
+                walk(v, "%s[%d]" % (path, i))
+
+    walk(data, "")
+    with open(dst, "w") as f:
+        f.write("matches: %d\n" % len(hits))
+        for path, flat in hits[:400]:
+            f.write(path[:160] + "\n    " + json.dumps(flat)[:400] + "\n")
+    print("matches", len(hits))
+
+
+if __name__ == "__main__":
+    main(*sys.argv[1:3])
