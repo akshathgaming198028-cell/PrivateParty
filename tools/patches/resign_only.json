@@ -1,0 +1,7 @@
+{
+  "source_asset": "OG.Reference.apk",
+  "output_name": "Barbosa-resign-only.apk",
+  "xor": 75,
+  "note": "A/B control: same repack and re-sign as the offline test, zero code changes.",
+  "patches": []
+}
