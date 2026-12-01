@@ -86,3 +86,8 @@ See `BLUEPRINT.md` sections 1–9. Key ones: pickup tap `0xEC04C8` (tail call at
 - Cause: the warehouse scene loads but has no local room data. Chain: `MultiplePlayerGameWaiting.OnSceneLoaded` (0xA41264) → `MultiplePlayerGame.OnSceneLoaded` (0xA37BD0) → `MatchGame.OnSceneLoaded` (0xA34C74) → event handlers. Nothing adds the local player, map, camera, or room, because the server normally supplies that (OnMsgSyncGRIData 0xA41068, OnMsgMatchMaking 0xA30678).
 - Singleplayer works because SingleplayerGame.OnSceneLoaded (0xD13BEC) calls OnGameSetup (0xD13FA8), which adds the AI and pickups.
 - Next: a local equivalent of OnGameSetup for the warehouse (add the local player, set the room/GRI data, then the countdown). Need to find the warehouse's own setup entry point and what it reads.
+
+## 14. Warehouse setup trigger (2026-12-01 20:55)
+- The warehouse setup runs after the game-server connect: `MultiplePlayerGame.OnConnected(bool)` (0xA37E38) fires the connected event, then `OnGameServerJoinMatch(data)` (0xA38334) creates the match. Offline neither runs, so the room stays empty (black).
+- Plan: call `MultiplePlayerGame.OnConnected(game, 1)` once after the scene loads, from the loading step's OnUpdateProcess stub (0xA3030C).
+- Blocker: the current game object comes from GameFacade (SetCurrentGame 0xA1A510 writes a field after the flag at +0x2C; CurrentMatch 0xA1A9B4 reads its own field). Need the game-field offset, then a once-only guard so OnConnected is not repeated.
