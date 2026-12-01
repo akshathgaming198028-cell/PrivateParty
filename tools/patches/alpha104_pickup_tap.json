@@ -2,7 +2,7 @@
   "source_asset": "v1.0.4.xapk",
   "inner_apk": "com.dts.freefire.apk",
   "output_name": "Alpha-1.0.4-pickup-tap.apk",
-  "note": "Pickup test plus tap fix: OnBtnItemActionClick tail-calls DoActionPickupItem (online path, needs server). Redirect it to a stub at 0xED1B28 that calls DoActionPickupItemOffline(inv, 0, PickUp.dataId, PickUp.count) as Player.InitProperties does.",
+  "note": "Pickup test plus tap fix: OnBtnItemActionClick tail-calls DoActionPickupItem (online path, needs server). Redirect it to a stub at 0xED1B28 that calls DoActionPickupItemOffline(inv, 0, PickUp.dataId, PickUp.count) as Player.InitProperties does. Fix 2: uid = PickUp pointer (uid 0 collided in AddToInventory dict, so every pickup failed).",
   "patches": [
     {
       "name": "Guest OnBtnLoginClick -> OnBtnLoginOfflineClick",
@@ -32,7 +32,7 @@
       "name": "Tap pickup -> offline stub",
       "rva": "0xed1b28",
       "kind": "bytes",
-      "hex": "10402de90140a0e10c2094e5103094e50010a0e33134edeb1080bde8"
+      "hex": "10402de90140a0e10c2094e5103094e50410a0e13134edeb1080bde8"
     },
     {
       "name": "OnBtnItemActionClick tail: DoActionPickupItem -> stub",
