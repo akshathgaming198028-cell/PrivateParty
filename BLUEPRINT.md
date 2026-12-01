@@ -114,3 +114,12 @@ Open for the waiting room: a local stand-in for `OnMsgBattleStart` (or a direct 
 - Safe zone: `SafeZone.OnFixedUpdate` (0xD0F20C) needs `GameFacade.CurrentMatch` and a registered zone. Zone setup is driven by the server message `OnMsgSafeZoneChanged` (0xA3DEC0) and `SafeZone.InitByMessage` (0xD0FC9C). Offline, nothing calls it, so the zone is probably never initialized (not yet confirmed at runtime).
 - Backpack drops: only online paths found (`PlayerNetwork.SyncDropInventory`, `MultiplePlayerGameMessageHandler.OnMsgDropInventory`). No offline drop handler found yet.
 - Ground pickups: `InventoryManager.DoActionPickupItemOffline` (0xA1EC08) exists; online pickup goes through `DoActionPickupItem` and the server reply `OnResActionPickupItem`. Why the offline pickup doesn't work is not yet traced.
+
+## 7. Pickups and routing (static, 1.0.4)
+
+- `SingleplayerGame.AddPickup(position, dataID, count)` (0xD1437C) is called once in `OnGameSetup` with dataID = 0 and count = 0. That single call is a placeholder, not a loot table.
+- `LevelContainer` keeps the map's real pickup list at field offset 0x38. `LevelContainer.GetPickUpList` (0xA29C58) is a plain getter for it. The list is filled by the function at 0xA29C60, which reads level data (map object at `[r4+0x10]`, data at `[r4+0xC]`). So the map's spawn data is loaded from the game's level files, not from the server.
+- `MapMsgid2PickUp` (0xA2A048) builds a `PickUp` from (uid, dataID, count). This is the online path the server message feeds into. Offline, the same creation could be called locally.
+- Routing: `InventoryManager.DoActionPickupItemOffline` (0xA1EC08) is wired in `Player.InitProperties` and `PlayerNetwork.InitProperties`. The choice comes from `GameFacade.IsOnlineGame` (0xA1ABF8). When no game object exists, it returns false (offline). `SingleplayerGame.IsOnlineGame` (0xD13AD4) returns false. So routing is offline, and the "online handler wired by mistake" theory is ruled out.
+- Working theory: the ground loot seen visually is map props that are not registered in the pickup list, so tapping them does nothing. To confirm this on the tablet, the pickup list needs to be filled and checked.
+- Mimic-online plan (agreed): feed the same creation path (`MapMsgid2PickUp` and the level filler) locally, the way the server would, instead of replacing features one by one.
