@@ -81,3 +81,17 @@ Open questions for later:
 - `recover-alpha.yml`: Il2CppDumper recovery and publishes `alpha-1.0.4-script.json.zip`.
 - `inspect-alpha.yml`: Il2CppInspector. It still fails on 1.0.4 with IndexOutOfRange; use the Il2CppDumper method map instead.
 - Verify every patch by downloading the APK through the REST API and comparing bytes at the RVA.
+
+## 4. Match chain (confirmed from the scene-loader callers, 1.0.4)
+
+All scene loads go through `GameEngine.LoadAndRun<T>` at RVA 0x574CBC. The only callers are:
+- `LobbyServiceConnectionHandler.OnMsgMatchMaking` (0xA30678), call at 0xA30A1C → loads `MultiplePlayerGameWaiting` (warehouse waiting room). Triggered by the server's matchmaking reply.
+- `MultiplePlayerGameMessageHandler.OnMsgBattleStart` (0xA3DC30), call at 0xA3DE58 → loads `MultiplePlayerGameBattle` (the match). Triggered by the server's battle-start message, which is what ends the waiting countdown.
+- `UILobbyController.OnBtnLoginClick` (Play, 0xED197C), call at 0xED1B40 → our patched entry.
+- `COWGameEntry.Start` (0xFB4B34) → app start.
+
+Offline, both server messages are missing. The current build skips the waiting room and the battle-start message by loading `SingleplayerGame` directly from Play (patch B).
+
+Countdown: `UIMatchMakingWatingController.Update` (0xED9940) is a count-up timer for the search screen only. The 40–45 second warehouse countdown is not in the code paths traced so far; it is presumably tied to the waiting room state after `OnMsgSyncGRIData` (0xA41068) → `CheckMatchStarted` (0xA3A2CC), which reads `GameFacade.CurrentMatch`.
+
+Open for the waiting room: a local stand-in for `OnMsgBattleStart` (or a direct `LoadAndRun<MultiplePlayerGameWaiting>` followed by a local timer) needs a native stub, because the loader call needs its own MethodInfo pointer.
