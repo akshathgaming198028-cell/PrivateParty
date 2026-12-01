@@ -74,3 +74,9 @@ See `BLUEPRINT.md` sections 1–9. Key ones: pickup tap `0xEC04C8` (tail call at
 - Fatal signal 7 (SIGBUS), fault addr 0xe4aa6000, first game frame `libil2cpp` RVA 0x574D38 = inside `LoadAndRun<T>` (0x574CBC), in the class-init step (`bl 0x10B9288`) that runs on a class at a GOT slot loaded from RVA 0x574D0C. This is the same crash point as the earlier waiting-room attempts.
 - So the stub reaches LoadAndRun, but LoadAndRun's own class-init for that GOT class faults. Either the class's static constructor needs game state from the normal flow (the isolated test skips it), or the GOT class pointer is wrong.
 - Next: identify that GOT class (what is at [pc+0x74] from 0x574D0C), and check whether it is initialized earlier in the normal flow.
+
+## 12. Warehouse slot search (2026-12-01)
+- The warehouse method-reference slot (RVA 0x148FD5C) is read by exactly two code sites: `LobbyServiceConnectionHandler.OnMsgMatchMaking` (0xA30A10) and the original `UILobbyController.OnBtnLoginClick` (Play) dead-body branch at 0xED1B34 (the warehouse `LoadAndRun` call at 0xED1B40, which sits in the Play body that the singleplayer patch bypasses).
+- No writer found with the literal+add scan, so the slot is filled at runtime by something not yet identified. Google's suggestion (a class initializer / rgctx setup) is unconfirmed.
+- Consequence: any stub that loads the warehouse before the slot is filled crashes in LoadAndRun (same SIGBUS as v4).
+- Next: find a store (`str`) into 0x148FD5C, or the generic-class setup that runs in the lobby, and call it before LoadAndRun.
