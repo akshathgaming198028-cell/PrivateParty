@@ -95,3 +95,22 @@ Offline, both server messages are missing. The current build skips the waiting r
 Countdown: `UIMatchMakingWatingController.Update` (0xED9940) is a count-up timer for the search screen only. The 40–45 second warehouse countdown is not in the code paths traced so far; it is presumably tied to the waiting room state after `OnMsgSyncGRIData` (0xA41068) → `CheckMatchStarted` (0xA3A2CC), which reads `GameFacade.CurrentMatch`.
 
 Open for the waiting room: a local stand-in for `OnMsgBattleStart` (or a direct `LoadAndRun<MultiplePlayerGameWaiting>` followed by a local timer) needs a native stub, because the loader call needs its own MethodInfo pointer.
+
+## 5. Waiting room and overlay (findings, 1.0.4)
+
+- Warehouse waiting room (`MultiplePlayerGameWaiting`): loads only after the server's matchmaking reply. It joins by `SendJoinGame` (`C2S_RUDP_JoinMatch_Req`), and its scene load depends on match data the server sends. Stubbing the join and the scene-load did not prevent a crash; a SIGBUS occurred in the class setup of `LoadAndRun<MultiplePlayerGameWaiting>` (inside `0x10B9288`, the call at 0x574D38).
+- Search overlay (`UIMatchMakingWatingController`): opened from `UIFrontEndScene.OnStartMatchMaking` (0xD22AE8, `UIBaseScene.OpenUI`), which runs on the server's matchmaking reply. Its `Update` (0xED9940) counts up elapsed seconds into `[this+0x2C]` and writes the label. It starts with a one-time init check at 0xED9940..0xED996C.
+- Key open issue: Play never triggers the server reply, so the overlay never opens in our build.
+
+## 6. Singleplayer match: why it feels like a dev sandbox (static findings)
+
+- `SingleplayerGame.OnGameSetup` (0xD13FA8):
+  - `AddAI(10)`: requests 10 bots (argument `mov r1, #0xA`).
+  - `AddVehicle(1)` and three more `AddVehicle` calls: vehicles.
+  - `AddPickup(...)` is called once (0xD14008) at `Vector3.zero`, then `PutOnGround`. So there is one ground pickup spawn per match, not a loot table.
+- `SingleplayerGame.AddAI` (0xD14014): loops over the count, creates a `PlayerID` and calls `Match.AddPlayer` (0xA324CC). Some iterations exit early (conditional branches around 0xD14090..0xD14110), which may explain fewer bots actually spawning.
+- `AI_FindPickup` (0xFA2CC4..0xFA2CE0): the bot state that searches for pickups. With one pickup, bots have little to find; their movement/roam states are not yet traced.
+- Infinite ammo: `Weapon.IsInfinityAmmo` (0x35A5A8). It reads `[weapon+0x20]` (owner) and returns true when `[owner+0x74] == 0`. Offline, that field is 0, so ammo is treated as infinite.
+- Safe zone: `SafeZone.OnFixedUpdate` (0xD0F20C) needs `GameFacade.CurrentMatch` and a registered zone. Zone setup is driven by the server message `OnMsgSafeZoneChanged` (0xA3DEC0) and `SafeZone.InitByMessage` (0xD0FC9C). Offline, nothing calls it, so the zone is probably never initialized (not yet confirmed at runtime).
+- Backpack drops: only online paths found (`PlayerNetwork.SyncDropInventory`, `MultiplePlayerGameMessageHandler.OnMsgDropInventory`). No offline drop handler found yet.
+- Ground pickups: `InventoryManager.DoActionPickupItemOffline` (0xA1EC08) exists; online pickup goes through `DoActionPickupItem` and the server reply `OnResActionPickupItem`. Why the offline pickup doesn't work is not yet traced.
