@@ -1,0 +1,55 @@
+# PrivateParty handoff (read this first)
+
+Last updated: 2026-12-01. Branch: `alpha-104-guest-offline`. Details and addresses: `BLUEPRINT.md`.
+
+## 1. Goal
+- A private, fully offline, explorable Free Fire-style sandbox, played on a tablet only.
+- No servers, no payments, no bans, nothing online. Offline forever: remove network calls in code, not via a local server that can be switched off.
+- Feel like a real online battle royale offline: working loot and weapon swap, safe zone, bots that fight back (kill the player, swap guns, hit hard).
+- Keep the warehouse waiting room (40–45 s countdown, players visible before the plane). Do not drop it.
+- Account naming (guest name prompt) is parked; keep in BLUEPRINT.md.
+- Later: port to 1.39 / Barbosa (the friend's offline build). Its offline button exists in metadata but is hidden; native patches crashed there because of anti-cheat. Unverified.
+- The user has no PC and cannot read logs. Test only on tablet. Give one concrete step at a time when blocked, but work autonomously otherwise and report at the end. Don't stop for routine updates.
+
+## 2. Technical knowledge
+- Target 1.0.4 Free Fire: IL2CPP, `lib/armeabi-v7a/libil2cpp.so`, 32-bit ARM, ARM mode, plain (not XOR). Unity 2017 era.
+- Patching: RVA = file offset. Write ARM words little-endian. `B` = `0xEA000000 | ((target-(pc+8))/4 & 0xFFFFFF)`, `BL` = `0xEB...`. `bx lr` = `1eff2fe1`.
+- Method names come from Il2CppDumper's `script.json` (release `work`: `alpha-1.0.4-script.json.zip`). Il2CppInspector fails on this build.
+- Tools: capstone (disasm), keystone (assemble), `tools/patch_apk.py` (applies a spec JSON), CI workflow `patch-apk.yml` (input `spec` = file in `tools/patches/`; outputs APK to release `work`).
+- Trigger a build via REST: `gh api repos/akshathgaming198028-cell/PrivateParty/actions/workflows/patch-apk.yml/dispatches -f ref=alpha-104-guest-offline -f 'inputs[spec]=<spec>.json'`. GraphQL `gh` commands are blocked in the sandbox; use `gh api` REST. Downloads: `gh api repos/.../releases/assets/<id> -H "Accept: application/octet-stream"`.
+- Signing: all builds use the committed test key `tools/signing/pp-test.jks` (alias `pp`). The password is in `patch-apk.yml`. Same signer on every build means updates install over the old one. The repo is public: make it private, or move the key to a secret.
+
+## 3. Progress (where we started → now)
+1. Started from the friend's 2018 offline APK and the Barbosa 1.39 combined build. Found that native patches crashed there (anti-cheat).
+2. Switched to the 1.0.4 alpha. Recovered method names via Il2CppDumper.
+3. Guest button → `OnBtnLoginOfflineClick` (patch `alpha104_guest_offline`). Works: guest → lobby.
+4. Play button → singleplayer entry `OnBtnEnterGameSGClick` (patch `alpha104_play_singleplayer`). Works: full map, parachute, shooting. This is the stable base.
+5. Waiting room stub (`alpha104_waiting_room*`): crashed (literal-pool bugs, then `LoadAndRun` class init). Parked.
+6. Pickup test (`alpha104_pickup_test`): 14 real items spawn in a ring from ItemTable/WeaponTable via a stub. No crash. Items show on the ground but are not pickable.
+7. Pickup tap (`alpha104_pickup_tap`):
+   - Found the tap handler `OnBtnItemActionClick` tail-calls `DoActionPickupItem`. Its offline branch only plays a sound and dispatches an event; it never adds the item.
+   - Redirected the tail call to a stub that calls `DoActionPickupItemOffline(inv, uid, dataId, count)`.
+   - Second bug: every pickup used uid 0, which collided with the starting item in `AddToInventory`'s dictionary, so every add failed. Fixed by passing the PickUp object pointer as the uid.
+   - Build with both fixes is the current APK.
+
+## 4. Latest test result (before the uid fix)
+- Nothing pickable and nothing goes to the bag. Tapping gives no sound now.
+- Weapons cannot be picked up or replaced. The player keeps AWM, USP, knife and UMP as main weapons.
+- The uid fix should address the "no bag / no sound" part. Not yet verified on the tablet.
+
+## 5. Open items (in order)
+1. Verify pickup on the tablet (uid fix). Then check weapon take/swap: `AddToInventory` may not swap a held weapon, so the replace path needs tracing.
+2. Ammo is infinite offline (`Weapon.IsInfinityAmmo` returns true when `[owner+0x74]==0`). Make it finite.
+3. Safe zone (blue circle) does not run offline: `SafeZone.InitByMessage` / `OnMsgSafeZoneChanged` are message-driven. Drive it locally.
+4. Bots: `AddAI` spawn loop exits early; roam/combat states not traced. Make them loot, swap guns, and fight.
+5. Warehouse waiting room (parked, must keep).
+6. Account naming (parked).
+7. Overlay on Play (`UIMatchMakingWatingController`) and its timer (parked).
+8. Later: 1.39 / Barbosa port.
+
+## 6. Key addresses (1.0.4 RVAs)
+See `BLUEPRINT.md` sections 1–9. Key ones: pickup tap `0xEC04C8` (tail call at `0xEC05E4`), `DoActionPickupItem` `0xA1EE00`, `DoActionPickupItemOffline` `0xA1EC08`, `AddToInventory` `0xA1E6EC`, `Guest` `0xED4F40`, `Play` `0xED197C`, `OnGameSetup` `0xD14008`, `SafeZone.OnFixedUpdate` `0xD0F20C`, `Weapon.IsInfinityAmmo` `0x35A5A8`.
+
+## 7. Builds for the tablet
+- Current: `Alpha-1.0.4-pickup-tap.apk` in release `work` (spec `alpha104_pickup_tap.json`).
+- Install: the first install after this change needs one uninstall (the previous build was signed with a different key). Later builds install over it as updates.
