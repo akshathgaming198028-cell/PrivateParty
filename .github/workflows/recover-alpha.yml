@@ -83,5 +83,6 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
-          gh release upload work "$RUNNER_TEMP/recovered/OG-decompiled-csharp.zip" --repo "$GITHUB_REPOSITORY" --clobber
-          echo "Uploaded OG-decompiled-csharp.zip to release work"
+          cp "$RUNNER_TEMP/recovered/OG-decompiled-csharp.zip" "$RUNNER_TEMP/alpha-1.0.4-decompiled-csharp.zip"
+          gh release upload work "$RUNNER_TEMP/alpha-1.0.4-decompiled-csharp.zip" --repo "$GITHUB_REPOSITORY" --clobber
+          echo "Uploaded alpha-1.0.4-decompiled-csharp.zip to release work"
