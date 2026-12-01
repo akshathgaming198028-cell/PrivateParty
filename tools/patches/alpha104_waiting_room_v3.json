@@ -1,0 +1,32 @@
+{
+  "source_asset": "v1.0.4.xapk",
+  "inner_apk": "com.dts.freefire.apk",
+  "output_name": "Alpha-1.0.4-waiting-room-v3.apk",
+  "note": "Guest -> OnBtnLoginOfflineClick (0xED52A0). Play (UILobbyController.OnBtnLoginClick, 0xED197C) replaced by a 76-byte stub: gets GameEngine.instance via the same chain as OnBtnEnterGameSGClick, loads the waiting-room method-info copied from OnMsgMatchMaking (0xA30A08..0xA30A20), then tail-calls LoadAndRun (0x574CBC). Literals: V_C'=G_C-(S+20), V_A'=G_A-(S+48), G_C=G_A=0x14A2C0C (shared table slot). v2: SendJoinGame (0xA4131C) and MultiplePlayerGameWaiting.OnSceneLoaded (0xA41264) set to bx lr (no server join, no scene-load dependencies). v3: fixed literal pool offset (pool at S+60, was S+64); SIGBUS fixed.",
+  "patches": [
+    {
+      "name": "Guest OnBtnLoginClick -> OnBtnLoginOfflineClick",
+      "rva": "0xED4F40",
+      "kind": "bytes",
+      "hex": "d60000ea"
+    },
+    {
+      "name": "Play -> stub (fixed pool offsets)",
+      "rva": "0xED197C",
+      "kind": "bytes",
+      "hex": "10402de930009fe530409fe500008fe0000094e7000090e5500090e5000090e51c209fe51c409fe504408fe0041092e7001091e51040bde8c08cdaea7c125d0060cafeff50d1feff60125d00"
+    },
+    {
+      "name": "SendJoinGame -> return (no server join)",
+      "rva": "0xA4131C",
+      "kind": "bytes",
+      "hex": "1eff2fe1"
+    },
+    {
+      "name": "MultiplePlayerGameWaiting.OnSceneLoaded -> return",
+      "rva": "0xA41264",
+      "kind": "bytes",
+      "hex": "1eff2fe1"
+    }
+  ]
+}
