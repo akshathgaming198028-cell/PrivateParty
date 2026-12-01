@@ -1,0 +1,10 @@
+{
+  "source_asset": "v1.0.4.xapk",
+  "inner_apk": "com.dts.freefire.apk",
+  "output_name": "Alpha-1.0.4-play-singleplayer.apk",
+  "note": "Two branches on the original 1.0.4 libil2cpp (plain ARM, no XOR). (1) Guest button OnBtnLoginClick (0xED4F40) -> OnBtnLoginOfflineClick (0xED52A0). (2) Play button UILobbyController.OnBtnLoginClick (0xED197C) -> UILobbyController.OnBtnEnterGameSGClick (0xED1898), the existing singleplayer entry that reads GameEngine.instance and tail-calls LoadAndRun<...>. b 0xED52A0 = EA0000D6 -> d60000ea; b 0xED1898 = EAFFFFC5 -> c5ffffea.",
+  "patches": [
+    {"name": "Guest OnBtnLoginClick -> OnBtnLoginOfflineClick", "rva": "0xED4F40", "kind": "bytes", "hex": "d60000ea"},
+    {"name": "Play OnBtnLoginClick -> OnBtnEnterGameSGClick (singleplayer)", "rva": "0xED197C", "kind": "bytes", "hex": "c5ffffea"}
+  ]
+}
