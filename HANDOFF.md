@@ -91,3 +91,9 @@ See `BLUEPRINT.md` sections 1–9. Key ones: pickup tap `0xEC04C8` (tail call at
 - The warehouse setup runs after the game-server connect: `MultiplePlayerGame.OnConnected(bool)` (0xA37E38) fires the connected event, then `OnGameServerJoinMatch(data)` (0xA38334) creates the match. Offline neither runs, so the room stays empty (black).
 - Plan: call `MultiplePlayerGame.OnConnected(game, 1)` once after the scene loads, from the loading step's OnUpdateProcess stub (0xA3030C).
 - Blocker: the current game object comes from GameFacade (SetCurrentGame 0xA1A510 writes a field after the flag at +0x2C; CurrentMatch 0xA1A9B4 reads its own field). Need the game-field offset, then a once-only guard so OnConnected is not repeated.
+
+## 15. Warehouse room data blocker (2026-12-01 23:20)
+- v10 result: scene loads, black screen, game loop runs (`MultiplePlayerGame:OnFixedUpdate`), join packets go out with no reply, then max resend.
+- Room creation is `MultiplePlayerGame.OnGameServerJoinMatch(this, object[] data)` (0xA38334). With null data it exits cleanly. With data it reads `data[0]` (array element at +0x10), then looks it up through 0x35B070, which is a typed cast check (throws if the object is the wrong class).
+- So a fake join needs a real typed server-record object (correct IL2CPP class and fields). Building that by hand in ARM stubs is not yet done and would need several test rounds.
+- Decision pending with user: keep building the fake server record, or park the warehouse and go to gameplay work (ammo, pickups, weapon swap, safe zone, bots) which works on singleplayer.
