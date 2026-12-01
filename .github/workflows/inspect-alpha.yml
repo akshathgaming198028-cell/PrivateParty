@@ -59,6 +59,9 @@ jobs:
           set -e
           curl -fL -o "$RUNNER_TEMP/plugins.zip" https://github.com/djkaty/Il2CppInspectorPlugins/releases/latest/download/plugins.zip
           unzip -q -o "$RUNNER_TEMP/plugins.zip" -d "$RUNNER_TEMP/iinsp"
+          # 1.0.4 libil2cpp is not XOR-encoded (verified by disassembly); the binary XOR plugin
+          # throws IndexOutOfRange on it. Remove only that plugin.
+          find "$RUNNER_TEMP/iinsp" -iname '*binary*' -iname '*xor*' -print -exec rm -rf {} + || true
           ls "$RUNNER_TEMP/iinsp" | head -30
           ls -la "$RUNNER_TEMP/iinsp" | head -40
           CLI="$RUNNER_TEMP/iinsp/Il2CppInspector"
