@@ -69,3 +69,8 @@ See `BLUEPRINT.md` sections 1–9. Key ones: pickup tap `0xEC04C8` (tail call at
 - `LobbyServiceConnectionHandler.OnMsgMatchMaking` (0xA30678) is not just a scene load. It parses a server address from the message (`GCommon.NetworkUtils.ParseUrlAddrAndPort`, msg+0x8) and then opens a connection (around 0xA30940..0xA30990). A fabricated message must therefore skip the connect part and jump straight to the waiting scene's load (`LoadAndRun<MultiplePlayerGameWaiting>`, class ctor 0xA411E0).
 - The crash at 0x10B9288 is IL2CPP's static class-init helper (lock on [class+0x60], flags at +0xB1). A SIGBUS there means the class pointer passed in was wrong or unaligned. Likely cause: a wrong GOT/MethodInfo pointer in the stub, not the warehouse logic itself.
 - Next: fix the class/MethodInfo pointer for LoadAndRun, call it from the Play path after the overlay's 5 s, then fill the waiting scene with local players and bots.
+
+## 11. v4 warehouse isolated test: crash (2026-12-01 18:07 log)
+- Fatal signal 7 (SIGBUS), fault addr 0xe4aa6000, first game frame `libil2cpp` RVA 0x574D38 = inside `LoadAndRun<T>` (0x574CBC), in the class-init step (`bl 0x10B9288`) that runs on a class at a GOT slot loaded from RVA 0x574D0C. This is the same crash point as the earlier waiting-room attempts.
+- So the stub reaches LoadAndRun, but LoadAndRun's own class-init for that GOT class faults. Either the class's static constructor needs game state from the normal flow (the isolated test skips it), or the GOT class pointer is wrong.
+- Next: identify that GOT class (what is at [pc+0x74] from 0x574D0C), and check whether it is initialized earlier in the normal flow.
