@@ -86,3 +86,14 @@ jobs:
           cp "$RUNNER_TEMP/recovered/OG-decompiled-csharp.zip" "$RUNNER_TEMP/alpha-1.0.4-decompiled-csharp.zip"
           gh release upload work "$RUNNER_TEMP/alpha-1.0.4-decompiled-csharp.zip" --repo "$GITHUB_REPOSITORY" --clobber
           echo "Uploaded alpha-1.0.4-decompiled-csharp.zip to release work"
+
+      - name: Publish Il2CppDumper method map (script.json)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          test -f "$RUNNER_TEMP/recovered/dump/script.json"
+          cd "$RUNNER_TEMP/recovered/dump"
+          zip -q "$RUNNER_TEMP/alpha-1.0.4-script.json.zip" script.json
+          ls -la "$RUNNER_TEMP/alpha-1.0.4-script.json.zip"
+          gh release upload work "$RUNNER_TEMP/alpha-1.0.4-script.json.zip" --repo "$GITHUB_REPOSITORY" --clobber
