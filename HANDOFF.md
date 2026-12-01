@@ -80,3 +80,9 @@ See `BLUEPRINT.md` sections 1–9. Key ones: pickup tap `0xEC04C8` (tail call at
 - No writer found with the literal+add scan, so the slot is filled at runtime by something not yet identified. Google's suggestion (a class initializer / rgctx setup) is unconfirmed.
 - Consequence: any stub that loads the warehouse before the slot is filled crashes in LoadAndRun (same SIGBUS as v4).
 - Next: find a store (`str`) into 0x148FD5C, or the generic-class setup that runs in the lobby, and call it before LoadAndRun.
+
+## 13. Warehouse progress (2026-12-01 20:45)
+- v9 result: loading bar completes, scene 1078 loads, no error 4, no crash. Screen is black.
+- Cause: the warehouse scene loads but has no local room data. Chain: `MultiplePlayerGameWaiting.OnSceneLoaded` (0xA41264) → `MultiplePlayerGame.OnSceneLoaded` (0xA37BD0) → `MatchGame.OnSceneLoaded` (0xA34C74) → event handlers. Nothing adds the local player, map, camera, or room, because the server normally supplies that (OnMsgSyncGRIData 0xA41068, OnMsgMatchMaking 0xA30678).
+- Singleplayer works because SingleplayerGame.OnSceneLoaded (0xD13BEC) calls OnGameSetup (0xD13FA8), which adds the AI and pickups.
+- Next: a local equivalent of OnGameSetup for the warehouse (add the local player, set the room/GRI data, then the countdown). Need to find the warehouse's own setup entry point and what it reads.
