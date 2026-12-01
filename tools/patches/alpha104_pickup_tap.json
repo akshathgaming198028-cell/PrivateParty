@@ -1,0 +1,44 @@
+{
+  "source_asset": "v1.0.4.xapk",
+  "inner_apk": "com.dts.freefire.apk",
+  "output_name": "Alpha-1.0.4-pickup-tap.apk",
+  "note": "Pickup test plus tap fix: OnBtnItemActionClick tail-calls DoActionPickupItem (online path, needs server). Redirect it to a stub at 0xED1B28 that calls DoActionPickupItemOffline(inv, 0, PickUp.dataId, PickUp.count) as Player.InitProperties does.",
+  "patches": [
+    {
+      "name": "Guest OnBtnLoginClick -> OnBtnLoginOfflineClick",
+      "rva": "0xED4F40",
+      "kind": "bytes",
+      "hex": "d60000ea"
+    },
+    {
+      "name": "Play -> singleplayer (OnBtnEnterGameSGClick)",
+      "rva": "0xED197C",
+      "kind": "bytes",
+      "hex": "c5ffffea"
+    },
+    {
+      "name": "OnGameSetup: pickup call -> pickup stub",
+      "rva": "0xD14008",
+      "kind": "bytes",
+      "hex": "6ef606eb"
+    },
+    {
+      "name": "Pickup stub (14 real items, ring)",
+      "rva": "0xed19c8",
+      "kind": "bytes",
+      "hex": "f0412de90040a0e138508fe20e60a0e3041095e4042095e4043095e4047095e4048095e408d04de200708de504808de50400a0e15e0af9eb08d08de2016056e2f2ffff1af081bde800004041000000000000000002000000010000006cfc2c4100000000829ca64006000000010000008b6bef4000000000951c1641070000000100000065e52a4000000000a82f3b41040000000100000065e52ac000000000a82f3b4105000000010000008b6befc000000000951c164108000000010000006cfc2cc100000000829ca6400300000001000000000040c100000000cac9d326c90000001e0000006cfc2cc100000000829ca6c0cb0000000a0000008b6befc000000000951c16c1cd0000001e00000065e52ac000000000a82f3bc1650000000100000065e52a4000000000a82f3bc166000000010000008b6bef4000000000951c16c12d010000010000006cfc2c4100000000829ca6c06700000001000000"
+    },
+    {
+      "name": "Tap pickup -> offline stub",
+      "rva": "0xed1b28",
+      "kind": "bytes",
+      "hex": "10402de90140a0e10c2094e5103094e50010a0e33134edeb1080bde8"
+    },
+    {
+      "name": "OnBtnItemActionClick tail: DoActionPickupItem -> stub",
+      "rva": "0xec05e4",
+      "kind": "bytes",
+      "hex": "4f4500ea"
+    }
+  ]
+}
