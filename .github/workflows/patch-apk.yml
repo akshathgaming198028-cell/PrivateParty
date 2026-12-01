@@ -32,7 +32,16 @@ jobs:
           set -e
           SRC=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['source_asset'])" "${{ steps.spec.outputs.path }}")
           ID=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq ".[] | .assets[] | select(.name==\"$SRC\") | .id" | head -1)
-          gh api "repos/$GITHUB_REPOSITORY/releases/assets/$ID" -H "Accept: application/octet-stream" > "$RUNNER_TEMP/src.apk"
+          gh api "repos/$GITHUB_REPOSITORY/releases/assets/$ID" -H "Accept: application/octet-stream" > "$RUNNER_TEMP/src.bin"
+          case "$SRC" in
+            *.xapk)
+              INNER=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1])).get('inner_apk','com.dts.freefire.apk'))" "${{ steps.spec.outputs.path }}")
+              unzip -p "$RUNNER_TEMP/src.bin" "$INNER" > "$RUNNER_TEMP/src.apk"
+              ;;
+            *)
+              mv "$RUNNER_TEMP/src.bin" "$RUNNER_TEMP/src.apk"
+              ;;
+          esac
           ls -la "$RUNNER_TEMP/src.apk"
 
       - name: Apply stubs

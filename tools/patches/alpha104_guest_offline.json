@@ -1,0 +1,9 @@
+{
+  "source_asset": "v1.0.4.xapk",
+  "inner_apk": "com.dts.freefire.apk",
+  "output_name": "Alpha-1.0.4-guest-offline.apk",
+  "note": "Guest button handler (OnBtnLoginClick, RVA 0xED4F40) branches to the offline handler OnBtnLoginOfflineClick (RVA 0xED52A0). Plain ARM bytes, no XOR (1.0.4 code is not encoded). b 0xED52A0 = EA0000D6, little-endian d60000ea.",
+  "patches": [
+    {"name": "OnBtnLoginClick -> OnBtnLoginOfflineClick", "rva": "0xED4F40", "kind": "bytes", "hex": "d60000ea"}
+  ]
+}
