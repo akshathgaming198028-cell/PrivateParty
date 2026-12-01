@@ -133,3 +133,10 @@ Open for the waiting room: a local stand-in for `OnMsgBattleStart` (or a direct 
 - Pickup prefabs: `PickUp_AK47`, `PickUp_AWM`, `PickUp_UMP`, `PickUp_M4A1_3P`, `PickUp_VECTOR`, and so on.
 - Map data: level bundles (e.g. `level2`) contain `spawnpoint1..4` and `Loot` objects. Not yet linked to the singleplayer map.
 - Pickup test build (`Alpha-1.0.4-pickup-test.apk`): `OnGameSetup`'s single `AddPickup(0,0)` (0xD14008) is replaced by a BL to a stub at 0xED19C8. The stub calls `AddPickup(pos, id, count)` for 14 real items in a 12-unit ring around the spawn point.
+
+## 9. Pickup tap fix (1.0.4, static + built)
+- `UIHudPickupListItemController.OnBtnItemActionClick` (0xEC04C8) tail-calls `InventoryManager.DoActionPickupItem` (0xA1EE00) at 0xEC05E4.
+- `DoActionPickupItem` branches on `GameFacade.IsOnlineGame`. Online sends `C2S_RUDP_PickUpInventory_Req`. The offline branch (0xA1F150) only plays a sound and dispatches event 0x2F. It never adds the item, which is why taps did nothing offline.
+- `DoActionPickupItemOffline` (0xA1EC08) does the real add (`InstantiateItem` 0xA1E42C, `AddToInventory` 0xA1E6EC). `Player.InitProperties` already calls it offline as `(inv, 0, dataId, count)`.
+- Build `Alpha-1.0.4-pickup-tap.apk` (spec `alpha104_pickup_tap.json`): 0xEC05E4 becomes `b 0xED1B28`. The stub at 0xED1B28 (in the dead Play-handler body, right after the pickup stub) does `bl DoActionPickupItemOffline(inv, 0, PickUp+0xC, PickUp+0x10)`. Bytes verified in the published APK.
+- Not yet checked: weapon take/swap (`AddToInventory` may not swap a held weapon), ammo finiteness, safe zone, bots.
