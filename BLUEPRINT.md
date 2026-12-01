@@ -123,3 +123,13 @@ Open for the waiting room: a local stand-in for `OnMsgBattleStart` (or a direct 
 - Routing: `InventoryManager.DoActionPickupItemOffline` (0xA1EC08) is wired in `Player.InitProperties` and `PlayerNetwork.InitProperties`. The choice comes from `GameFacade.IsOnlineGame` (0xA1ABF8). When no game object exists, it returns false (offline). `SingleplayerGame.IsOnlineGame` (0xD13AD4) returns false. So routing is offline, and the "online handler wired by mistake" theory is ruled out.
 - Working theory: the ground loot seen visually is map props that are not registered in the pickup list, so tapping them does nothing. To confirm this on the tablet, the pickup list needs to be filled and checked.
 - Mimic-online plan (agreed): feed the same creation path (`MapMsgid2PickUp` and the level filler) locally, the way the server would, instead of replacing features one by one.
+
+## 8. Game data in the OBB (1.0.4)
+
+- The OBB (`main.2017101020.com.dts.freefire.obb`, inside the xapk) is a zip of 2431 Unity asset bundles. UnityPy opens all of them.
+- Item data (CSV text assets):
+  - `ItemTable`: id, name key, type, stack, pickup prefab key. Weapons are IDs 1–8 (1 Knife, 2 M4A1, 3 USP, 4 AWM, 5 M1014, 6 AK, 7 UMP, 8 Vector). Medkits 101–103, ammo 201–205 (201 rifle, 202 handgun, 203 sniper, 204 shotgun, 205 SMG), armor 301–306, helmets, bags, attachments.
+  - `WeaponTable`: per-weapon clip size, starting clip count, ammo ID.
+- Pickup prefabs: `PickUp_AK47`, `PickUp_AWM`, `PickUp_UMP`, `PickUp_M4A1_3P`, `PickUp_VECTOR`, and so on.
+- Map data: level bundles (e.g. `level2`) contain `spawnpoint1..4` and `Loot` objects. Not yet linked to the singleplayer map.
+- Pickup test build (`Alpha-1.0.4-pickup-test.apk`): `OnGameSetup`'s single `AddPickup(0,0)` (0xD14008) is replaced by a BL to a stub at 0xED19C8. The stub calls `AddPickup(pos, id, count)` for 14 real items in a 12-unit ring around the spawn point.
