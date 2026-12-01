@@ -64,3 +64,8 @@ See `BLUEPRINT.md` sections 1–9. Key ones: pickup tap `0xEC04C8` (tail call at
 - Play → `UIFrontEndScene.OnStartMatchMaking` (0xD229DC) opens the search overlay. The 5 s count-up is `UIMatchMakingWatingController.Update` (0xED9940).
 - The warehouse scene comes from `LobbyServiceConnectionHandler.OnMsgMatchMaking` (0xA30678). It reads a server match message (fields at msg+0x4, +0x10, ...) and then calls `GameEngine.LoadAndRun<MultiplePlayerGameWaiting>` (shared 0x574CBC).
 - Earlier stubs crashed inside LoadAndRun's class init (0x10B9288). The fix needs either a fabricated match message (offline "mimic online") or calling LoadAndRun directly after the class init is safe. Decision pending with the user.
+
+## 10. Warehouse option 1 (fake match message): findings, 2026-12-01
+- `LobbyServiceConnectionHandler.OnMsgMatchMaking` (0xA30678) is not just a scene load. It parses a server address from the message (`GCommon.NetworkUtils.ParseUrlAddrAndPort`, msg+0x8) and then opens a connection (around 0xA30940..0xA30990). A fabricated message must therefore skip the connect part and jump straight to the waiting scene's load (`LoadAndRun<MultiplePlayerGameWaiting>`, class ctor 0xA411E0).
+- The crash at 0x10B9288 is IL2CPP's static class-init helper (lock on [class+0x60], flags at +0xB1). A SIGBUS there means the class pointer passed in was wrong or unaligned. Likely cause: a wrong GOT/MethodInfo pointer in the stub, not the warehouse logic itself.
+- Next: fix the class/MethodInfo pointer for LoadAndRun, call it from the Play path after the overlay's 5 s, then fill the waiting scene with local players and bots.
