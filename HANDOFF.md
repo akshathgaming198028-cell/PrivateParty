@@ -53,3 +53,14 @@ See `BLUEPRINT.md` sections 1–9. Key ones: pickup tap `0xEC04C8` (tail call at
 ## 7. Builds for the tablet
 - Current: `Alpha-1.0.4-pickup-tap.apk` in release `work` (spec `alpha104_pickup_tap.json`).
 - Install: the first install after this change needs one uninstall (the previous build was signed with a different key). Later builds install over it as updates.
+
+## 8. Test result: v2 build (2026-12-01, tablet)
+- Medkits and ammo go into the bag. Ammo does not count in the bag or in the gun (UMP). Gun ammo is not linked to the offline pickup.
+- Medkit shows full HP: expected, since there is no damage yet.
+- No pickup sound. The old online branch played it; the offline add does not. Add a PlayOneShot call in the stub.
+- Weapons cannot be picked up or replaced.
+
+## 9. Warehouse waiting room: what we know (not built yet)
+- Play → `UIFrontEndScene.OnStartMatchMaking` (0xD229DC) opens the search overlay. The 5 s count-up is `UIMatchMakingWatingController.Update` (0xED9940).
+- The warehouse scene comes from `LobbyServiceConnectionHandler.OnMsgMatchMaking` (0xA30678). It reads a server match message (fields at msg+0x4, +0x10, ...) and then calls `GameEngine.LoadAndRun<MultiplePlayerGameWaiting>` (shared 0x574CBC).
+- Earlier stubs crashed inside LoadAndRun's class init (0x10B9288). The fix needs either a fabricated match message (offline "mimic online") or calling LoadAndRun directly after the class init is safe. Decision pending with the user.
