@@ -24,7 +24,8 @@ exe = dumper[0]
 cmd = ["dotnet", exe, il2cpp, meta, dump] if exe.endswith(".dll") else [exe, il2cpp, meta, dump]
 # Il2CppDumper asks for the Unity version when it cannot detect it. The engine
 # version is not readable from the APK, so try likely candidates until one works.
-CANDIDATES = ["2019.4.41f2", "2019.4.0f1", "2019.4.31f1", "2020.3.48f1", "2020.3.0f1", "2021.3.0f1", "2018.4.36f1", "2018.3.0f2"]
+import os
+CANDIDATES = os.environ.get("UNITY_CANDIDATES", "").split(",") if os.environ.get("UNITY_CANDIDATES") else ["2019.4.41f2", "2019.4.0f1", "2019.4.31f1", "2020.3.48f1", "2020.3.0f1", "2021.3.0f1", "2018.4.36f1", "2018.3.0f2"]
 dlls = []
 for version in CANDIDATES:
     shutil.rmtree(dump, ignore_errors=True)
