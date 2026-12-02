@@ -184,3 +184,8 @@ See `BLUEPRINT.md` sections 1–9. Key ones: pickup tap `0xEC04C8` (tail call at
 - v23 (UpdateAiming hook): no visible change. Bots keep roaming and never take a gun.
 - Likely causes: (a) arming checks GetItemOnHand == 0, but bots always hold the knife, so SwapWeapon never runs; (b) the setter runs before the original UpdateAiming, which may recompute the target; (c) UpdateAiming may not run for AI players at all.
 - Next options: getter hook on Player.get_LastAimingTargetFromWeapon (0xA4DD8C) returning the local player for bots (no ordering issue); arm bots by equipping a gun into their inventory (needs bot inventory + item objects); trace AI roam/combat choice (AI_RandomMove 0xFA2E10).
+
+## 31. v24 result: bots ignore the aim target (2026-12-02)
+- v24 (aim-target getter returns local player for bots): no change. Bots roam, do not use the knife, no damage.
+- Conclusion: the bot decision tree (TBT) does not read LastAimingTargetFromWeapon for its roam/combat choice. Hooking leaf actions one at a time is guesswork.
+- Next real step: map the bot TBT tree (the combat branch and the roam branch) from TsiU_TBTAction nodes, then change the branch condition rather than the target value. Large job, several builds.
