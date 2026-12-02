@@ -179,3 +179,8 @@ See `BLUEPRINT.md` sections 1–9. Key ones: pickup tap `0xEC04C8` (tail call at
 - v22 is stable (no crash), but bots only run around holding a knife, never take out a gun, and never shoot. So PlayFireEffect never runs for bots, and no damage happens.
 - Cause: bots don't arm a gun, and their auto-fire condition (AI_CheckAutoFire.onEvaluate 0xFA29BC) needs an enemy target and a gun in hand.
 - Next: (1) arm bots: Player.SwapWeapon(this, slot) at 0xA4F2DC to a gun slot on each bot; (2) read AI_CheckAutoFire.onEvaluate for target conditions and make the player a valid target.
+
+## 30. v23 result: bots still knife-only and roam (2026-12-02)
+- v23 (UpdateAiming hook): no visible change. Bots keep roaming and never take a gun.
+- Likely causes: (a) arming checks GetItemOnHand == 0, but bots always hold the knife, so SwapWeapon never runs; (b) the setter runs before the original UpdateAiming, which may recompute the target; (c) UpdateAiming may not run for AI players at all.
+- Next options: getter hook on Player.get_LastAimingTargetFromWeapon (0xA4DD8C) returning the local player for bots (no ordering issue); arm bots by equipping a gun into their inventory (needs bot inventory + item objects); trace AI roam/combat choice (AI_RandomMove 0xFA2E10).
