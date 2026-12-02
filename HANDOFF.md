@@ -138,3 +138,9 @@ See `BLUEPRINT.md` sections 1–9. Key ones: pickup tap `0xEC04C8` (tail call at
 - Conclusion: `COW.PickUp` is NOT a UnityEngine.Component, so get_gameObject on it reads garbage. The destroy approach is invalid for PickUp.
 - v19 is the playable build (pickups work, ammo works; picked items can be picked again). Use v19 until the loot removal is fixed.
 - Next idea: find how the level container (LevelObjectManager / BaseLevelObject) references the pickup's world GameObject (e.g. LevelContainer.InitAttachModel 0xA2BFAC attaches models from PickUp** arrays).
+
+## 22. Loot link probes (2026-12-02, research only)
+- Tap handler (0xEC04C8): UI controller holds the pickup at [this+0x2c] and calls DoActionPickupItem. No container reference there.
+- Online removal handler OnMsgDelPickup (0xA3CB08): logging and CheckMatchStarted only; the real removal goes through LevelContainer.UpdateInventoryList (0xA2A0F0).
+- Every route needs a LevelContainer instance; none of the getters I checked returns one directly. Candidate: LevelObjectManager.GetLevelObject(name) with the name built in AddPickup (prefix + container id, via String.Concat 0xA5F8A8).
+- Build status: v19 is the stable base. No new loot build until the container lookup is proven.
