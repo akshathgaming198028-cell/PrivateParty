@@ -144,3 +144,7 @@ See `BLUEPRINT.md` sections 1–9. Key ones: pickup tap `0xEC04C8` (tail call at
 - Online removal handler OnMsgDelPickup (0xA3CB08): logging and CheckMatchStarted only; the real removal goes through LevelContainer.UpdateInventoryList (0xA2A0F0).
 - Every route needs a LevelContainer instance; none of the getters I checked returns one directly. Candidate: LevelObjectManager.GetLevelObject(name) with the name built in AddPickup (prefix + container id, via String.Concat 0xA5F8A8).
 - Build status: v19 is the stable base. No new loot build until the container lookup is proven.
+
+## 23. Ammo reserve cap (2026-12-02, v19 tablet result)
+- Reserve is NOT capped in our path: picking ammo at 255 gave 265 on v19. The ammo stub adds the count with no clamp.
+- Decision pending: add an offline max (e.g. 300) in the ammo stub, or leave uncapped. Offline has no server cap, so uncapped is consistent with the sandbox.
