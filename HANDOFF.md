@@ -197,3 +197,14 @@ See `BLUEPRINT.md` sections 1–9. Key ones: pickup tap `0xEC04C8` (tail call at
 - v27 (`alpha104_v27_bot_diag.json`): visible test at `AI_RandomMove.onExecute` entry (0xFA2ED0), 5 dmg to the local player every 30 frames. No damage on tablet. So `AI_RandomMove.onExecute` does not run for these bots, and the roaming is driven by another path.
 - Conclusion: the PlayerAITreeFactory tree is not what drives the singleplayer bots' movement, or bots use another AI entry. Next step needs a different search: find who calls `AI_RandomMove.onExecute` / the bot movement entry (xref search), or find the singleplayer AI manager that ticks bots.
 - Status: bots parked until that path is found.
+
+## 33. Waiting room progress (2026-12-02)
+- Join handler `MultiplePlayerGame.OnGameServerJoinMatch(this, object[] data)` (0xA38334), decoded:
+  - `this` is the MultiplePlayerGame instance (needed as r0). Not yet found how to get it offline.
+  - `data` is an `object[]`: length at `[data+0xC]`, element 0 at `[data+0x10]`. If length is 0 it exits cleanly.
+  - `data[0]` is cast with `0x35B070`, class pointer read from a GOT slot (`ldr r1,[r1]` at 0xA38468). A wrong type throws.
+  - Cast result `sl` is the server record; later reads at `[sl+0xC]` and onward.
+  - Before the cast it runs `Match.Destroy` (0xA31334) if `this+0x2C` is set, and `UIInGameScene.ClosePopup` (0xECA494).
+- Exported IL2CPP helpers present in libil2cpp: `il2cpp_object_new`, `il2cpp_string_new` (VA 0x10B7068), `il2cpp_domain_get`. These can build the record object and the array without hand-made class data.
+- Plan: (1) stub that creates the record with `il2cpp_object_new` and a 1-element array, (2) get a valid `this`, (3) call the join handler and see if the room appears, (4) add players and countdown.
+- Status: no build yet. Blocker: a valid `this` for the join handler.
