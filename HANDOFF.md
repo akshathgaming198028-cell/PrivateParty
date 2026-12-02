@@ -97,3 +97,11 @@ See `BLUEPRINT.md` sections 1–9. Key ones: pickup tap `0xEC04C8` (tail call at
 - Room creation is `MultiplePlayerGame.OnGameServerJoinMatch(this, object[] data)` (0xA38334). With null data it exits cleanly. With data it reads `data[0]` (array element at +0x10), then looks it up through 0x35B070, which is a typed cast check (throws if the object is the wrong class).
 - So a fake join needs a real typed server-record object (correct IL2CPP class and fields). Building that by hand in ARM stubs is not yet done and would need several test rounds.
 - Decision pending with user: keep building the fake server record, or park the warehouse and go to gameplay work (ammo, pickups, weapon swap, safe zone, bots) which works on singleplayer.
+
+## 16. v14 ammo (2026-12-02, built, awaiting tablet test)
+- Build: `Alpha-1.0.4-v14-ammo.apk` (release `work`, spec `alpha104_v14_ammo.json`, commit 03c1311).
+- Reserve = offline `[cd+8]+0x34` (cd = `[[weapon+0x20]+0x74]`), read by `GetConsumableCount` offline. Starts at 255.
+- Reload (StopReloading offline `bne` at 0x35D78C → stub 0xED1980): takes min(reserve, requested) from the reserve, then the original offline clip add runs.
+- Ammo pickup (tap stub `bl` at 0xED1B40 → stub 0xED1C44): for dataIds 201–205 adds the pickup count to the same reserve field (ItemManager.get_instance + FindConsumableDataById 0xA273C0). Then tail-calls the sound stub.
+- Known risk: pickup dataId assumed equal to the consumable id; the ammo bag entry still goes to the bag as before.
+- Next after tablet test: loot removal from the level list, weapon slot by type, drop, bots, safe zone.
