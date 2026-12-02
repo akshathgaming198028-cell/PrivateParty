@@ -158,3 +158,9 @@ See `BLUEPRINT.md` sections 1–9. Key ones: pickup tap `0xEC04C8` (tail call at
 ## 25. Container registration (2026-12-02)
 - BaseLevelObject.RegisterThis (0xFAFA60): LevelObjectManager.Register(lom, this+0x28 name, this). So each container's name string is at BaseLevelObject+0x28, set at creation.
 - Still missing: the link from a picked PickUp to its container object. Options: (a) find a PickUp field holding the container/object id (needs a diagnostic build reading PickUp fields), (b) accept the loot visual limitation and move on to weapon rules, which also need the container.
+
+## 26. Diagnostic plan for the container prefix (2026-12-02)
+- Prefix chain (from AddPickup 0xD14504): static class X slot VA 0x148FBE0 (pc-relative, same method as the equip stub) → [X] → [+0x50] → [+4] = prefix string used in String.Concat(prefix, containerId).
+- Diagnostic: UnityEngine.Debug.Log(message) at 0xC7B5D4 (static, args: r0 = unused, r1 = message) so the prefix shows in logcat.
+- Blocker: the diagnostic stub needs about 44 bytes; the free slot at 0xED1B28 is 32 bytes. Need to free code space (e.g. shorten the reload stub, or move the sound stub) before building v21.
+- Online path confirms the same idea: the server sends the container name back to LevelObjectManager.SyncAction (0xA2E138), which looks it up by name.
