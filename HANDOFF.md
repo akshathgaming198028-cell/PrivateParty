@@ -189,3 +189,11 @@ See `BLUEPRINT.md` sections 1–9. Key ones: pickup tap `0xEC04C8` (tail call at
 - v24 (aim-target getter returns local player for bots): no change. Bots roam, do not use the knife, no damage.
 - Conclusion: the bot decision tree (TBT) does not read LastAimingTargetFromWeapon for its roam/combat choice. Hooking leaf actions one at a time is guesswork.
 - Next real step: map the bot TBT tree (the combat branch and the roam branch) from TsiU_TBTAction nodes, then change the branch condition rather than the target value. Large job, several builds.
+
+## 32. Bot attempts v25-v27 (2026-12-02, all failed on tablet)
+- v25 (`alpha104_v25_bot_autofire.json`): forced `GameControlSetting.IsAutoFireMode` true. Bots unchanged. Side effect: the player's own aim locked onto bots and auto-fired. This flag is the player's aim-assist mode, not a bot gate. Dropped.
+- Tree wiring: the bot-only branch under `AICON_IsAutonomousAI` has only `AI_StartJumpOff`, `AI_RandomMove`, `AI_Idle`. The combat nodes (`AI_UpdateAiming`, `AI_CheckAutoFire`) are in the player-control branch, so bots never run them.
+- v26 (`alpha104_v26_bot_fire.json`): stub at `AI_RandomMove.onExecute` (0xFA2F5C) meant to aim, swap to gun and fire. No effect, no damage. Hook was written (CI log confirms).
+- v27 (`alpha104_v27_bot_diag.json`): visible test at `AI_RandomMove.onExecute` entry (0xFA2ED0), 5 dmg to the local player every 30 frames. No damage on tablet. So `AI_RandomMove.onExecute` does not run for these bots, and the roaming is driven by another path.
+- Conclusion: the PlayerAITreeFactory tree is not what drives the singleplayer bots' movement, or bots use another AI entry. Next step needs a different search: find who calls `AI_RandomMove.onExecute` / the bot movement entry (xref search), or find the singleplayer AI manager that ticks bots.
+- Status: bots parked until that path is found.
