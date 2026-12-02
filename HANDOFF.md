@@ -132,3 +132,9 @@ See `BLUEPRINT.md` sections 1–9. Key ones: pickup tap `0xEC04C8` (tail call at
 - The log shared after v20 is from before v19 (fault 0x147ce18 = the absolute-address bug fixed in v19), so it does NOT show the v20 crash. Need a fresh tombstone from v20.
 - Suspects in the v20 destroy stub (0xED1B28): `Component.get_gameObject` (0xC42DD0) may not accept a PickUp (it may not be a Component), or Object.Destroy on the pickup object breaks the UI or the level list.
 - Open question: ammo reserve cap. Picking 10 sniper ammo at 242 should show whether the reserve is capped at 250 by the game (unknown; our stub adds without a clamp).
+
+## 21. v20 crash confirmed (2026-12-02 10:09:17 tombstone)
+- Fault: SIGSEGV at 0x00000009 (null-pointer style) inside libunity.so, called from libil2cpp 0xED1B30 = the `bl Component.get_gameObject` in the loot-destroy stub.
+- Conclusion: `COW.PickUp` is NOT a UnityEngine.Component, so get_gameObject on it reads garbage. The destroy approach is invalid for PickUp.
+- v19 is the playable build (pickups work, ammo works; picked items can be picked again). Use v19 until the loot removal is fixed.
+- Next idea: find how the level container (LevelObjectManager / BaseLevelObject) references the pickup's world GameObject (e.g. LevelContainer.InitAttachModel 0xA2BFAC attaches models from PickUp** arrays).
