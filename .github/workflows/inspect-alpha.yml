@@ -81,6 +81,8 @@ jobs:
           python3 tools/report_methods.py "$RUNNER_TEMP/out/metadata.json" "$RUNNER_TEMP/report.txt"
           head -c 3000 "$RUNNER_TEMP/report.txt"
           gh release upload work "$RUNNER_TEMP/report.txt" --repo "$GITHUB_REPOSITORY" --clobber
+          gzip -c "$RUNNER_TEMP/out/metadata.json" > "$RUNNER_TEMP/smoky-metadata.json.gz"
+          gh release upload work "$RUNNER_TEMP/smoky-metadata.json.gz" --repo "$GITHUB_REPOSITORY" --clobber
 
       - uses: actions/upload-artifact@v4
         if: always()
