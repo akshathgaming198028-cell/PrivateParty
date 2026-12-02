@@ -154,3 +154,7 @@ See `BLUEPRINT.md` sections 1–9. Key ones: pickup tap `0xEC04C8` (tail call at
 - The name in AddPickup is String.Concat(prefix, containerId). The prefix comes from a runtime field ([[X+0x50]+4]), not a literal, so it cannot be read from metadata or the binary. Metadata has the word "Container" and the XML form '<Container Name="{0}" />{1}', which suggests the prefix comes from the level config.
 - Options: (a) read the prefix at runtime with a stub that writes it to a log/UI (needs a build and a log), (b) find where LevelContainer.Awake/Init registers its name (Register callers), which gives the name directly.
 - Status: loot visual removal still blocked. v19 remains the base.
+
+## 25. Container registration (2026-12-02)
+- BaseLevelObject.RegisterThis (0xFAFA60): LevelObjectManager.Register(lom, this+0x28 name, this). So each container's name string is at BaseLevelObject+0x28, set at creation.
+- Still missing: the link from a picked PickUp to its container object. Options: (a) find a PickUp field holding the container/object id (needs a diagnostic build reading PickUp fields), (b) accept the loot visual limitation and move on to weapon rules, which also need the container.
