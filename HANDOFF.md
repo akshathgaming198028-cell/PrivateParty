@@ -118,3 +118,11 @@ See `BLUEPRINT.md` sections 1–9. Key ones: pickup tap `0xEC04C8` (tail call at
 - Missing link: how to get the LevelContainer instance offline. No getter returns one (only `GameObject.GetComponent<LevelContainer>` 0xAEE1BC). Next: find the field in the Singleplayer/Match game object (or the GameObject the pickups belong to) that holds it, by reading OnGameSetup (0xD13FA8) / SingleplayerGame.OnSceneLoaded (0xD13BEC).
 - Drop: `InventoryManager.DoActionDropItem(this, item, ...)` (0xA2270C). Online result path `OnResActionDropItem` (0xA228CC). Offline behaviour not yet traced.
 - Replace-gun rule the user wants: old weapon dropped at player position, new one equipped into the same type slot (pistol → pistol slot, knife → knife slot, gun → empty gun slot or the current gun slot).
+
+## 19. Loot container link (2026-12-02, research)
+- Each spawned loot item lives in its own LevelContainer. `SingleplayerGame.AddPickup` (0xD1437C) takes `GameFacade.CurrentLevelObjectManager()` (0xA1A828), asks `LevelObjectManager.GetMaxContainerID` (0xA2DDE4), and builds the new container id as max+1. The name is built with `String.Concat` (0xA5F8A8) before the container is created.
+- `LevelObjectManager.GetLevelObject(name)` (0xA2DD24) finds a container by name. `BaseLevelObject.GetObjectID` (0xFAFC38) and `GetObjectName` (0xFAFC30) expose the id and name.
+- Loot removal plan: after a successful pickup, get the container for that pickup (by id or name), then call `UpdateInventoryList(lc, false, pickup, playerID)` (0xA2A0F0).
+- Open: how a PickUp points to its container id, and the exact name format (the concat string literal).
+- Bot requirements (user, 2026-12-02): cover use; low health → flee or hide; aggressive engage; some rush, some camp; use real weapons; loot; can kill the player. Build after loot.
+- 1.39 base is the original clean XAPK, NOT Barbosa (user clarified).
