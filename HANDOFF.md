@@ -126,3 +126,9 @@ See `BLUEPRINT.md` sections 1–9. Key ones: pickup tap `0xEC04C8` (tail call at
 - Open: how a PickUp points to its container id, and the exact name format (the concat string literal).
 - Bot requirements (user, 2026-12-02): cover use; low health → flee or hide; aggressive engage; some rush, some camp; use real weapons; loot; can kill the player. Build after loot.
 - 1.39 base is the original clean XAPK, NOT Barbosa (user clarified).
+
+## 20. v20 loot-destroy result (2026-12-02): pickups crash
+- v20 (`alpha104_v20_loot_destroy.json`): every pickup (medkit, ammo, gun) crashes on tap. v19 is the last good build; reinstall v19 to play.
+- The log shared after v20 is from before v19 (fault 0x147ce18 = the absolute-address bug fixed in v19), so it does NOT show the v20 crash. Need a fresh tombstone from v20.
+- Suspects in the v20 destroy stub (0xED1B28): `Component.get_gameObject` (0xC42DD0) may not accept a PickUp (it may not be a Component), or Object.Destroy on the pickup object breaks the UI or the level list.
+- Open question: ammo reserve cap. Picking 10 sniper ammo at 242 should show whether the reserve is capped at 250 by the game (unknown; our stub adds without a clamp).
