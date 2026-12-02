@@ -242,3 +242,10 @@ See `BLUEPRINT.md` sections 1–9. Key ones: pickup tap `0xEC04C8` (tail call at
 - v33 Drop button test was the wrong button (quit controller). v34 added a world pickup in the bag drop path; no visible result reported yet.
 - Found offline inventory APIs: `DoActionPickupItemOffline` (0xA1EC08), `AddToInventory` (0xA1E6EC), `RemoveFromInventory` (0xA22B34), `DoActionEquipItemOffline` (0xA21234), `UnequipItem` (0xA22110).
 - Starting AWM/UMP source not found: not in `InventoryManager.Init` (0xA1DD00). Next: find who calls `AddToInventory` at start (or `LevelContainer.AddInventory`, 0xA2A1A8).
+
+## 37. Bag drag gate (2026-12-02)
+- Bag drag start (`UIInventoryItemDrapDrop.OnDragDropStart`, 0xECBD14): requires the slot's item object at `+0x58`. If null, nothing happens (no sound, no drop). Our picked-up guns currently give null there, so the drag never starts. Drop code (`DoActionDropItem`, 0xA2270C) is never reached.
+- The item object is set by the slot's `SetUIData` (`UIHudInventoryWeaponSlotItemController.SetUIData`, 0xD2C68C), called from the bag refresh `UIHudInventoryController.RefreshItemList` (0xD2A57C).
+- Offline pickup: `DoActionPickupItemOffline` (0xA1EC08) → `InstantiateItem` → `AddToInventory` (0xA1E6EC), which adds to a `Dictionary<uint, Item>` and dispatches an event via `CurrentGameEventDispatcher`. The bag refresh may not run on that event for picked items.
+- Next: find the event the bag refresh listens to (`OnInventoryRefresh` 0xD2A4B8 / `OnInventoryDirty` 0xA23F70) and make sure picked items trigger it, or call the refresh after pickup.
+- Gun replace bug (only first slot replaced) probably shares this binding problem.
