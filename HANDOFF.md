@@ -174,3 +174,8 @@ See `BLUEPRINT.md` sections 1–9. Key ones: pickup tap `0xEC04C8` (tail call at
 - Bot firing decision: COW.AI_CheckAutoFire.onExecute (0xFA2B14), inside the bot AI behaviour tree; AI_UserControl.CheckFiringState (0xFA3C60) also sets firing for the AI player.
 - Plan (test, not realistic): hook the bot fire step so each bot shot calls TakeDamage on the local player. Fire rate comes from the bot's own weapon cadence, so no timer is needed. Hits regardless of aim/range for now.
 - Remove the pickup-kill test trigger (v21) once bot damage works.
+
+## 29. v22 result: bots never fire (2026-12-02)
+- v22 is stable (no crash), but bots only run around holding a knife, never take out a gun, and never shoot. So PlayFireEffect never runs for bots, and no damage happens.
+- Cause: bots don't arm a gun, and their auto-fire condition (AI_CheckAutoFire.onEvaluate 0xFA29BC) needs an enemy target and a gun in hand.
+- Next: (1) arm bots: Player.SwapWeapon(this, slot) at 0xA4F2DC to a gun slot on each bot; (2) read AI_CheckAutoFire.onEvaluate for target conditions and make the player a valid target.
