@@ -105,3 +105,10 @@ See `BLUEPRINT.md` sections 1–9. Key ones: pickup tap `0xEC04C8` (tail call at
 - Ammo pickup (tap stub `bl` at 0xED1B40 → stub 0xED1C44): for dataIds 201–205 adds the pickup count to the same reserve field (ItemManager.get_instance + FindConsumableDataById 0xA273C0). Then tail-calls the sound stub.
 - Known risk: pickup dataId assumed equal to the consumable id; the ammo bag entry still goes to the bag as before.
 - Next after tablet test: loot removal from the level list, weapon slot by type, drop, bots, safe zone.
+
+## 17. v19 result (2026-12-02): ammo works (tablet-confirmed)
+- Stable build: `Alpha-1.0.4-v19-ammo-reserve.apk` (spec `alpha104_v19_ammo_reserve.json`).
+- Confirmed on tablet: reload consumes reserve; picked ammo adds to reserve and appears in mag and bag; knife/USP switch OK; weapon pickup replaces first slot and shows on back; no crash.
+- Root cause of earlier ammo crash: the pickup stub used an absolute GOT address (0x147ce18). Game base is runtime-relocated, so the slot must be read pc-relative (`add rX,pc,rX`), like the equip stub.
+- Still open, in order: (1) loot duplicates on ground (remove picked items from level pickup list / destroy world object), (2) held weapon refresh in slot 1 (try Player.SwapWeapon 0xA4ED98 after equip), (3) drop, (4) safe zone, (5) bots (loot, swap, fight), (6) warehouse (parked).
+- Debug tip: scanner summaries truncate frames; full tombstone (Fatal signal + #NN lines) is what finds the fault. Fault address equal to a GOT VA (0x147xxxx) means an absolute address bug.
