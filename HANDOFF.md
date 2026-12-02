@@ -164,3 +164,7 @@ See `BLUEPRINT.md` sections 1–9. Key ones: pickup tap `0xEC04C8` (tail call at
 - Diagnostic: UnityEngine.Debug.Log(message) at 0xC7B5D4 (static, args: r0 = unused, r1 = message) so the prefix shows in logcat.
 - Blocker: the diagnostic stub needs about 44 bytes; the free slot at 0xED1B28 is 32 bytes. Need to free code space (e.g. shorten the reload stub, or move the sound stub) before building v21.
 - Online path confirms the same idea: the server sends the container name back to LevelObjectManager.SyncAction (0xA2E138), which looks it up by name.
+
+## 27. Defeat screen confirmed (2026-12-02, v21)
+- v21 (`alpha104_v21_defeat_test.json`): picking an item calls Player.Dead (0xA32ED4) on the local player. Defeat screen, death animation and sound all work on tablet. v21 is the new stable base.
+- Next: bots that damage and kill the player. Need the bot AI shoot / damage path (AddAI 0xD14014 spawns the bots).
