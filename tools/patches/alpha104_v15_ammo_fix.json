@@ -1,0 +1,103 @@
+{
+  "source_asset": "v1.0.4.xapk",
+  "inner_apk": "com.dts.freefire.apk",
+  "output_name": "Alpha-1.0.4-v15-ammo-fix.apk",
+  "note": "v15: v14 plus ammo pickup adds reserve (hook moved to the equip success path), ammo pickups are not equipped into a weapon slot (fixes freeze on AR ammo).",
+  "patches": [
+    {
+      "name": "Guest OnBtnLoginClick -> OnBtnLoginOfflineClick",
+      "rva": "0xED4F40",
+      "kind": "bytes",
+      "hex": "d60000ea"
+    },
+    {
+      "name": "Play -> singleplayer (OnBtnEnterGameSGClick)",
+      "rva": "0xED197C",
+      "kind": "bytes",
+      "hex": "c5ffffea"
+    },
+    {
+      "name": "OnGameSetup: pickup call -> pickup stub",
+      "rva": "0xD14008",
+      "kind": "bytes",
+      "hex": "6ef606eb"
+    },
+    {
+      "name": "Pickup stub (14 real items, ring)",
+      "rva": "0xed19c8",
+      "kind": "bytes",
+      "hex": "f0412de90040a0e138508fe20e60a0e3041095e4042095e4043095e4047095e4048095e408d04de200708de504808de50400a0e15e0af9eb08d08de2016056e2f2ffff1af081bde800004041000000000000000002000000010000006cfc2c4100000000829ca64006000000010000008b6bef4000000000951c1641070000000100000065e52a4000000000a82f3b41040000000100000065e52ac000000000a82f3b4105000000010000008b6befc000000000951c164108000000010000006cfc2cc100000000829ca6400300000001000000000040c100000000cac9d326c90000001e0000006cfc2cc100000000829ca6c0cb0000000a0000008b6befc000000000951c16c1cd0000001e00000065e52ac000000000a82f3bc1650000000100000065e52a4000000000a82f3bc166000000010000008b6bef4000000000951c16c12d010000010000006cfc2c4100000000829ca6c06700000001000000"
+    },
+    {
+      "name": "Tap pickup -> offline add + sound",
+      "rva": "0xed1b28",
+      "kind": "bytes",
+      "hex": "10402de90140a0e10c2094e5103094e50410a0e13134edeb000000eb1080bde8"
+    },
+    {
+      "name": "OnBtnItemActionClick tail -> weapon pickup stub",
+      "rva": "0xec05e4",
+      "kind": "bytes",
+      "hex": "6d4500ea"
+    },
+    {
+      "name": "Pickup sound stub (AudioManager.PlayOneShot)",
+      "rva": "0xed1b48",
+      "kind": "bytes",
+      "hex": "30402de90000a0e30010a0e3d242fceb000050e33080bd080050a0e128409fe504408fe024209fe5041092e7001091e5501091e5241291e514209fe50030a0e30500a0e1da48fceb3080bde89c105d00189ffdff0000803f"
+    },
+    {
+      "name": "Weapon pickup + equip stub",
+      "rva": "0xed1ba0",
+      "kind": "bytes",
+      "hex": "70402de90050a0e10140a0e10c2094e5103094e50260a0e10410a0e10500a0e11034edeb000050e31a00000addffffeb64009fe564109fe500008fe0000091e7001090e50000a0e309b305eb000050e31000000a0610a0e1e235edeb000050e30c00000a0010a0e10500a0e12f4bedeb080056e30100008a000050e30000a043000050e3030000ba0020a0e10500a0e10410a0e17e3dedeb7080bde82c105d000ca2fdff"
+    },
+    {
+      "name": "Reload offline: subtract reserve (stub)",
+      "rva": "0xED1980",
+      "kind": "bytes",
+      "hex": "200094e5000050e39c2fd20a740090e5000050e3992fd20a081090e5342091e5050052e10250a0b1052042e0342081e5922fd2ea"
+    },
+    {
+      "name": "Ammo pickup add-to-reserve (stub)",
+      "rva": "0xED1C44",
+      "kind": "bytes",
+      "hex": "70402de90c6094e5c90046e2040050e31000008a105094e5181e0ce3471140e3000091e5001090e50000a0e3e7b205eb000050e30700000a0610a0e1ce55edeb000050e30300000a081090e5342091e5052082e0342081e57040bde8a8ffffea"
+    },
+    {
+      "name": "Tap stub: sound call -> ammo stub (tail-calls sound)",
+      "rva": "0xED1B40",
+      "kind": "bytes",
+      "hex": "3f0000eb"
+    },
+    {
+      "name": "StopReloading offline bne -> reload stub",
+      "rva": "0x35D78C",
+      "kind": "bytes",
+      "hex": "7bd02d1a"
+    },
+    {
+      "name": "Weapon.IsInfinityAmmo -> false (finite ammo)",
+      "rva": "0x35a5a8",
+      "kind": "ret0"
+    },
+    {
+      "name": "Equip: skip ammo ids (201-205) before slot equip",
+      "rva": "0xED19B4",
+      "kind": "bytes",
+      "hex": "c91046e2040051e39d00009a080056e3920000ea"
+    },
+    {
+      "name": "Equip: cmp r6,#8 -> b to ammo check",
+      "rva": "0xED1C10",
+      "kind": "bytes",
+      "hex": "67ffffea"
+    },
+    {
+      "name": "Equip success: sound call -> ammo stub (tail-calls sound)",
+      "rva": "0xED1BCC",
+      "kind": "bytes",
+      "hex": "1c0000eb"
+    }
+  ]
+}
