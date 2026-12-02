@@ -148,3 +148,9 @@ See `BLUEPRINT.md` sections 1–9. Key ones: pickup tap `0xEC04C8` (tail call at
 ## 23. Ammo reserve cap (2026-12-02, v19 tablet result)
 - Reserve is NOT capped in our path: picking ammo at 255 gave 265 on v19. The ammo stub adds the count with no clamp.
 - Decision pending: add an offline max (e.g. 300) in the ammo stub, or leave uncapped. Offline has no server cap, so uncapped is consistent with the sandbox.
+
+## 24. Container naming (2026-12-02, metadata probe)
+- Containers are registered and looked up by NAME: LevelObjectManager.Register (0xA2DA6C), GetLevelObject (0xA2DD24), SyncAction (0xA2E138). There is no ID-based getter.
+- The name in AddPickup is String.Concat(prefix, containerId). The prefix comes from a runtime field ([[X+0x50]+4]), not a literal, so it cannot be read from metadata or the binary. Metadata has the word "Container" and the XML form '<Container Name="{0}" />{1}', which suggests the prefix comes from the level config.
+- Options: (a) read the prefix at runtime with a stub that writes it to a log/UI (needs a build and a log), (b) find where LevelContainer.Awake/Init registers its name (Register callers), which gives the name directly.
+- Status: loot visual removal still blocked. v19 remains the base.
