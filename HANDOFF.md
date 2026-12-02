@@ -225,3 +225,10 @@ See `BLUEPRINT.md` sections 1–9. Key ones: pickup tap `0xEC04C8` (tail call at
   - Player position: `Player.GetAttackableCenterWS` (0xA45D84), return convention not yet confirmed (struct return).
 - Blockers: the game object comes from the engine (`engine+0xC`). v29 saves the engine to 0x14EE4B4 but that is not verified yet. The stack args of AddPickup (a, b) and the Vector3 return convention still need confirming.
 - Next: confirm the saved engine pointer on device (visible test), then build the local drop at the swap point.
+
+## 35. Warehouse v32 crash (2026-12-02 14:35, logcat)
+- v32 (Play → warehouse via LoadAndRun thunk): SIGSEGV at libil2cpp 0x574D3C, fault addr 0x18. Inside the LoadAndRun<T> thunk (0x574CBC). The second argument (r1) was null, so `[r1+0x18]` faulted.
+- Cause: the generic slot at RVA 0x148FD5C is not filled at runtime when we call it. The file holds a relocated pointer, but `[[slot]]` is zero at runtime. Online, the slot is filled by a generic-instance setup that offline never runs (login reply path, IsLoggedIn='False').
+- Tried to find the writer by scanning for code that computes the slot address (add pc literal) with a nearby store: 1856 candidates, too noisy, not found.
+- Likely mechanism: IL2CPP fills generic method slots when the generic instance is first inflated. So the fix is to trigger that inflation (class init for the warehouse generic) before the load.
+- Status: parked pending decision. Next option: trigger generic inflation via a class-init call, or fall back to the singleplayer path.
