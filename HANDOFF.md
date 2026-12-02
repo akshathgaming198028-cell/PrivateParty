@@ -112,3 +112,9 @@ See `BLUEPRINT.md` sections 1–9. Key ones: pickup tap `0xEC04C8` (tail call at
 - Root cause of earlier ammo crash: the pickup stub used an absolute GOT address (0x147ce18). Game base is runtime-relocated, so the slot must be read pc-relative (`add rX,pc,rX`), like the equip stub.
 - Still open, in order: (1) loot duplicates on ground (remove picked items from level pickup list / destroy world object), (2) held weapon refresh in slot 1 (try Player.SwapWeapon 0xA4ED98 after equip), (3) drop, (4) safe zone, (5) bots (loot, swap, fight), (6) warehouse (parked).
 - Debug tip: scanner summaries truncate frames; full tombstone (Fatal signal + #NN lines) is what finds the fault. Fault address equal to a GOT VA (0x147xxxx) means an absolute address bug.
+
+## 18. Loot removal and drop research (2026-12-02, no build yet)
+- Online removal path: `LevelContainer.SyncAction` (0xA29F20) → `UpdateInventoryList(this, isAdd, pickup, playerID)` (0xA2A0F0). isAdd=false → `DeleteInventory` (0xA2AC1C); isAdd=true → `AddInventory` (0xA2A5E4). Offline we can call UpdateInventoryList(lc, 0, pickup, playerID) directly after a successful pickup.
+- Missing link: how to get the LevelContainer instance offline. No getter returns one (only `GameObject.GetComponent<LevelContainer>` 0xAEE1BC). Next: find the field in the Singleplayer/Match game object (or the GameObject the pickups belong to) that holds it, by reading OnGameSetup (0xD13FA8) / SingleplayerGame.OnSceneLoaded (0xD13BEC).
+- Drop: `InventoryManager.DoActionDropItem(this, item, ...)` (0xA2270C). Online result path `OnResActionDropItem` (0xA228CC). Offline behaviour not yet traced.
+- Replace-gun rule the user wants: old weapon dropped at player position, new one equipped into the same type slot (pistol → pistol slot, knife → knife slot, gun → empty gun slot or the current gun slot).
