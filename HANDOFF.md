@@ -249,3 +249,17 @@ See `BLUEPRINT.md` sections 1–9. Key ones: pickup tap `0xEC04C8` (tail call at
 - Offline pickup: `DoActionPickupItemOffline` (0xA1EC08) → `InstantiateItem` → `AddToInventory` (0xA1E6EC), which adds to a `Dictionary<uint, Item>` and dispatches an event via `CurrentGameEventDispatcher`. The bag refresh may not run on that event for picked items.
 - Next: find the event the bag refresh listens to (`OnInventoryRefresh` 0xD2A4B8 / `OnInventoryDirty` 0xA23F70) and make sure picked items trigger it, or call the refresh after pickup.
 - Gun replace bug (only first slot replaced) probably shares this binding problem.
+
+## 38. Warehouse lobby: crash fixed, black screen from server dependency (2026-12-02)
+
+- Crash after load: `MultiplePlayerGameWaiting.OnSceneLoaded` (0xA41264) reached `PlayerAnimComponent.PlayFireAnim` (0xA4EC2C). It reads the player from `[this+0x20]`, which held the float 0.2 (0x3E4CCCCD). Crash address in `Player.IsCrouching` (0xA17B20).
+- Fix (v44/v45): in-place edit at 0xA4EC7C/0xA4EC80: `cmp r0,#0x40000000` / `blo 0xA4ED00`, so any value below a real object address is treated as empty.
+- Result: no crash. A managed NRE inside Facebook AndroidWrapper is caught and harmless.
+- Next blocker: black screen. The room sends `Send Join Game`, then `Game Client Connected, False` and `reach max resend count` (MatchGameClient 0xDEF794 / OnConnected 0xDEFD94). The room needs server room data.
+- Room data handler: `MultiplePlayerGameMessageHandler.OnMsgSyncGRIData` (0xA41068). It is gated by `CheckMatchStarted` (0xA3A2CC) and a state flag at +0x10F. Nothing offline sets it.
+- Singleplayer setup runs local calls only: `SingleplayerGame.AddAI`, `AddVehicle`, `AddPickup`, `Match.AddPlayer` (called from OnGameSetup 0xD13FA8). No server needed.
+- `GameEngine.LoadAndRun` (0xDE9F34) stores the game type at engine+0x18, unloads any current game, then loads. The type decides both the scene and the match logic. The warehouse type is `MultiplePlayerGameWaiting`; the singleplayer type brings its own working logic but the singleplayer scene.
+- Open question: separate the scene from the type, or feed the multiplayer type the server data it expects. Neither done yet.
+- Notes: 0xEC258C is a UI item helper, not the singleplayer creator. Do not use it as the creator.
+- Disassembly source: extract `lib/armeabi-v7a/libil2cpp.so` from `alpha/com.dts.freefire.apk`. The `og/` copy is still encrypted; do not disassemble it.
+- Dump: `scratchpad/script104.zip` holds `script.json` (method name and address map).
