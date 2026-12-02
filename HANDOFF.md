@@ -210,3 +210,7 @@ See `BLUEPRINT.md` sections 1–9. Key ones: pickup tap `0xEC04C8` (tail call at
 - Status: no build yet. Blocker: a valid `this` for the join handler.
 - Found where the current game lives: `GameEngine.LoadAndRun` (0xDE9F34) and `LoadPendingGame` (0xDEA1C0) store the new game at `GameEngine+0xC`. So `this` for the join handler = `[GameEngine+0xC]`, once the GameEngine instance is known.
 - Still unknown: how to get the GameEngine instance from a stub (its Awake/cctor use a pool and a static slot; no simple `get_instance` seen). Next: find the static/instance reference used by the Play path or the lobby UI.
+- Engine instance: `GameEngine.Awake` (0xDE8F28) stores `this` into a static slot. Easiest way to get it: hook Awake and save `r0` into the bss counter slot (0x14EE4B4). Not built yet.
+- Generic thunk `LoadAndRun<T>` (0x574CBC) takes `this` = engine in r0 and an extra object in r1 (its +0x18 field feeds GetTypeFromHandle). Calling it from a stub needs that object; not yet found.
+- Join handler with a zeroed `this`: `this+0x8` is null, so it exits early (0xA38894). A fake `this` needs a non-null UI object at +0x8 as well.
+- Decision needed: waiting room needs several more investigation steps (engine save, thunk argument object, UI scene object at this+8) before the first test build.
