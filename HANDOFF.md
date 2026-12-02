@@ -232,3 +232,13 @@ See `BLUEPRINT.md` sections 1–9. Key ones: pickup tap `0xEC04C8` (tail call at
 - Tried to find the writer by scanning for code that computes the slot address (add pc literal) with a nearby store: 1856 candidates, too noisy, not found.
 - Likely mechanism: IL2CPP fills generic method slots when the generic instance is first inflated. So the fix is to trigger that inflation (class init for the warehouse generic) before the load.
 - Status: parked pending decision. Next option: trigger generic inflation via a class-init call, or fall back to the singleplayer path.
+
+## 36. Loot and drop picture (2026-12-02, user confirmed)
+- Ground pickup of a gun stays on the ground after pickup (duplicate). Replaced gun vanishes instead of dropping.
+- Bag drag-drop: plays the drop sound, empties the slot visually, nothing spawns; gun stays equipped and returns when dragged back. Drop path is `DoActionDropItem` (0xA2270C), which sends a server request.
+- Medkits and ammo stay pickable after pickup; HUD counts work; ammo has no cap (undecided).
+- Knife shows a bullet/mag counter in our build; the original shows none.
+- Decision (user): remove the fixed AWM and UMP; the match starts with the knife only.
+- v33 Drop button test was the wrong button (quit controller). v34 added a world pickup in the bag drop path; no visible result reported yet.
+- Found offline inventory APIs: `DoActionPickupItemOffline` (0xA1EC08), `AddToInventory` (0xA1E6EC), `RemoveFromInventory` (0xA22B34), `DoActionEquipItemOffline` (0xA21234), `UnequipItem` (0xA22110).
+- Starting AWM/UMP source not found: not in `InventoryManager.Init` (0xA1DD00). Next: find who calls `AddToInventory` at start (or `LevelContainer.AddInventory`, 0xA2A1A8).
