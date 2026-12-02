@@ -168,3 +168,9 @@ See `BLUEPRINT.md` sections 1–9. Key ones: pickup tap `0xEC04C8` (tail call at
 ## 27. Defeat screen confirmed (2026-12-02, v21)
 - v21 (`alpha104_v21_defeat_test.json`): picking an item calls Player.Dead (0xA32ED4) on the local player. Defeat screen, death animation and sound all work on tablet. v21 is the new stable base.
 - Next: bots that damage and kill the player. Need the bot AI shoot / damage path (AddAI 0xD14014 spawns the bots).
+
+## 28. Bot damage path (2026-12-02, research)
+- Damage entry: Player.TakeDamage(this, baseDamage, damageSource) at 0xA4E3E8 (also overload 0xA4E370 with DamageInfo).
+- Bot firing decision: COW.AI_CheckAutoFire.onExecute (0xFA2B14), inside the bot AI behaviour tree; AI_UserControl.CheckFiringState (0xFA3C60) also sets firing for the AI player.
+- Plan (test, not realistic): hook the bot fire step so each bot shot calls TakeDamage on the local player. Fire rate comes from the bot's own weapon cadence, so no timer is needed. Hits regardless of aim/range for now.
+- Remove the pickup-kill test trigger (v21) once bot damage works.
