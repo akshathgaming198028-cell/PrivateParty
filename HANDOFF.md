@@ -263,3 +263,6 @@ See `BLUEPRINT.md` sections 1–9. Key ones: pickup tap `0xEC04C8` (tail call at
 - Notes: 0xEC258C is a UI item helper, not the singleplayer creator. Do not use it as the creator.
 - Disassembly source: extract `lib/armeabi-v7a/libil2cpp.so` from `alpha/com.dts.freefire.apk`. The `og/` copy is still encrypted; do not disassemble it.
 - Dump: `scratchpad/script104.zip` holds `script.json` (method name and address map).
+- Room start: `0xA355B0` tail-calls `0xDF5104` (named `GCommon.ReplicationDataPool.SyncReplicationData`) only when the room object at +0x3C exists. Otherwise it runs the download-and-check step, which fails offline.
+- `0xDF5104` drives the match from replication data: it calls delegates on the object's class (+0xC8/+0xCC and +0x28/+0x2C). Offline there is no replication data, so the match never starts.
+- So the lobby needs a local replication feed (fake replicated objects) to start. That's a multi-round project, not one patch.
