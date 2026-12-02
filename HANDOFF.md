@@ -208,3 +208,5 @@ See `BLUEPRINT.md` sections 1–9. Key ones: pickup tap `0xEC04C8` (tail call at
 - Exported IL2CPP helpers present in libil2cpp: `il2cpp_object_new`, `il2cpp_string_new` (VA 0x10B7068), `il2cpp_domain_get`. These can build the record object and the array without hand-made class data.
 - Plan: (1) stub that creates the record with `il2cpp_object_new` and a 1-element array, (2) get a valid `this`, (3) call the join handler and see if the room appears, (4) add players and countdown.
 - Status: no build yet. Blocker: a valid `this` for the join handler.
+- Found where the current game lives: `GameEngine.LoadAndRun` (0xDE9F34) and `LoadPendingGame` (0xDEA1C0) store the new game at `GameEngine+0xC`. So `this` for the join handler = `[GameEngine+0xC]`, once the GameEngine instance is known.
+- Still unknown: how to get the GameEngine instance from a stub (its Awake/cctor use a pool and a static slot; no simple `get_instance` seen). Next: find the static/instance reference used by the Play path or the lobby UI.
