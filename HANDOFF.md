@@ -214,3 +214,14 @@ See `BLUEPRINT.md` sections 1–9. Key ones: pickup tap `0xEC04C8` (tail call at
 - Generic thunk `LoadAndRun<T>` (0x574CBC) takes `this` = engine in r0 and an extra object in r1 (its +0x18 field feeds GetTypeFromHandle). Calling it from a stub needs that object; not yet found.
 - Join handler with a zeroed `this`: `this+0x8` is null, so it exits early (0xA38894). A fake `this` needs a non-null UI object at +0x8 as well.
 - Decision needed: waiting room needs several more investigation steps (engine save, thunk argument object, UI scene object at this+8) before the first test build.
+
+## 34. Weapon drop research (2026-12-02)
+- User report on v29 (no visible change): picking a gun swaps ours out and our old gun does not drop. The ground gun stays and is unpickable after pickup (same duplicate-loot bug).
+- The game's own drop is network-only: `InventoryManager.DoActionDropItem` (0xA2270C) sends `C2S_RUDP_DropInventory_Req` and the server answers. Offline there is no server, so the drop must be built locally.
+- Local pieces found:
+  - Spawn: `SingleplayerGame.AddPickup(this, x, y, z, stack a, stack b)` (0xD1437C). The setup calls it with `this` = game, position from `Vector3.zero`, and two stack args = 0.
+  - Item id: `Item.GetItemDataID` (0xA14508).
+  - Remove from inventory: `InventoryManager.UnequipItem` (0xA22110), `UpdateInventoryCount` (0xA1FDAC).
+  - Player position: `Player.GetAttackableCenterWS` (0xA45D84), return convention not yet confirmed (struct return).
+- Blockers: the game object comes from the engine (`engine+0xC`). v29 saves the engine to 0x14EE4B4 but that is not verified yet. The stack args of AddPickup (a, b) and the Vector3 return convention still need confirming.
+- Next: confirm the saved engine pointer on device (visible test), then build the local drop at the swap point.
