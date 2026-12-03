@@ -226,4 +226,12 @@ def start(datadir):
         _log('match capture up on 127.0.0.1:%d' % MATCH_PORT)
     except Exception as e:
         _log('match %d failed: %r' % (MATCH_PORT, e))
+    # The match session is UDP (MatchGameClient / UDP session), so capture UDP on the same port.
+    try:
+        u = socketserver.ThreadingUDPServer(('127.0.0.1', MATCH_PORT), UdpCapture)
+        u.daemon_threads = True
+        threading.Thread(target=u.serve_forever, daemon=True).start()
+        _log('match udp capture up on 127.0.0.1:%d' % MATCH_PORT)
+    except Exception as e:
+        _log('match udp %d failed: %r' % (MATCH_PORT, e))
     return 'ok'
