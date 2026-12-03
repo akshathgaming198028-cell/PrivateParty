@@ -53,6 +53,26 @@ jobs:
             echo "no redirect in this spec"
           fi
 
+      - name: Embed the local server (Chaquopy + logging login server)
+        run: |
+          set -e
+          if python3 -c "import json,sys; sys.exit(0 if json.load(open(sys.argv[1])).get('add_server') else 1)" "${{ steps.spec.outputs.path }}"; then
+            ANDROID_JAR=$(ls -d "$ANDROID_HOME"/platforms/android-*/android.jar | tail -1)
+            D8=$(ls -d "$ANDROID_HOME"/build-tools/*/d8 | tail -1)
+            mkdir -p "$RUNNER_TEMP/srvclasses" "$RUNNER_TEMP/srvdex"
+            javac -source 8 -target 8 -nowarn -cp "$ANDROID_JAR" -d "$RUNNER_TEMP/srvclasses" \
+              $(find tools/alpha/srv/src -name '*.java')
+            "$D8" --release --min-api 21 --lib "$ANDROID_JAR" --output "$RUNNER_TEMP/srvdex" \
+              $(find "$RUNNER_TEMP/srvclasses" -name '*.class')
+            curl -fL --retry 3 -o "$RUNNER_TEMP/ex2018.apk" \
+              https://github.com/akshathgaming198028-cell/PrivateParty/releases/download/Example/2018-OFFLINE.apk
+            python3 tools/alpha/add_server.py "$RUNNER_TEMP/src.apk" "$RUNNER_TEMP/ex2018.apk" \
+              "$RUNNER_TEMP/srvdex/classes.dex" tools/alpha/srv/alpha_srv.py "$RUNNER_TEMP/src.server.apk"
+            mv "$RUNNER_TEMP/src.server.apk" "$RUNNER_TEMP/src.apk"
+          else
+            echo "no server in this spec"
+          fi
+
       - name: Apply stubs
         run: |
           set -e
