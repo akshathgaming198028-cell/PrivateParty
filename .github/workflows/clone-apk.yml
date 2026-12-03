@@ -30,20 +30,30 @@ jobs:
           URL="${{ github.event.inputs.source_url || 'https://github.com/akshathgaming198028-cell/PrivateParty/releases/download/TheAbsolutOG/OG.reference.xapk' }}"
           curl -fL --retry 3 -o "$RUNNER_TEMP/src.xapk" "$URL"
           ls -la "$RUNNER_TEMP/src.xapk"
-          mkdir -p "$RUNNER_TEMP/xapk" && unzip -q -o "$RUNNER_TEMP/src.xapk" -d "$RUNNER_TEMP/xapk"
-          ls -la "$RUNNER_TEMP/xapk" "$RUNNER_TEMP/xapk/Android/Obb"/*
+          mkdir -p "$RUNNER_TEMP/xapk"
+          if unzip -l "$RUNNER_TEMP/src.xapk" | grep -q 'base.apk'; then
+            unzip -q -o "$RUNNER_TEMP/src.xapk" -d "$RUNNER_TEMP/xapk"
+          else
+            cp "$RUNNER_TEMP/src.xapk" "$RUNNER_TEMP/xapk/base.apk"
+            mkdir -p "$RUNNER_TEMP/xapk/Android/Obb"
+          fi
+          ls -la "$RUNNER_TEMP/xapk"
 
       - name: Clone the base APK under the new package and rename the OBB
         run: |
           set -e
           NEW="${{ github.event.inputs.new_package || 'com.privpty.lobby1' }}"
           python3 tools/clone_package.py "$RUNNER_TEMP/xapk/base.apk" "$RUNNER_TEMP/clone.apk" "$NEW"
-          OBB=$(ls "$RUNNER_TEMP"/xapk/Android/Obb/*/*.obb | head -1)
-          NAME=$(basename "$OBB")                          # main.<ver>.com.dts.freefireth.obb
-          NEWNAME=$(echo "$NAME" | sed "s/com\.dts\.freefireth/$NEW/")
-          cp "$OBB" "$RUNNER_TEMP/$NEWNAME"
-          echo "OBB_NAME=$NEWNAME" >> "$GITHUB_ENV"
-          echo "APP_NAME=PrivateParty-139-clone.apk" >> "$GITHUB_ENV"
+          OBB=$(ls "$RUNNER_TEMP"/xapk/Android/Obb/*/*.obb 2>/dev/null | head -1 || true)
+          if [ -n "$OBB" ]; then
+            NAME=$(basename "$OBB")
+            NEWNAME=$(echo "$NAME" | sed "s/com\.dts\.freefireth/$NEW/")
+            cp "$OBB" "$RUNNER_TEMP/$NEWNAME"
+            echo "OBB_NAME=$NEWNAME" >> "$GITHUB_ENV"
+          else
+            echo "OBB_NAME=none" >> "$GITHUB_ENV"
+          fi
+          echo "APP_NAME=Smoky-2018-clone.apk" >> "$GITHUB_ENV"
           echo "NEW=$NEW" >> "$GITHUB_ENV"
 
       - name: Sign (v1 JAR signature, debug key) and page-align
@@ -64,7 +74,7 @@ jobs:
         run: |
           set -e
           gh release upload work "$RUNNER_TEMP/$APP_NAME" --repo "$GITHUB_REPOSITORY" --clobber
-          gh release upload work "$RUNNER_TEMP/$OBB_NAME" --repo "$GITHUB_REPOSITORY" --clobber
+          if [ "$OBB_NAME" != "none" ]; then gh release upload work "$RUNNER_TEMP/$OBB_NAME" --repo "$GITHUB_REPOSITORY" --clobber; fi
 
       - uses: actions/upload-artifact@v4
         with:
