@@ -1,0 +1,14 @@
+{
+ "source_asset": "OG.reference.xapk",
+ "inner_apk": "base.apk",
+ "output_name": "OG-139-guest-offline.apk",
+ "note": "Clean 1.39 base. Guest button (OnBtnGuestLogin) branches to OnBtnLoginOfflineClick (Thumb B). Put localConfig.json in persistentDataPath.",
+ "patches": [
+  {
+   "name": "OnBtnGuestLogin -> OnBtnLoginOfflineClick (Thumb B)",
+   "rva": "0x124d3a8",
+   "kind": "bytes",
+   "hex": "cce4"
+  }
+ ]
+}
