@@ -252,6 +252,16 @@ class MatchUdp(socketserver.BaseRequestHandler):
             return
         seq = int.from_bytes(data[3:5], 'little')
         cmd = int.from_bytes(data[7:9], 'little')
+        so = data[2]
+        # Reliable packets from the client need an ACK (cmd 2): body = acked seq (u16) + 4 bytes.
+        if so & 2 and cmd != 2:
+            _send_udp(sock, self.client_address, 0, 2, seq.to_bytes(2, 'little') + bytes(4))
+        if cmd == 2:
+            return  # client ACK for our packets: nothing to do yet
+        if cmd == 3:
+            # PING: S2C_UDP_Ping_Res echoes SendTickCount (4 bytes)
+            _send_udp(sock, self.client_address, 0, 3, data[11:15] if len(data) >= 15 else bytes(4))
+            return
         if cmd == 100:
             # RUDP_JOIN_MATCH request -> S2C_RUDP_JoinMatch_Res: Size(u16) Reason(u32, 0=ERR_NONE) RoomID(u64) MatchTime(i32)
             body = (18).to_bytes(2, 'little') + (0).to_bytes(4, 'little') + (1).to_bytes(8, 'little') + (0).to_bytes(4, 'little', signed=True)
