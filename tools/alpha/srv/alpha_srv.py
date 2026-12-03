@@ -190,6 +190,32 @@ class MatchCapture(socketserver.BaseRequestHandler):
                     break
 
 
+class MatchUdp(socketserver.BaseRequestHandler):
+    """Match UDP. Header (11 bytes): key(108) crc sendopt seq(u16) order(u16) cmd(u16) len(u16), LE.
+    Answers UDP_HELLO (cmd 1) with a HELLO whose body is a u64 key. CRC7 is not solved yet (sent as 0)."""
+
+    KEY = 0x1122334455667788
+
+    def handle(self):
+        data = self.request[0]
+        sock = self.request[1]
+        _count[0] += 1
+        _log('MATCH UDP #%d from %s %d bytes hex=%s' % (_count[0], self.client_address, len(data), data[:64].hex()))
+        for base in ('/sdcard/Download', DATA or '/data/local/tmp'):
+            if _write(os.path.join(base, 'alpha_match_udp_%03d.bin' % _count[0]), 'wb', data):
+                break
+        if len(data) < 11:
+            return
+        seq = int.from_bytes(data[3:5], 'little')
+        cmd = int.from_bytes(data[7:9], 'little')
+        if cmd == 1:
+            body = self.KEY.to_bytes(8, 'little')
+            hdr = bytes([108, 0, 1]) + seq.to_bytes(2, 'little') + (0).to_bytes(2, 'little') \
+                + (1).to_bytes(2, 'little') + len(body).to_bytes(2, 'little')
+            sock.sendto(hdr + body, self.client_address)
+            _log('MATCH UDP sent HELLO key reply to %s seq=%d' % (self.client_address, seq))
+
+
 class UdpCapture(socketserver.BaseRequestHandler):
     def handle(self):
         data = self.request[0]
@@ -228,7 +254,7 @@ def start(datadir):
         _log('match %d failed: %r' % (MATCH_PORT, e))
     # The match session is UDP (MatchGameClient / UDP session), so capture UDP on the same port.
     try:
-        u = socketserver.ThreadingUDPServer(('127.0.0.1', MATCH_PORT), UdpCapture)
+        u = socketserver.ThreadingUDPServer(('127.0.0.1', MATCH_PORT), MatchUdp)
         u.daemon_threads = True
         threading.Thread(target=u.serve_forever, daemon=True).start()
         _log('match udp capture up on 127.0.0.1:%d' % MATCH_PORT)
