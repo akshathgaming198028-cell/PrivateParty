@@ -1,0 +1,74 @@
+name: Dump IL2CPP (Free Fire dumper fork)
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag that holds the APK'
+        required: true
+        default: 'Example'
+      asset:
+        description: 'APK (or XAPK) file name in that release'
+        required: true
+        default: '2018-OFFLINE.apk'
+      inner:
+        description: 'For XAPK: the inner APK name (empty for a plain APK)'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  dump:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 7
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '7.0.x'
+
+      - name: Clone the Free Fire dumper fork
+        run: git clone --depth 1 https://github.com/tien0246/il2cppdumper-free-fire "$RUNNER_TEMP/dumper"
+
+      - name: Build the dumper
+        run: |
+          cd "$RUNNER_TEMP/dumper/Il2CppDumper"
+          dotnet build -c Release -f net7.0 -o "$RUNNER_TEMP/dumper-bin" 2>&1 | tail -5
+
+      - name: Fetch the APK and extract the library + metadata
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          ID=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/${{ github.event.inputs.tag }}" --jq ".assets[] | select(.name==\"${{ github.event.inputs.asset }}\") | .id")
+          gh api "repos/$GITHUB_REPOSITORY/releases/assets/$ID" -H "Accept: application/octet-stream" > "$RUNNER_TEMP/src.bin"
+          if [ -n "${{ github.event.inputs.inner }}" ]; then
+            unzip -p "$RUNNER_TEMP/src.bin" "${{ github.event.inputs.inner }}" > "$RUNNER_TEMP/src.apk"
+          else
+            mv "$RUNNER_TEMP/src.bin" "$RUNNER_TEMP/src.apk"
+          fi
+          mkdir -p "$RUNNER_TEMP/in"
+          unzip -o -q "$RUNNER_TEMP/src.apk" 'lib/armeabi-v7a/libil2cpp.so' 'assets/bin/Data/Managed/Metadata/global-metadata.dat' -d "$RUNNER_TEMP/in" || true
+          ls -l "$RUNNER_TEMP/in/lib/armeabi-v7a" "$RUNNER_TEMP/in/assets/bin/Data/Managed/Metadata"
+
+      - name: Run the dumper
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          dotnet "$RUNNER_TEMP/dumper-bin/Il2CppDumper.dll" \
+            "$RUNNER_TEMP/in/lib/armeabi-v7a/libil2cpp.so" \
+            "$RUNNER_TEMP/in/assets/bin/Data/Managed/Metadata/global-metadata.dat" \
+            "$RUNNER_TEMP/out" || true
+          ls -l "$RUNNER_TEMP/out"
+
+      - name: Publish the dump to the work release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          cd "$RUNNER_TEMP/out"
+          zip -q -r "$RUNNER_TEMP/dump-${{ github.event.inputs.asset }}.zip" .
+          gh release upload work "$RUNNER_TEMP/dump-${{ github.event.inputs.asset }}.zip" --clobber -R "$GITHUB_REPOSITORY"
