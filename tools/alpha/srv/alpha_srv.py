@@ -98,17 +98,42 @@ def _login_body(path):
 
 
 class TcpCapture(socketserver.BaseRequestHandler):
+    """Lobby TCP. Frame = cmd(1 byte) + length(4 bytes, big-endian) + data.
+
+    cmd 1 = TCP_INIT: the client sends its token; the server confirms with an empty cmd 1.
+    cmd 2 = TCP_HEARTBEAT: echoed back as an empty cmd 2.
+    Every frame is logged with its bytes so the next message can be read.
+    """
+
     def handle(self):
         _log('TCP connect from %s' % (self.client_address,))
+        buf = b''
         while True:
-            data = self.request.recv(4096)
+            try:
+                data = self.request.recv(4096)
+            except Exception:
+                break
             if not data:
                 break
-            _count[0] += 1
-            _log('TCP #%d %d bytes hex=%s' % (_count[0], len(data), data[:512].hex()))
-            for base in ('/sdcard/Download', DATA or '/data/local/tmp'):
-                if _write(os.path.join(base, 'alpha_tcp_%03d.bin' % _count[0]), 'wb', data):
+            buf += data
+            while len(buf) >= 5:
+                cmd = buf[0]
+                ln = int.from_bytes(buf[1:5], 'big')
+                if len(buf) < 5 + ln:
                     break
+                body = buf[5:5 + ln]
+                buf = buf[5 + ln:]
+                _count[0] += 1
+                _log('TCP #%d cmd=%d len=%d body_hex=%s' % (_count[0], cmd, ln, body[:256].hex()))
+                for base in ('/sdcard/Download', DATA or '/data/local/tmp'):
+                    if _write(os.path.join(base, 'alpha_tcp_cmd%d_%03d.bin' % (cmd, _count[0])), 'wb', body):
+                        break
+                if cmd in (1, 2):
+                    try:
+                        self.request.sendall(bytes([cmd]) + (0).to_bytes(4, 'big'))
+                        _log('TCP replied cmd=%d (empty)' % cmd)
+                    except Exception as e:
+                        _log('TCP send failed: %r' % (e,))
 
 
 class UdpCapture(socketserver.BaseRequestHandler):
