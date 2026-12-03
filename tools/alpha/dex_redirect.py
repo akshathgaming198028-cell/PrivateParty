@@ -11,14 +11,33 @@ import struct
 import sys
 import zipfile
 
-REPLACE = {
-    b'https://sso.garena.com': b'http://127.0.0.1:8088',
-    b'https://connect.garena.com': b'http://127.0.0.1:8088',
-    b'https://testsso.garena.com': b'http://127.0.0.1:8088',
-    b'https://testconnect.garena.com': b'http://127.0.0.1:8088',
-    b'https://devsso.garena.com': b'http://127.0.0.1:8088',
-    b'https://devconnect.garena.com': b'http://127.0.0.1:8088',
-}
+TARGETS = [
+    b'https://sso.garena.com',
+    b'https://connect.garena.com',
+    b'https://testsso.garena.com',
+    b'https://testconnect.garena.com',
+    b'https://devsso.garena.com',
+    b'https://devconnect.garena.com',
+]
+
+
+def same_length_host(orig):
+    """Local replacement with exactly the same length as the original string.
+
+    ART reads string data items in sequence, so a shorter string would leave stray bytes that
+    parse as broken strings. Padding the port with leading zeros keeps the length and the value:
+    http://127.0.0.1:0008088 -> port 8088.
+    """
+    prefix = b'http://127.0.0.1:'
+    port = b'8088'
+    zeros = len(orig) - len(prefix) - len(port)
+    assert zeros >= 0
+    return prefix + b'0' * zeros + port
+
+
+REPLACE = {t: same_length_host(t) for t in TARGETS}
+for _t, _r in REPLACE.items():
+    assert len(_r) == len(_t)
 
 
 def uleb(buf, pos):
@@ -60,11 +79,11 @@ def redirect_dex(d):
         raw = bytes(d[p:p + ln])  # ascii targets: byte length == utf16 length
         if raw in REPLACE:
             new = REPLACE[raw]
-            assert len(new) <= len(raw), 'replacement must not be longer'
+            assert len(new) == len(raw), 'replacement must keep the same length'
             payload = enc_uleb(len(new)) + new + b'\x00'
             # the new string must fit in the same header slot (length prefix + bytes + NUL)
             old_total = (p - data_off) + ln + 1
-            assert len(payload) <= old_total, 'does not fit in place'
+            assert len(payload) == old_total, 'does not fit in place'
             d[data_off:data_off + len(payload)] = payload
             changed += 1
     # recompute signature (SHA-1 over bytes 32..end) and checksum (Adler-32 over bytes 12..end)
