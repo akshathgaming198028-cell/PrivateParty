@@ -2,11 +2,12 @@
 
 Every request is written to /sdcard/Download/alpha_capture.log with its headers and body,
 and the body is saved as a separate file so the exact bytes can be read later.
-Replies with a placeholder JSON until the real login format is known.
+/Login returns an HTTP_LoginRes-shaped reply. TCP 9006 and UDP 9012 are logged (hex) so the lobby and match traffic can be read.
 """
 import datetime
 import http.server
 import os
+import socketserver
 import threading
 
 DATA = None
@@ -42,7 +43,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         for base in ('/sdcard/Download', DATA or '/data/local/tmp'):
             if _write(os.path.join(base, 'alpha_req_%03d.bin' % idx), 'wb', body):
                 break
-        out = b'{"code":0,"msg":"alpha_srv capture"}'
+        out = _login_body(self.path) if self.path.startswith('/Login') else b'{"code":0,"msg":"ok"}'
         self.send_response(200)
         self.send_header('Content-Type', 'application/json')
         self.send_header('Content-Length', str(len(out)))
@@ -56,10 +57,74 @@ class Handler(http.server.BaseHTTPRequestHandler):
         pass
 
 
+LOGIN_REPLY = {
+    'account_id': 10000001,
+    'account_type': 0,
+    'nickname': 'Player',
+    'create_at': 1733000000,
+    'level': 1,
+    'exp': 0,
+    'last_logout_at': 0,
+    'coins': 1000,
+    'gems': 100,
+    'notification_channel': '',
+    'token': 'alpha-local-token',
+    'ttl': 86400,
+    'avatar_id': 1,
+    'skin_color': 0,
+    'clothes': [],
+}
+
+
+def _login_body(path):
+    """Reply for HTTP_LoginRes. Top-level fields plus code/data, in case the client reads either."""
+    import json
+    obj = dict(LOGIN_REPLY)
+    out = dict(obj)
+    out['code'] = 0
+    out['msg'] = 'ok'
+    out['data'] = obj
+    return json.dumps(out).encode('utf-8')
+
+
+class TcpCapture(socketserver.BaseRequestHandler):
+    def handle(self):
+        _log('TCP connect from %s' % (self.client_address,))
+        while True:
+            data = self.request.recv(4096)
+            if not data:
+                break
+            _count[0] += 1
+            _log('TCP #%d %d bytes hex=%s' % (_count[0], len(data), data[:512].hex()))
+            for base in ('/sdcard/Download', DATA or '/data/local/tmp'):
+                if _write(os.path.join(base, 'alpha_tcp_%03d.bin' % _count[0]), 'wb', data):
+                    break
+
+
+class UdpCapture(socketserver.BaseRequestHandler):
+    def handle(self):
+        data = self.request[0]
+        _count[0] += 1
+        _log('UDP #%d from %s %d bytes hex=%s' % (_count[0], self.client_address, len(data), data[:512].hex()))
+        for base in ('/sdcard/Download', DATA or '/data/local/tmp'):
+            if _write(os.path.join(base, 'alpha_udp_%03d.bin' % _count[0]), 'wb', data):
+                break
+
+
 def start(datadir):
     global DATA
     DATA = datadir
     srv = http.server.ThreadingHTTPServer(('127.0.0.1', 8088), Handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     _log('server up on 127.0.0.1:8088')
+    for name, cls in (('tcp', socketserver.ThreadingTCPServer), ('udp', socketserver.ThreadingUDPServer)):
+        port = 9006 if name == 'tcp' else 9012
+        handler = TcpCapture if name == 'tcp' else UdpCapture
+        try:
+            s = cls(('127.0.0.1', port), handler)
+            s.daemon_threads = True
+            threading.Thread(target=s.serve_forever, daemon=True).start()
+            _log('%s capture up on 127.0.0.1:%d' % (name, port))
+        except Exception as e:
+            _log('%s %d failed: %r' % (name, port, e))
     return 'ok'

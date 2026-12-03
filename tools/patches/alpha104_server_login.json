@@ -1,0 +1,9 @@
+{
+ "source_asset": "v1.0.4.xapk",
+ "inner_apk": "com.dts.freefire.apk",
+ "output_name": "Alpha-1.0.4-server-login.apk",
+ "note": "Login reply (HTTP_LoginRes shape) + TCP 9006 / UDP 9012 hex capture.",
+ "patches": [],
+ "redirect_metadata": true,
+ "add_server": true
+}
