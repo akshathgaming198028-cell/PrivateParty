@@ -190,9 +190,40 @@ class MatchCapture(socketserver.BaseRequestHandler):
                     break
 
 
+# CRC-7 table as stored in the game (crc7tab in global-metadata at 0x2d0b00).
+CRC7_TAB = (
+    b'\x00\t\x12\x1b$-6?HAZSle~w'
+    b'\x19\x10\x0b\x02=4/&QXCJu|gn'
+    b'2; )\x16\x1f\x04\rzsha^WLE'
+    b'+"90\x0f\x06\x1d\x14cjqxGNU\\'
+    b'dmv\x7f@IR[,%>7\x08\x01\x1a\x13'
+    b"}tofYPKB5<'.\x11\x18\x03\n"
+    b'V_DMr{`i\x1e\x17\x0c\x05:3(!'
+    b'OF]Tkbyp\x07\x0e\x15\x1c#*18'
+    b'AHSZelw~\t\x00\x1b\x12-$?6'
+    b'XQJC|ung\x10\x19\x02\x0b4=&/'
+    b'szahW^EL;2) \x1f\x16\r\x04'
+    b'jcxqNG\\U"+09\x06\x0f\x14\x1d'
+    b'%,7>\x01\x08\x13\x1amd\x7fvI@[R'
+    b"<5.'\x18\x11\n\x03t}foPYBK"
+    b'\x17\x1e\x05\x0c3:!(_VMD{ri`'
+    b'\x0e\x07\x1c\x15*#81FOT]bkpy'
+)
+CRC7_TAB = bytes(CRC7_TAB)
+
+
+def crc7(buf):
+    """Client UDPChecksum: c = tab[(c << 1) ^ b], result masked to 7 bits, init 0.
+    Covers header bytes 2..10 (send option onward) and the payload; the CRC byte itself is excluded."""
+    c = 0
+    for b in buf:
+        c = CRC7_TAB[((c << 1) ^ b) & 0xFF]
+    return c & 0x7F
+
+
 class MatchUdp(socketserver.BaseRequestHandler):
     """Match UDP. Header (11 bytes): key(108) crc sendopt seq(u16) order(u16) cmd(u16) len(u16), LE.
-    Answers UDP_HELLO (cmd 1) with a HELLO whose body is a u64 key. CRC7 is not solved yet (sent as 0)."""
+    Answers UDP_HELLO (cmd 1) with a HELLO whose body is a u64 key. CRC7 is computed the way the client checks it."""
 
     KEY = 0x1122334455667788
 
@@ -210,9 +241,10 @@ class MatchUdp(socketserver.BaseRequestHandler):
         cmd = int.from_bytes(data[7:9], 'little')
         if cmd == 1:
             body = self.KEY.to_bytes(8, 'little')
-            hdr = bytes([108, 0, 1]) + seq.to_bytes(2, 'little') + (0).to_bytes(2, 'little') \
-                + (1).to_bytes(2, 'little') + len(body).to_bytes(2, 'little')
-            sock.sendto(hdr + body, self.client_address)
+            rest = bytes([1]) + seq.to_bytes(2, 'little') + (0).to_bytes(2, 'little') \
+                + (1).to_bytes(2, 'little') + len(body).to_bytes(2, 'little') + body
+            pkt = bytes([108, crc7(rest)]) + rest
+            sock.sendto(pkt, self.client_address)
             _log('MATCH UDP sent HELLO key reply to %s seq=%d' % (self.client_address, seq))
 
 
