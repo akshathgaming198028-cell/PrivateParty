@@ -283,3 +283,16 @@ See `BLUEPRINT.md` sections 1–9. Key ones: pickup tap `0xEC04C8` (tail call at
 - Vault blobs: assets/ffvault_code.smk (99,854 B) and assets/ffvault_data.smk (2,459,219 B), both start with magic "SMK2". Entropy ~7.95, so encrypted. Used in Python via vault_bootstrap.install_and_start (code_zip/data_zip bytes).
 - Tried and failed to decrypt ffvault_code.smk: keys = sha256/md5/sha1 of (cert DER, package name, and combos), 16 and 32 byte, AES-CBC/CTR/GCM, with IV zeros or header bytes. No plaintext match. So the key is not a plain hash of these inputs. The native function likely hashes a crafted block from JNI reads (SHA-256 compression at 0x9E8 with a 64-byte block).
 - Next option: emulate deriveKey (Unicorn/ARM-Thumb) with stubbed JNIEnv returning the original cert bytes. That gives the exact key without reversing the algorithm. Then patch the clone's native to return that key.
+
+## 40. Vault decrypt solved (emulated deriveKey)
+
+- Java `Le.a(ctx, assetName, tag, tag2)` decrypts assets/ffvault_code.smk (tag "code") and ffvault_data.smk (tag "data"):
+  - header: "SMK2" (4 B), GCM nonce (12 B, bytes 4..16), then ciphertext+tag.
+  - key = `VaultBridge.deriveKey(applicationContext, tag)` (32 B). Native deriveKey, emulated with Unicorn (scratchpad emu/derive.py) with stubbed JNI: returns the key for the given identity.
+  - AAD = `<packageName>|vault_v2|<tag>`; plaintext = zlib stream containing a zip (Python code / game data).
+- Verified: original identity (com.dts.freefireth + original cert) decrypts both blobs to zips.
+- Clone key for com.pvt.infernuzzz signed with tools/signing/pp-test.jks:
+  - code: 8b201720aea03bb8995897da300b384ff01ecf3b400614e38e185f12f65a5ed5
+  - data: 524effdb2d0126e7994c9dd03eb75f696df4be1ddbb216a8812b259ca57b59cd
+- tools/vault/infernuzzz_code.smk and infernuzzz_data.smk are re-encrypted for that clone (round trip verified). tools/vault/swap_vault.py replaces the assets; clone-apk.yml runs it when new_package is com.pvt.infernuzzz. Output name infernuzzz-clone.apk.
+- Any other package name or signing key needs its own keys (same derivation).

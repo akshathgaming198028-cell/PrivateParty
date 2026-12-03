@@ -53,8 +53,20 @@ jobs:
           else
             echo "OBB_NAME=none" >> "$GITHUB_ENV"
           fi
-          echo "APP_NAME=Smoky-2018-clone.apk" >> "$GITHUB_ENV"
+          if [ "$NEW" = "com.pvt.infernuzzz" ]; then
+            echo "APP_NAME=infernuzzz-clone.apk" >> "$GITHUB_ENV"
+          else
+            echo "APP_NAME=Smoky-2018-clone.apk" >> "$GITHUB_ENV"
+          fi
           echo "NEW=$NEW" >> "$GITHUB_ENV"
+
+      - name: Swap in vault blobs keyed to the clone (com.pvt.infernuzzz only)
+        run: |
+          set -e
+          NEW="${{ github.event.inputs.new_package || 'com.privpty.lobby1' }}"
+          if [ "$NEW" = "com.pvt.infernuzzz" ]; then
+            python3 tools/vault/swap_vault.py "$RUNNER_TEMP/clone.apk" tools/vault/infernuzzz_code.smk tools/vault/infernuzzz_data.smk
+          fi
 
       - name: Sign (v1 JAR signature, debug key) and page-align
         run: |
