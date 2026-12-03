@@ -1,0 +1,2 @@
+dexlib2 (com.android.tools.smali.dexlib2 / util): Apache License 2.0, from https://github.com/google/smali
+guava.jar: Apache License 2.0. jsr305.jar: BSD 3-clause (annotations only).

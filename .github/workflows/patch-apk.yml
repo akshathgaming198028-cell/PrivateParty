@@ -65,7 +65,11 @@ jobs:
         run: |
           set -e
           if python3 -c "import json,sys; sys.exit(0 if json.load(open(sys.argv[1])).get('redirect_sdk_hosts') else 1)" "${{ steps.spec.outputs.path }}"; then
-            python3 -I tools/alpha/dex_redirect.py "$RUNNER_TEMP/src.apk" "$RUNNER_TEMP/src_dex.apk"
+            T=tools/tools
+            CP=$T/dexlib2-rewrite.jar:$T/guava.jar:$T/jsr305.jar
+            unzip -p "$RUNNER_TEMP/src.apk" classes.dex > "$RUNNER_TEMP/classes_in.dex"
+            java -cp "$CP" DexHostRewrite "$RUNNER_TEMP/classes_in.dex" "$RUNNER_TEMP/classes_out.dex"
+            python3 -I $T/apply_dex.py "$RUNNER_TEMP/src.apk" classes.dex "$RUNNER_TEMP/classes_out.dex" "$RUNNER_TEMP/src_dex.apk"
             python3 -I tools/alpha/manifest_target27.py "$RUNNER_TEMP/src_dex.apk" "$RUNNER_TEMP/src.apk"
             ls -la "$RUNNER_TEMP/src.apk"
           else
