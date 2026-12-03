@@ -70,7 +70,10 @@ jobs:
             unzip -p "$RUNNER_TEMP/src.apk" classes.dex > "$RUNNER_TEMP/classes_in.dex"
             java -cp "$CP" DexHostRewrite "$RUNNER_TEMP/classes_in.dex" "$RUNNER_TEMP/classes_out.dex"
             python3 -I $T/apply_dex.py "$RUNNER_TEMP/src.apk" classes.dex "$RUNNER_TEMP/classes_out.dex" "$RUNNER_TEMP/src_dex.apk"
-            python3 -I tools/alpha/manifest_target27.py "$RUNNER_TEMP/src_dex.apk" "$RUNNER_TEMP/src.apk"
+            # targetSdk stays as the original (28). Cleartext to 127.0.0.1 is already allowed by the
+            # app's network_security_config (base-config cleartextTrafficPermitted=true), and
+            # targetSdk 27 made the Chaquopy server die at startup.
+            mv "$RUNNER_TEMP/src_dex.apk" "$RUNNER_TEMP/src.apk"
             ls -la "$RUNNER_TEMP/src.apk"
           else
             echo "no sdk host redirect in spec"
