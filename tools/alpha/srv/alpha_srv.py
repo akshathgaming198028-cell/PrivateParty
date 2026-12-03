@@ -117,14 +117,20 @@ def start(datadir):
     srv = http.server.ThreadingHTTPServer(('127.0.0.1', 8088), Handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     _log('server up on 127.0.0.1:8088')
-    for name, cls in (('tcp', socketserver.ThreadingTCPServer), ('udp', socketserver.ThreadingUDPServer)):
-        port = 9006 if name == 'tcp' else 9012
-        handler = TcpCapture if name == 'tcp' else UdpCapture
+    # TCP lobby candidates: 9006 and the game ports 10002-10006 from the server table
+    for port in (9006, 10002, 10003, 10004, 10005, 10006):
         try:
-            s = cls(('127.0.0.1', port), handler)
+            s = socketserver.ThreadingTCPServer(('127.0.0.1', port), TcpCapture)
             s.daemon_threads = True
             threading.Thread(target=s.serve_forever, daemon=True).start()
-            _log('%s capture up on 127.0.0.1:%d' % (name, port))
+            _log('tcp capture up on 127.0.0.1:%d' % port)
         except Exception as e:
-            _log('%s %d failed: %r' % (name, port, e))
+            _log('tcp %d failed: %r' % (port, e))
+    try:
+        s = socketserver.ThreadingUDPServer(('127.0.0.1', 9012), UdpCapture)
+        s.daemon_threads = True
+        threading.Thread(target=s.serve_forever, daemon=True).start()
+        _log('udp capture up on 127.0.0.1:9012')
+    except Exception as e:
+        _log('udp 9012 failed: %r' % (e,))
     return 'ok'
