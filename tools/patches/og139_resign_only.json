@@ -1,0 +1,7 @@
+{
+ "source_asset": "OG.reference.xapk",
+ "inner_apk": "base.apk",
+ "output_name": "OG-139-resign-only.apk",
+ "note": "Diagnostic: clean 1.39 base, no code patches, only re-signed with pp-test key. If this shows grey screen, the re-signing is the cause.",
+ "patches": []
+}
