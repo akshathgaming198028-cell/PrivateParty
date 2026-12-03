@@ -279,3 +279,7 @@ See `BLUEPRINT.md` sections 1–9. Key ones: pickup tap `0xEC04C8` (tail call at
 - Package name chosen: com.pvt.infernuzzz (18 chars, user approved).
 
 - deriveKey details: helper 0x1338 decodes obfuscated strings (XOR with rolling key k = k*37+13 mod 256). Helper 0x9E8 is a SHA-256 compression (message-schedule constants match). So the key is a SHA-256 over app identity data read through JNI (getPackageInfo / signatures / toByteArray / package name). Exact input order and any extra mixing still need confirming against encrypted data in the APK.
+
+- Vault blobs: assets/ffvault_code.smk (99,854 B) and assets/ffvault_data.smk (2,459,219 B), both start with magic "SMK2". Entropy ~7.95, so encrypted. Used in Python via vault_bootstrap.install_and_start (code_zip/data_zip bytes).
+- Tried and failed to decrypt ffvault_code.smk: keys = sha256/md5/sha1 of (cert DER, package name, and combos), 16 and 32 byte, AES-CBC/CTR/GCM, with IV zeros or header bytes. No plaintext match. So the key is not a plain hash of these inputs. The native function likely hashes a crafted block from JNI reads (SHA-256 compression at 0x9E8 with a 64-byte block).
+- Next option: emulate deriveKey (Unicorn/ARM-Thumb) with stubbed JNIEnv returning the original cert bytes. That gives the exact key without reversing the algorithm. Then patch the clone's native to return that key.
