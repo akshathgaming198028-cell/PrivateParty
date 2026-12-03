@@ -277,3 +277,5 @@ See `BLUEPRINT.md` sections 1–9. Key ones: pickup tap `0xEC04C8` (tail call at
 
 - Native deriveKey is at vault.so 0x15A8 (Thumb, from JNI table entry 0x1EE4). Structure so far: reads /proc/self/status and strstr for "TracerPid:" (anti-debug), decodes obfuscated strings through helper 0x1338, then a chain of JNI calls starting at 0x16F4 (signature/package reads), with helper 0x9D4 further on. Key math not yet identified.
 - Package name chosen: com.pvt.infernuzzz (18 chars, user approved).
+
+- deriveKey details: helper 0x1338 decodes obfuscated strings (XOR with rolling key k = k*37+13 mod 256). Helper 0x9E8 is a SHA-256 compression (message-schedule constants match). So the key is a SHA-256 over app identity data read through JNI (getPackageInfo / signatures / toByteArray / package name). Exact input order and any extra mixing still need confirming against encrypted data in the APK.
