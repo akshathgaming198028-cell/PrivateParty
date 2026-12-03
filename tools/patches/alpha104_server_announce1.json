@@ -1,0 +1,9 @@
+{
+ "source_asset": "v1.0.4.xapk",
+ "inner_apk": "com.dts.freefire.apk",
+ "output_name": "Alpha-1.0.4-server-announce1.apk",
+ "note": "Announcement returns one item so the lobby list does not index out of range.",
+ "patches": [],
+ "redirect_metadata": true,
+ "add_server": true
+}

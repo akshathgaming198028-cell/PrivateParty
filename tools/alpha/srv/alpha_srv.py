@@ -81,7 +81,8 @@ def _reply_body(path):
     if path.startswith('/Login'):
         return _login_body(path)
     if path.startswith('/Announcement'):
-        return json.dumps({'code': 0, 'msg': 'ok', 'announcements': [], 'data': {'announcements': []}}).encode('utf-8')
+        ann = [{'id': 1, 'title': 'Local server', 'brief': 'Offline test server', 'desc': 'Local test build.'}]
+        return json.dumps({'code': 0, 'msg': 'ok', 'announcements': ann, 'data': {'announcements': ann}}).encode('utf-8')
     return json.dumps({'code': 0, 'msg': 'ok'}).encode('utf-8')
 
 
