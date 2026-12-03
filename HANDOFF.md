@@ -304,3 +304,12 @@ See `BLUEPRINT.md` sections 1–9. Key ones: pickup tap `0xEC04C8` (tail call at
 - Not yet found in the decompile: where GameConfig.ServerAddr / GameServerAddr / GameServerPort are assigned. Likely set at runtime from a login or config response.
 - Needed for a local server: (1) find the address source and redirect it to 127.0.0.1, (2) map login and lobby message formats from the message classes, (3) implement those in a server bundled into the APK.
 - Estimate: much larger than Smokey (which shipped its own server). This is a protocol reimplementation.
+
+## 42. Alpha step 1: server table redirect (built, awaiting device test)
+
+- Server table is in global-metadata.dat as string literals (version 21). Literals 7030-7050 hold the region IPs and URLs (ports 8088, 9006, 9012, and ABHotUpdates). Literals 8576-8580 hold the 10002-10006 game ports.
+- tools/alpha/redirect_metadata.py rewrites them to 127.0.0.1 in place (shorter strings, same data index, length updated). tools/alpha/apply_redirect_apk.py applies it to an APK.
+- Build: Alpha-1.0.4-redirect-only.apk (release work, spec tools/patches/alpha104_redirect_only.json). Clean 1.0.4 with no offline patches, so guest goes online and reaches 127.0.0.1:8088.
+- Expected on device: guest login fails (no server yet). That proves the redirect. The failure text or screen tells us the next step.
+- Note: Alpha-1.0.4-v19-redirect.apk still forces the offline guest path, so it does not test the server.
+- Next: a local server on 127.0.0.1:8088 (HTTP login) inside the APK, logging requests to learn the real format, then reply.
