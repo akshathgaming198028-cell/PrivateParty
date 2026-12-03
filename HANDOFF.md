@@ -274,3 +274,6 @@ See `BLUEPRINT.md` sections 1–9. Key ones: pickup tap `0xEC04C8` (tail call at
 - Also present: a TracerPid check and /proc/self/maps reads (anti-debug), so hooks need care.
 - Fix options: (a) patch native deriveKey to return the key the original cert produces (needs the derivation worked out from the disassembly, JNI_OnLoad registers the natives); (b) feed the original certificate bytes into the signature read. Option (a) is the likely route.
 - Status: not verified on device. Next: disassemble the registered deriveKey (Thumb mode, JNI_OnLoad at 0x150c), confirm the hash inputs, then compute the key from the original cert DER and patch.
+
+- Native deriveKey is at vault.so 0x15A8 (Thumb, from JNI table entry 0x1EE4). Structure so far: reads /proc/self/status and strstr for "TracerPid:" (anti-debug), decodes obfuscated strings through helper 0x1338, then a chain of JNI calls starting at 0x16F4 (signature/package reads), with helper 0x9D4 further on. Key math not yet identified.
+- Package name chosen: com.pvt.infernuzzz (18 chars, user approved).
