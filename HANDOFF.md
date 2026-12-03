@@ -313,3 +313,12 @@ See `BLUEPRINT.md` sections 1–9. Key ones: pickup tap `0xEC04C8` (tail call at
 - Expected on device: guest login fails (no server yet). That proves the redirect. The failure text or screen tells us the next step.
 - Note: Alpha-1.0.4-v19-redirect.apk still forces the offline guest path, so it does not test the server.
 - Next: a local server on 127.0.0.1:8088 (HTTP login) inside the APK, logging requests to learn the real format, then reply.
+
+## 43. Alpha step 2: embedded Chaquopy + logging login server (built, awaiting device test)
+
+- Build: Alpha-1.0.4-server-capture.apk (release work; spec tools/patches/alpha104_server_capture.json).
+- Contents: alpha redirect (127.0.0.1), Chaquopy armeabi-v7a runtime and assets from the 2018 APK, classes3.dex (2018 classes.dex, carries Chaquopy Java), classes2.dex (our launcher), app.imy with alpha_srv.py.
+- Launcher: com.dts.freefire.srv.SrvBootProvider (36 chars), replaces com.facebook.FacebookContentProvider in the manifest. Android creates providers at app start, so it runs before game code. It starts Chaquopy via reflection and calls alpha_srv.start(filesDir).
+- alpha_srv.py: HTTP server on 127.0.0.1:8088. Logs each request to /sdcard/Download/alpha_capture.log (falls back to app files dir) and saves bodies as /sdcard/Download/alpha_req_NNN.bin. Replies {"code":0,"msg":"alpha_srv capture"}.
+- Needs storage permission granted to the game, otherwise the files go to the app's private folder.
+- Next: read the captured request, then write the real login reply.
