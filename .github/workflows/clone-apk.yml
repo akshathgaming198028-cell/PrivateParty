@@ -59,11 +59,10 @@ jobs:
       - name: Sign (v1 JAR signature, debug key) and page-align
         run: |
           set -e
-          keytool -genkeypair -keystore "$RUNNER_TEMP/debug.jks" -storepass android -keypass android \
-            -alias debug -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=PrivateParty" -noprompt
+          cp tools/signing/pp-test.jks "$RUNNER_TEMP/debug.jks"   # fixed key: every build signs the same way
           cp "$RUNNER_TEMP/clone.apk" "$RUNNER_TEMP/signed.apk"
-          jarsigner -keystore "$RUNNER_TEMP/debug.jks" -storepass android -keypass android \
-            -sigalg SHA256withRSA -digestalg SHA-256 "$RUNNER_TEMP/signed.apk" debug
+          jarsigner -keystore "$RUNNER_TEMP/debug.jks" -storepass 6f047626e2df69e726c1f488724661cd -keypass 6f047626e2df69e726c1f488724661cd \
+            -sigalg SHA256withRSA -digestalg SHA-256 "$RUNNER_TEMP/signed.apk" pp
           jarsigner -verify "$RUNNER_TEMP/signed.apk" | grep -q "jar verified"
           python3 tools/align_apk.py "$RUNNER_TEMP/signed.apk" "$RUNNER_TEMP/$APP_NAME"
           ls -la "$RUNNER_TEMP/$APP_NAME"
