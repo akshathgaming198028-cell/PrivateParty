@@ -1,0 +1,8 @@
+{
+ "source_asset": "OG.reference.xapk",
+ "inner_apk": "base.apk",
+ "output_name": "OG-139-server.apk",
+ "note": "Clean 1.39 base + embedded local server (Chaquopy, same as alpha). No code patches. Set localConfig serverUrl and verAddr to 127.0.0.1:8088 to test.",
+ "add_server": true,
+ "patches": []
+}
