@@ -296,3 +296,11 @@ See `BLUEPRINT.md` sections 1–9. Key ones: pickup tap `0xEC04C8` (tail call at
   - data: 524effdb2d0126e7994c9dd03eb75f696df4be1ddbb216a8812b259ca57b59cd
 - tools/vault/infernuzzz_code.smk and infernuzzz_data.smk are re-encrypted for that clone (round trip verified). tools/vault/swap_vault.py replaces the assets; clone-apk.yml runs it when new_package is com.pvt.infernuzzz. Output name infernuzzz-clone.apk.
 - Any other package name or signing key needs its own keys (same derivation).
+
+## 41. Alpha 1.0.4: scope for a local server (investigation only)
+
+- Alpha has no bundled server (unlike Smokey). Its APK strings point at official endpoints: client.vn.freefiremobile.com ports 8088, 9006, 9012, and several IP addresses.
+- Decompiled C# (release work: cs.zip, id 816235414) has the protocol message classes under Assembly-CSharp/message (C2S_/S2C_ RUDP types) and GCommon networking (TCPSession, UDPSession, ServiceClient, MatchGameClient).
+- Not yet found in the decompile: where GameConfig.ServerAddr / GameServerAddr / GameServerPort are assigned. Likely set at runtime from a login or config response.
+- Needed for a local server: (1) find the address source and redirect it to 127.0.0.1, (2) map login and lobby message formats from the message classes, (3) implement those in a server bundled into the APK.
+- Estimate: much larger than Smokey (which shipped its own server). This is a protocol reimplementation.
