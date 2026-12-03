@@ -1,0 +1,8 @@
+{
+ "source_asset": "v1.0.4.xapk",
+ "inner_apk": "com.dts.freefire.apk",
+ "output_name": "Alpha-1.0.4-redirect-only.apk",
+ "note": "Clean 1.0.4 with the server table redirected to 127.0.0.1 and NO offline patches: guest goes online, so the local server is what gets tested.",
+ "patches": [],
+ "redirect_metadata": true
+}
