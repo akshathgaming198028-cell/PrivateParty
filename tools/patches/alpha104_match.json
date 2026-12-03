@@ -1,0 +1,22 @@
+{
+ "source_asset": "v1.0.4.xapk",
+ "inner_apk": "com.dts.freefire.apk",
+ "output_name": "Alpha-1.0.4-match.apk",
+ "note": "Forced lobby URL + TCP_INIT confirm (cmd 1) and heartbeat echo (cmd 2) on 10002-10006.",
+ "patches": [
+  {
+   "name": "ConnectToLobbyService entry -> forced URL stub",
+   "rva": "0xd13528",
+   "kind": "bytes",
+   "hex": "c07c19ea"
+  },
+  {
+   "name": "forced URL stub (cave)",
+   "rva": "0x1372830",
+   "kind": "bytes",
+   "hex": "0d402de910008fe20a12f5eb0010a0e10d40bde8f04d2de93783e6ea3132372e302e302e313a313030303200"
+  }
+ ],
+ "redirect_metadata": true,
+ "add_server": true
+}

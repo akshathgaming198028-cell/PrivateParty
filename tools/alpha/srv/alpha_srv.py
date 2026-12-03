@@ -6,12 +6,14 @@ and the body is saved as a separate file so the exact bytes can be read later.
 """
 import datetime
 import http.server
+import json
 import os
 import socketserver
 import threading
 
 DATA = None
 _count = [0]
+MATCH_PORT = 10010
 LOG_NAME = 'alpha_capture.log'
 
 
@@ -128,12 +130,63 @@ class TcpCapture(socketserver.BaseRequestHandler):
                 for base in ('/sdcard/Download', DATA or '/data/local/tmp'):
                     if _write(os.path.join(base, 'alpha_tcp_cmd%d_%03d.bin' % (cmd, _count[0])), 'wb', body):
                         break
-                if cmd in (1, 2):
+                if cmd == 3:
+                    self._matchmaking(body)
+                elif cmd in (1, 2):
                     try:
                         self.request.sendall(bytes([cmd]) + (0).to_bytes(4, 'big'))
                         _log('TCP replied cmd=%d (empty)' % cmd)
                     except Exception as e:
                         _log('TCP send failed: %r' % (e,))
+
+    def _matchmaking(self, body):
+        """cmd 3 = MatchMaking. Body is JSON {"cmd":N,"data":"<json>"}.
+        N=1 start (data {"game_mode":..}) -> answer with a match found
+        pointing at the local match server; N=2 cancel -> nothing."""
+        try:
+            req = json.loads(body.decode('utf-8', 'replace'))
+            inner = int(req.get('cmd', 0))
+        except Exception as e:
+            _log('matchmaking parse failed: %r' % (e,))
+            return
+        if inner != 1:
+            _log('matchmaking cmd=%d (no reply)' % inner)
+            return
+        res = {
+            'cmd': 1,
+            'data': json.dumps({
+                'server_addr': '127.0.0.1:%d' % MATCH_PORT,
+                'secret': 'alpha-match-secret',
+                'match_id': 1,
+            }),
+        }
+        payload = json.dumps(res).encode('utf-8')
+        try:
+            self.request.sendall(bytes([3]) + len(payload).to_bytes(4, 'big') + payload)
+            _log('matchmaking reply sent: %s' % res['data'])
+        except Exception as e:
+            _log('matchmaking send failed: %r' % (e,))
+
+
+class MatchCapture(socketserver.BaseRequestHandler):
+    """Match server (game traffic). Logs every chunk; no reply yet."""
+
+    def handle(self):
+        _log('MATCH connect from %s' % (self.client_address,))
+        n = 0
+        while True:
+            try:
+                data = self.request.recv(4096)
+            except Exception:
+                break
+            if not data:
+                break
+            n += 1
+            _count[0] += 1
+            _log('MATCH #%d %d bytes hex=%s' % (n, len(data), data[:512].hex()))
+            for base in ('/sdcard/Download', DATA or '/data/local/tmp'):
+                if _write(os.path.join(base, 'alpha_match_%03d.bin' % _count[0]), 'wb', data):
+                    break
 
 
 class UdpCapture(socketserver.BaseRequestHandler):
@@ -165,4 +218,11 @@ def start(datadir):
             _log('tcp capture up on 127.0.0.1:%d' % port)
         except Exception as e:
             _log('tcp %d failed: %r' % (port, e))
+    try:
+        m = socketserver.ThreadingTCPServer(('127.0.0.1', MATCH_PORT), MatchCapture)
+        m.daemon_threads = True
+        threading.Thread(target=m.serve_forever, daemon=True).start()
+        _log('match capture up on 127.0.0.1:%d' % MATCH_PORT)
+    except Exception as e:
+        _log('match %d failed: %r' % (MATCH_PORT, e))
     return 'ok'
