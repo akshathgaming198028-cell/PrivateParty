@@ -3,8 +3,8 @@
 Usage: add_server.py <alpha.apk> <ex2018.apk> <srv_classes.dex> <alpha_srv.py> <out.apk>
 
 - Adds armeabi-v7a Chaquopy native libs and the Chaquopy assets from the 2018 APK.
-- Adds the 2018 classes.dex as classes3.dex (it carries the Chaquopy Java classes).
-- Adds our launcher dex as classes2.dex.
+- Adds the 2018 classes.dex after the APK's last classes*.dex (it carries the Chaquopy Java classes).
+- Adds our launcher dex after the APK's last classes*.dex.
 - Replaces assets/chaquopy/app.imy with a zip holding alpha_srv.py.
 - Renames the manifest's com.facebook.FacebookContentProvider to our launcher class (same length).
 """
@@ -36,8 +36,14 @@ app_buf = io.BytesIO()
 with zipfile.ZipFile(app_buf, 'w', zipfile.ZIP_DEFLATED) as zz:
     zz.write(srv_py, 'alpha_srv.py')
 extra['assets/chaquopy/app.imy'] = app_buf.getvalue()
-extra['classes2.dex'] = open(srv_dex, 'rb').read()
-extra['classes3.dex'] = src.read('classes.dex')
+# Put our dex after the APK's existing classes*.dex (1.39 already has classes2/3 for Firebase etc.).
+existing = [n for n in zipfile.ZipFile(alpha).namelist() if n.startswith('classes') and n.endswith('.dex')]
+top = max([1] + [int(n[len('classes'):-len('.dex')] or 1) for n in existing])
+launcher_name = 'classes%d.dex' % (top + 1)
+ex2018_name = 'classes%d.dex' % (top + 2)
+extra[launcher_name] = open(srv_dex, 'rb').read()
+extra[ex2018_name] = src.read('classes.dex')
+print('embedded dex: %s (launcher), %s (2018 chaquopy), existing %s' % (launcher_name, ex2018_name, sorted(existing)))
 
 tmp = out + '.tmp'
 seen = set()

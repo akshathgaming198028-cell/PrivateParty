@@ -1,6 +1,6 @@
 """Logging HTTP server for the alpha client (127.0.0.1:8088).
 
-Every request is written to /sdcard/Download/alpha_capture.log with its headers and body,
+Every request is written to /sdcard/Download/srv_capture.log with its headers and body,
 and the body is saved as a separate file so the exact bytes can be read later.
 /Login returns an HTTP_LoginRes-shaped reply. TCP 9006 and UDP 9012 are logged (hex) so the lobby and match traffic can be read.
 """
@@ -15,7 +15,7 @@ import time
 DATA = None
 _count = [0]
 MATCH_PORT = 10010
-LOG_NAME = 'alpha_capture.log'
+LOG_NAME = 'srv_capture.log'
 
 
 def _write(path, mode, data):
