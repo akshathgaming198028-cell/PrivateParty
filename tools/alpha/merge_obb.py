@@ -3,7 +3,8 @@
 usage: merge_obb.py <base.apk> <main.obb> <out.apk>
 
 Base entries are copied unchanged (same name, same compression). OBB entries that the
-base does not already have are added as STORED so the engine can read them from the APK.
+base does not already have are added with the same compression the OBB used (deflate for
+most game data, as Smoky's APK does), so the engine reads them from the APK.
 """
 import sys
 import zipfile
@@ -21,7 +22,7 @@ def merge(base, obb, out):
                 if info.is_dir() or info.filename in seen:
                     continue
                 zi = zipfile.ZipInfo(info.filename, date_time=info.date_time)
-                zi.compress_type = zipfile.ZIP_STORED
+                zi.compress_type = info.compress_type
                 zo.writestr(zi, zobb.read(info.filename))
                 seen.add(info.filename)
                 added += 1

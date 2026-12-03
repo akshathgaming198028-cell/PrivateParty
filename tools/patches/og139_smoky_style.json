@@ -1,0 +1,10 @@
+{
+ "source_asset": "OG.reference.xapk",
+ "inner_apk": "base.apk",
+ "output_name": "OG-139-single-sdkhosts.apk",
+ "note": "Smoky style: clean 1.39 base + OBB merged into one APK (assets/bin/Data, same layout Smoky uses) + Garena SDK hosts -> 127.0.0.1:8088 + embedded local server. targetSdk stays 28 (cleartext is allowed by the network_security_config). No guest byte patch.",
+ "obb": "Android/Obb/com.dts.freefireth/main.2019081302.com.dts.freefireth.obb",
+ "redirect_sdk_hosts": true,
+ "add_server": true,
+ "patches": []
+}
