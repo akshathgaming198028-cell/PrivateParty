@@ -221,6 +221,19 @@ def crc7(buf):
     return c & 0x7F
 
 
+_udp_seq = [0]
+
+
+def _send_udp(sock, addr, sendopt, cmd, body, seq=None):
+    """Build a match UDP packet: key(108) crc7 sendopt seq order cmd len body."""
+    if seq is None:
+        seq = _udp_seq[0]
+        _udp_seq[0] = (_udp_seq[0] + 1) & 0xFFFF
+    rest = bytes([sendopt]) + seq.to_bytes(2, 'little') + (0).to_bytes(2, 'little') \
+        + cmd.to_bytes(2, 'little') + len(body).to_bytes(2, 'little') + body
+    sock.sendto(bytes([108, crc7(rest)]) + rest, addr)
+
+
 class MatchUdp(socketserver.BaseRequestHandler):
     """Match UDP. Header (11 bytes): key(108) crc sendopt seq(u16) order(u16) cmd(u16) len(u16), LE.
     Answers UDP_HELLO (cmd 1) with a HELLO whose body is a u64 key. CRC7 is computed the way the client checks it."""
@@ -239,12 +252,15 @@ class MatchUdp(socketserver.BaseRequestHandler):
             return
         seq = int.from_bytes(data[3:5], 'little')
         cmd = int.from_bytes(data[7:9], 'little')
+        if cmd == 100:
+            # RUDP_JOIN_MATCH request -> S2C_RUDP_JoinMatch_Res: Size(u16) Reason(u32, 0=ERR_NONE) RoomID(u64) MatchTime(i32)
+            body = (18).to_bytes(2, 'little') + (0).to_bytes(4, 'little') + (1).to_bytes(8, 'little') + (0).to_bytes(4, 'little', signed=True)
+            _send_udp(sock, self.client_address, 0, 100, body)
+            _log('MATCH UDP join reply (ERR_NONE) to %s' % (self.client_address,))
+            return
         if cmd == 1:
             body = self.KEY.to_bytes(8, 'little')
-            rest = bytes([1]) + seq.to_bytes(2, 'little') + (0).to_bytes(2, 'little') \
-                + (1).to_bytes(2, 'little') + len(body).to_bytes(2, 'little') + body
-            pkt = bytes([108, crc7(rest)]) + rest
-            sock.sendto(pkt, self.client_address)
+            _send_udp(sock, self.client_address, 1, 1, body, seq)
             _log('MATCH UDP sent HELLO key reply to %s seq=%d' % (self.client_address, seq))
 
 
