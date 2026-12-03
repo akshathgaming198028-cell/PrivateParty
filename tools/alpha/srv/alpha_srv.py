@@ -10,6 +10,7 @@ import json
 import os
 import socketserver
 import threading
+import time
 
 DATA = None
 _count = [0]
@@ -152,18 +153,18 @@ class TcpCapture(socketserver.BaseRequestHandler):
         if inner != 1:
             _log('matchmaking cmd=%d (no reply)' % inner)
             return
+        # The client handler (OnMsgMatchMaking) takes TCP_MatchMakingRes directly,
+        # so the body is that object, not a cmd/data envelope.
         res = {
-            'cmd': 1,
-            'data': json.dumps({
-                'server_addr': '127.0.0.1:%d' % MATCH_PORT,
-                'secret': 'alpha-match-secret',
-                'match_id': 1,
-            }),
+            'server_addr': '127.0.0.1:%d' % MATCH_PORT,
+            'secret': 'alpha-match-secret',
+            'match_id': 1,
         }
+        time.sleep(4)  # short fake search so the countdown reads like the original
         payload = json.dumps(res).encode('utf-8')
         try:
             self.request.sendall(bytes([3]) + len(payload).to_bytes(4, 'big') + payload)
-            _log('matchmaking reply sent: %s' % res['data'])
+            _log('matchmaking reply sent: %s' % json.dumps(res))
         except Exception as e:
             _log('matchmaking send failed: %r' % (e,))
 
