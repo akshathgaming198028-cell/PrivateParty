@@ -44,6 +44,15 @@ jobs:
           esac
           ls -la "$RUNNER_TEMP/src.apk"
 
+      - name: Redirect the server table (if the spec asks)
+        run: |
+          set -e
+          if python3 -c "import json,sys; sys.exit(0 if json.load(open(sys.argv[1])).get('redirect_metadata') else 1)" "${{ steps.spec.outputs.path }}"; then
+            python3 tools/alpha/apply_redirect_apk.py "$RUNNER_TEMP/src.apk"
+          else
+            echo "no redirect in this spec"
+          fi
+
       - name: Apply stubs
         run: |
           set -e
