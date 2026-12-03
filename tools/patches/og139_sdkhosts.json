@@ -1,0 +1,9 @@
+{
+ "source_asset": "OG.reference.xapk",
+ "inner_apk": "base.apk",
+ "output_name": "OG-139-sdkhosts.apk",
+ "note": "Clean 1.39 base + Garena SDK hosts -> 127.0.0.1:8088 (dex strings) + targetSdk 27 (cleartext) + embedded local server.",
+ "redirect_sdk_hosts": true,
+ "add_server": true,
+ "patches": []
+}

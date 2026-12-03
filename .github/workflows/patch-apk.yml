@@ -61,6 +61,17 @@ jobs:
           mv "$RUNNER_TEMP/src_single.apk" "$RUNNER_TEMP/src.apk"
           ls -la "$RUNNER_TEMP/src.apk"
 
+      - name: Redirect Garena SDK hosts and allow cleartext to the local server (if the spec asks)
+        run: |
+          set -e
+          if python3 -c "import json,sys; sys.exit(0 if json.load(open(sys.argv[1])).get('redirect_sdk_hosts') else 1)" "${{ steps.spec.outputs.path }}"; then
+            python3 -I tools/alpha/dex_redirect.py "$RUNNER_TEMP/src.apk" "$RUNNER_TEMP/src_dex.apk"
+            python3 -I tools/alpha/manifest_target27.py "$RUNNER_TEMP/src_dex.apk" "$RUNNER_TEMP/src.apk"
+            ls -la "$RUNNER_TEMP/src.apk"
+          else
+            echo "no sdk host redirect in spec"
+          fi
+
       - name: Redirect the server table (if the spec asks)
         run: |
           set -e
