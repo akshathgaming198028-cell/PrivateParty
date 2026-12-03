@@ -44,6 +44,23 @@ jobs:
           esac
           ls -la "$RUNNER_TEMP/src.apk"
 
+      - name: Merge the OBB into the APK (if the spec names one)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          OBB=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1])).get('obb',''))" "${{ steps.spec.outputs.path }}")
+          if [ -z "$OBB" ]; then echo "no obb in spec"; exit 0; fi
+          SRC=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['source_asset'])" "${{ steps.spec.outputs.path }}")
+          case "$SRC" in
+            *.xapk) ;;
+            *) echo "obb merge needs an xapk source"; exit 1 ;;
+          esac
+          unzip -o -q "$RUNNER_TEMP/src.bin" "$OBB" -d "$RUNNER_TEMP/obbx"
+          python3 -I tools/alpha/merge_obb.py "$RUNNER_TEMP/src.apk" "$RUNNER_TEMP/obbx/$OBB" "$RUNNER_TEMP/src_single.apk"
+          mv "$RUNNER_TEMP/src_single.apk" "$RUNNER_TEMP/src.apk"
+          ls -la "$RUNNER_TEMP/src.apk"
+
       - name: Redirect the server table (if the spec asks)
         run: |
           set -e
