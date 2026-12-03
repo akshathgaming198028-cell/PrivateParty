@@ -1,0 +1,9 @@
+{
+ "source_asset": "v1.0.4.xapk",
+ "inner_apk": "com.dts.freefire.apk",
+ "output_name": "Alpha-1.0.4-server-http-announce.apk",
+ "note": "Login + Announcement answered on HTTP 8088/9006/9012; TCP lobby capture on 10002-10006.",
+ "patches": [],
+ "redirect_metadata": true,
+ "add_server": true
+}

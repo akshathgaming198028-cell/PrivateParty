@@ -43,7 +43,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         for base in ('/sdcard/Download', DATA or '/data/local/tmp'):
             if _write(os.path.join(base, 'alpha_req_%03d.bin' % idx), 'wb', body):
                 break
-        out = _login_body(self.path) if self.path.startswith('/Login') else b'{"code":0,"msg":"ok"}'
+        out = _reply_body(self.path)
         self.send_response(200)
         self.send_header('Content-Type', 'application/json')
         self.send_header('Content-Length', str(len(out)))
@@ -74,6 +74,15 @@ LOGIN_REPLY = {
     'skin_color': 0,
     'clothes': [],
 }
+
+
+def _reply_body(path):
+    import json
+    if path.startswith('/Login'):
+        return _login_body(path)
+    if path.startswith('/Announcement'):
+        return json.dumps({'code': 0, 'msg': 'ok', 'announcements': [], 'data': {'announcements': []}}).encode('utf-8')
+    return json.dumps({'code': 0, 'msg': 'ok'}).encode('utf-8')
 
 
 def _login_body(path):
@@ -114,11 +123,15 @@ class UdpCapture(socketserver.BaseRequestHandler):
 def start(datadir):
     global DATA
     DATA = datadir
-    srv = http.server.ThreadingHTTPServer(('127.0.0.1', 8088), Handler)
-    threading.Thread(target=srv.serve_forever, daemon=True).start()
-    _log('server up on 127.0.0.1:8088')
-    # TCP lobby candidates: 9006 and the game ports 10002-10006 from the server table
-    for port in (9006, 10002, 10003, 10004, 10005, 10006):
+    for port in (8088, 9006, 9012):
+        try:
+            srv = http.server.ThreadingHTTPServer(('127.0.0.1', port), Handler)
+            threading.Thread(target=srv.serve_forever, daemon=True).start()
+            _log('http up on 127.0.0.1:%d' % port)
+        except Exception as e:
+            _log('http %d failed: %r' % (port, e))
+    # TCP lobby ports from the server table (game ports)
+    for port in (10002, 10003, 10004, 10005, 10006):
         try:
             s = socketserver.ThreadingTCPServer(('127.0.0.1', port), TcpCapture)
             s.daemon_threads = True
@@ -126,11 +139,4 @@ def start(datadir):
             _log('tcp capture up on 127.0.0.1:%d' % port)
         except Exception as e:
             _log('tcp %d failed: %r' % (port, e))
-    try:
-        s = socketserver.ThreadingUDPServer(('127.0.0.1', 9012), UdpCapture)
-        s.daemon_threads = True
-        threading.Thread(target=s.serve_forever, daemon=True).start()
-        _log('udp capture up on 127.0.0.1:9012')
-    except Exception as e:
-        _log('udp 9012 failed: %r' % (e,))
     return 'ok'
