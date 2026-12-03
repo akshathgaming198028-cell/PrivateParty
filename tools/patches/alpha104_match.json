@@ -2,7 +2,7 @@
  "source_asset": "v1.0.4.xapk",
  "inner_apk": "com.dts.freefire.apk",
  "output_name": "Alpha-1.0.4-match.apk",
- "note": "Forced lobby URL + TCP_INIT confirm (cmd 1) and heartbeat echo (cmd 2) on 10002-10006.",
+ "note": "Matchmaking start answered with local match server 127.0.0.1:10010; match traffic logged.",
  "patches": [
   {
    "name": "ConnectToLobbyService entry -> forced URL stub",
