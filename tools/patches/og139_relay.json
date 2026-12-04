@@ -1,0 +1,9 @@
+{
+ "source_asset": "friend-special.apk.1.39.only.apk",
+ "output_name": "OG-139-relay.apk",
+ "note": "TEST relay: friend 1.39 base; game requests go to a local relay that forwards to the friend backend and saves every request and reply.",
+ "add_server": true,
+ "server_py": "tools/alpha/srv/alpha_srv_relay.py",
+ "local_config": "tools/alpha/srv/localConfig_relay.json",
+ "patches": []
+}
