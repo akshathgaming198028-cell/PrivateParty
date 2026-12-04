@@ -1,0 +1,9 @@
+{
+ "source_asset": "OG.reference.xapk",
+ "inner_apk": "base.apk",
+ "output_name": "OG-139-guest-urls.apk",
+ "note": "Built-in localConfig + embedded server + only the two SDK guest URL builders (register, grant) return 127.0.0.1:8088. Root URL and boot path stock.",
+ "add_server": true,
+ "guest_urls": true,
+ "patches": []
+}

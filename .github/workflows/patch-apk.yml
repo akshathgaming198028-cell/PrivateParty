@@ -82,6 +82,21 @@ jobs:
             echo "no sdk host redirect in spec"
           fi
 
+      - name: Replace the guest URL builders (if the spec asks)
+        run: |
+          set -e
+          if python3 -c "import json,sys; sys.exit(0 if json.load(open(sys.argv[1])).get('guest_urls') else 1)" "${{ steps.spec.outputs.path }}"; then
+            T=tools/tools
+            CP=$T/dexlib2-rewrite.jar:$T/guava.jar:$T/jsr305.jar
+            unzip -p "$RUNNER_TEMP/src.apk" classes.dex > "$RUNNER_TEMP/classes_in.dex"
+            java -cp "$CP" DexGuestUrl "$RUNNER_TEMP/classes_in.dex" "$RUNNER_TEMP/classes_out.dex" http://127.0.0.1:8088
+            python3 -I $T/apply_dex.py "$RUNNER_TEMP/src.apk" classes.dex "$RUNNER_TEMP/classes_out.dex" "$RUNNER_TEMP/src_dex.apk"
+            mv "$RUNNER_TEMP/src_dex.apk" "$RUNNER_TEMP/src.apk"
+            ls -la "$RUNNER_TEMP/src.apk"
+          else
+            echo "no guest url change in spec"
+          fi
+
       - name: Redirect the server table (if the spec asks)
         run: |
           set -e
