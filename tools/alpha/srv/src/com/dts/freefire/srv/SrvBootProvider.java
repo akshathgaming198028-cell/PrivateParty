@@ -19,6 +19,7 @@ public class SrvBootProvider extends ContentProvider {
     public boolean onCreate() {
         try {
             Context ctx = getContext();
+            writeBuiltInConfig(ctx);
             Class<?> platformCls = Class.forName("com.chaquo.python.Python$Platform");
             Class<?> androidPlatform = Class.forName("com.chaquo.python.android.AndroidPlatform");
             Object platform = androidPlatform.getConstructor(Context.class).newInstance(ctx);
@@ -42,4 +43,23 @@ public class SrvBootProvider extends ContentProvider {
     @Override public Uri insert(Uri uri, ContentValues v) { return null; }
     @Override public int delete(Uri uri, String s, String[] a) { return 0; }
     @Override public int update(Uri uri, ContentValues v, String s, String[] a) { return 0; }
+
+    /** Smoky-style built-in config: copy assets/localConfig.json to the game's data folder on every start. */
+    static void writeBuiltInConfig(Context ctx) {
+        try {
+            java.io.File dir = ctx.getExternalFilesDir(null);
+            if (dir == null) dir = ctx.getFilesDir();
+            dir.mkdirs();
+            java.io.InputStream in = ctx.getAssets().open("localConfig.json");
+            java.io.FileOutputStream out = new java.io.FileOutputStream(new java.io.File(dir, "localConfig.json"));
+            byte[] buf = new byte[4096];
+            int n;
+            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            out.close();
+            in.close();
+            Log.i("ALPHA_SRV", "localConfig written to " + dir.getAbsolutePath());
+        } catch (Throwable t) {
+            Log.e("ALPHA_SRV", "localConfig write failed", t);
+        }
+    }
 }

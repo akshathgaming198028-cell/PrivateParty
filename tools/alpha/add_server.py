@@ -8,6 +8,7 @@ Usage: add_server.py <alpha.apk> <ex2018.apk> <srv_classes.dex> <alpha_srv.py> <
 - Replaces assets/chaquopy/app.imy with a zip holding alpha_srv.py.
 - Renames the manifest's com.facebook.FacebookContentProvider to our launcher class (same length).
 """
+import os
 import io
 import shutil
 import sys
@@ -36,6 +37,8 @@ app_buf = io.BytesIO()
 with zipfile.ZipFile(app_buf, 'w', zipfile.ZIP_DEFLATED) as zz:
     zz.write(srv_py, 'alpha_srv.py')
 extra['assets/chaquopy/app.imy'] = app_buf.getvalue()
+# Built-in config (Smoky style): the launcher copies it to the game's data folder at startup.
+extra['assets/localConfig.json'] = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'srv', 'localConfig.json'), 'rb').read()
 # Put our dex after the APK's existing classes*.dex (1.39 already has classes2/3 for Firebase etc.).
 existing = [n for n in zipfile.ZipFile(alpha).namelist() if n.startswith('classes') and n.endswith('.dex')]
 top = max([1] + [int(n[len('classes'):-len('.dex')] or 1) for n in existing])

@@ -1,0 +1,8 @@
+{
+ "source_asset": "OG.reference.xapk",
+ "inner_apk": "base.apk",
+ "output_name": "OG-139-server-cfg.apk",
+ "note": "Server build + built-in localConfig (assets, copied to the data folder at startup, Smoky style). Stock Garena hosts.",
+ "add_server": true,
+ "patches": []
+}
