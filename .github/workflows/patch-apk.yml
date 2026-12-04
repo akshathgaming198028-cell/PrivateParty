@@ -68,7 +68,10 @@ jobs:
             T=tools/tools
             CP=$T/dexlib2-rewrite.jar:$T/guava.jar:$T/jsr305.jar
             unzip -p "$RUNNER_TEMP/src.apk" classes.dex > "$RUNNER_TEMP/classes_in.dex"
-            java -cp "$CP" DexHostRewrite "$RUNNER_TEMP/classes_in.dex" "$RUNNER_TEMP/classes_out.dex"
+            MODE=""
+            if python3 -c "import json,sys; sys.exit(0 if json.load(open(sys.argv[1])).get('redirect_root_only') else 1)" "${{ steps.spec.outputs.path }}"; then MODE=root; fi
+            echo "host redirect mode: ${MODE:-all}"
+            java -cp "$CP" DexHostRewrite "$RUNNER_TEMP/classes_in.dex" "$RUNNER_TEMP/classes_out.dex" $MODE
             python3 -I $T/apply_dex.py "$RUNNER_TEMP/src.apk" classes.dex "$RUNNER_TEMP/classes_out.dex" "$RUNNER_TEMP/src_dex.apk"
             # targetSdk stays as the original (28). Cleartext to 127.0.0.1 is already allowed by the
             # app's network_security_config (base-config cleartextTrafficPermitted=true), and

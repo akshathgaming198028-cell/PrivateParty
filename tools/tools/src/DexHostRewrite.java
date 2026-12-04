@@ -44,6 +44,14 @@ public class DexHostRewrite {
     }
 
     public static void main(String[] args) throws Exception {
+        // "root" mode: only the production root URL constants (SDKConstants.getRootUrl and its
+        // PRODUCTION_HOST_* fields), so the guest registration request goes to the local server
+        // while the other SDK hosts stay as they are.
+        if (args.length > 2 && "root".equals(args[2])) {
+            MAP.clear();
+            MAP.put("https://connect.garena.com", LOCAL);
+            MAP.put("https://%s.connect.garena.com", LOCAL);
+        }
         File in = new File(args[0]);
         Opcodes opcodes = Opcodes.getDefault();
         DexFile dex = DexFileFactory.loadDexFile(in, opcodes);

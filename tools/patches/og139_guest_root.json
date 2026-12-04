@@ -1,0 +1,10 @@
+{
+ "source_asset": "OG.reference.xapk",
+ "inner_apk": "base.apk",
+ "output_name": "OG-139-guest-root.apk",
+ "note": "Built-in localConfig + embedded server + guest registration only: SDKConstants production root (connect.garena.com) -> 127.0.0.1:8088. Other SDK hosts stock.",
+ "add_server": true,
+ "patches": [],
+ "redirect_sdk_hosts": true,
+ "redirect_root_only": true
+}
