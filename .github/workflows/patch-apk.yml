@@ -44,6 +44,20 @@ jobs:
           esac
           ls -la "$RUNNER_TEMP/src.apk"
 
+      - name: Swap in a native library from another release APK (if the spec asks)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          LIBAPK=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1])).get('native_lib_asset',''))" "${{ steps.spec.outputs.path }}")
+          if [ -z "$LIBAPK" ]; then echo "no native lib swap in spec"; exit 0; fi
+          ENTRY=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['native_lib_entry'])" "${{ steps.spec.outputs.path }}")
+          ID=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq ".[] | .assets[] | select(.name==\"$LIBAPK\") | .id" | head -1)
+          gh api "repos/$GITHUB_REPOSITORY/releases/assets/$ID" -H "Accept: application/octet-stream" > "$RUNNER_TEMP/libsrc.apk"
+          python3 -I tools/alpha/swap_lib.py "$RUNNER_TEMP/src.apk" "$RUNNER_TEMP/libsrc.apk" "$ENTRY" "$RUNNER_TEMP/src_swapped.apk"
+          mv "$RUNNER_TEMP/src_swapped.apk" "$RUNNER_TEMP/src.apk"
+          ls -la "$RUNNER_TEMP/src.apk"
+
       - name: Merge the OBB into the APK (if the spec names one)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -1,0 +1,10 @@
+{
+ "source_asset": "OG.reference.xapk",
+ "inner_apk": "base.apk",
+ "output_name": "OG-139-smoky-native.apk",
+ "note": "TEST: 1.39 base + built-in localConfig/server, with Smoky 2018 libil2cpp.so swapped in. Expected to fail (metadata mismatch); tests the native swap only.",
+ "add_server": true,
+ "native_lib_asset": "Smoky-2018-clone.apk",
+ "native_lib_entry": "lib/armeabi-v7a/libil2cpp.so",
+ "patches": []
+}
