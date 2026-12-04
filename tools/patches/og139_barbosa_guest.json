@@ -1,0 +1,10 @@
+{
+ "source_asset": "OG.reference.xapk",
+ "inner_apk": "base.apk",
+ "output_name": "OG-139-barbosa-guest.apk",
+ "note": "TEST: 1.39 + server/localConfig + the 4-byte native patch Barbosa's guest and offline builds share (file offset 0xc6d42c, bytes 1fb5b4a1). Nothing else from Barbosa.",
+ "add_server": true,
+ "patches": [
+  {"name": "barbosa-guest-offline", "kind": "bytes", "rva": "0xc6d42c", "hex": "1fb5b4a1"}
+ ]
+}
