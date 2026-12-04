@@ -75,6 +75,19 @@ jobs:
           mv "$RUNNER_TEMP/src_single.apk" "$RUNNER_TEMP/src.apk"
           ls -la "$RUNNER_TEMP/src.apk"
 
+      - name: Force the guest login success in Login.onSessionProcessed (if the spec asks)
+        run: |
+          set -e
+          if python3 -c "import json,sys; sys.exit(0 if json.load(open(sys.argv[1])).get('dex_login_force') else 1)" "${{ steps.spec.outputs.path }}"; then
+            T=tools/tools
+            CP=$T/dexlib2-rewrite.jar:$T/guava.jar:$T/jsr305.jar
+            read -r DEX OPENID TOKEN PLATFORM < <(python3 -c "import json,sys; d=json.load(open(sys.argv[1]))['dex_login_force']; print(d['dex'], d['openId'], d['accessToken'], d['platform'])" "${{ steps.spec.outputs.path }}")
+            unzip -p "$RUNNER_TEMP/src.apk" "$DEX" > "$RUNNER_TEMP/login_in.dex"
+            java -cp "$CP" DexLoginForce "$RUNNER_TEMP/login_in.dex" "$RUNNER_TEMP/login_out.dex" "$OPENID" "$TOKEN" "$PLATFORM"
+            python3 -I $T/apply_dex.py "$RUNNER_TEMP/src.apk" "$DEX" "$RUNNER_TEMP/login_out.dex" "$RUNNER_TEMP/src_login.apk"
+            mv "$RUNNER_TEMP/src_login.apk" "$RUNNER_TEMP/src.apk"
+          fi
+
       - name: Redirect Garena SDK hosts and allow cleartext to the local server (if the spec asks)
         run: |
           set -e

@@ -1,0 +1,9 @@
+{
+ "source_asset": "OG.reference.xapk",
+ "inner_apk": "base.apk",
+ "output_name": "OG-139-login-force.apk",
+ "note": "TEST: 1.39 + server/localConfig + Login.onSessionProcessed forced to the success branch (OnLogin with the local guest identity 1000000001 / alpha-guest-access / platform 1). Only classes2.dex changes.",
+ "add_server": true,
+ "dex_login_force": {"dex": "classes2.dex", "openId": "1000000001", "accessToken": "alpha-guest-access", "platform": 1},
+ "patches": []
+}
