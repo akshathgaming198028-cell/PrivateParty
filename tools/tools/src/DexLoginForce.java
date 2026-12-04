@@ -92,13 +92,21 @@ public class DexLoginForce {
         return new ImmutableFieldReference(CLS, FLAG, "Z");
     }
 
-    /** Prepends "v0 = 1; Login.guestTap = v0" to the method. v0 must be a local, not a parameter. */
+    /**
+     * Prepends: if (autoLogin) skip; v0 = 1; Login.guestTap = v0.
+     * login(int platform, boolean autoLogin): autoLogin is the last parameter register.
+     * The startup auto-login passes autoLogin = true, so only a manual tap sets the flag.
+     */
     static Method withFlagSet(Method m) {
         MutableMethodImplementation impl = new MutableMethodImplementation(m.getImplementation());
-        if (impl.getRegisterCount() <= paramSlots(m))
-            throw new IllegalStateException("login has no free local register");
+        int regs = impl.getRegisterCount();
+        if (regs <= paramSlots(m) || !"Z".equals(m.getParameterTypes().get(1)))
+            throw new IllegalStateException("login signature is not (int, boolean) with a free local");
+        int autoReg = regs - 1;
         impl.addInstruction(0, new BuilderInstruction21c(Opcode.SPUT_BOOLEAN, 0, flagRef()));
         impl.addInstruction(0, new BuilderInstruction11n(Opcode.CONST_4, 0, 1));
+        Label original = impl.newLabelForIndex(2);
+        impl.addInstruction(0, new BuilderInstruction21t(Opcode.IF_NEZ, autoReg, original));
         return new ImmutableMethod(m.getDefiningClass(), m.getName(), m.getParameters(), m.getReturnType(),
                 m.getAccessFlags(), m.getAnnotations(), m.getHiddenApiRestrictions(), impl);
     }
