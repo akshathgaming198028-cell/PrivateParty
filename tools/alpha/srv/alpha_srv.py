@@ -60,6 +60,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
         pass
 
 
+GUEST_UID = 1000000001
+GUEST_OPEN_ID = '1000000001'
+SDK_EXPIRY = 1893456000  # 2030-01-01, int32 safe
+
 LOGIN_REPLY = {
     'account_id': 10000001,
     'account_type': 0,
@@ -83,6 +87,16 @@ def _reply_body(path):
     import json
     if path.startswith('/Login'):
         return _login_body(path)
+    # Garena SDK endpoints (reached when SDKConstants.getRootUrl points here).
+    # Types follow the SDK's own parsing: uid = getLong, expiry_time = getInt (or optInt),
+    # strings = getString, and no top-level 'error' key on success.
+    if path.startswith('/oauth/guest/register'):
+        return json.dumps({'uid': GUEST_UID}).encode('utf-8')
+    if path.startswith('/oauth/guest/token/grant'):
+        return json.dumps({'open_id': GUEST_OPEN_ID, 'access_token': 'alpha-guest-access',
+                           'refresh_token': 'alpha-guest-refresh', 'expiry_time': SDK_EXPIRY}).encode('utf-8')
+    if path.startswith('/oauth/token/inspect'):
+        return json.dumps({'platform': 1, 'open_id': GUEST_OPEN_ID, 'expiry_time': SDK_EXPIRY}).encode('utf-8')
     if path.startswith('/Announcement'):
         ann = [{'id': 1, 'title': 'Local server', 'brief': 'Offline test server', 'desc': 'Local test build.'}]
         return json.dumps({'code': 0, 'msg': 'ok', 'announcements': ann, 'data': {'announcements': ann}}).encode('utf-8')
