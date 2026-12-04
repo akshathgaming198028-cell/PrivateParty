@@ -1,0 +1,8 @@
+{
+ "source_asset": "friend-special.apk.1.39.only.apk",
+ "output_name": "OG-139-friend-cfg.apk",
+ "note": "TEST: friend 1.39 base + our built-in server/localConfig (add_server), no other changes",
+ "add_server": true,
+ "server_py": "tools/alpha/srv/alpha_srv_cfg.py",
+ "patches": []
+}
