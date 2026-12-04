@@ -38,7 +38,8 @@ with zipfile.ZipFile(app_buf, 'w', zipfile.ZIP_DEFLATED) as zz:
     zz.write(srv_py, 'alpha_srv.py')
 extra['assets/chaquopy/app.imy'] = app_buf.getvalue()
 # Built-in config (Smoky style): the launcher copies it to the game's data folder at startup.
-extra['assets/localConfig.json'] = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'srv', 'localConfig.json'), 'rb').read()
+_cfg = os.environ.get('LOCAL_CONFIG') or os.path.join(os.path.dirname(os.path.abspath(__file__)), 'srv', 'localConfig.json')
+extra['assets/localConfig.json'] = open(_cfg, 'rb').read()
 # Put our dex after the APK's existing classes*.dex (1.39 already has classes2/3 for Firebase etc.).
 existing = [n for n in zipfile.ZipFile(alpha).namelist() if n.startswith('classes') and n.endswith('.dex')]
 top = max([1] + [int(n[len('classes'):-len('.dex')] or 1) for n in existing])

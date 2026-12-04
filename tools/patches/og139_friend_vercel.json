@@ -1,0 +1,9 @@
+{
+ "source_asset": "friend-special.apk.1.39.only.apk",
+ "output_name": "OG-139-friend-vercel.apk",
+ "note": "TEST: friend 1.39 base + friend's local config (verAddr to their Vercel backend), built in. Our server embedded but config points to the friend backend.",
+ "add_server": true,
+ "server_py": "tools/alpha/srv/alpha_srv_cfg.py",
+ "local_config": "tools/alpha/srv/localConfig_friend.json",
+ "patches": []
+}
