@@ -49,14 +49,15 @@ public class DexLoginForce {
     static final String UM = "Lcom/garena/sdkunity/UnityMessgae;";
     static final String FLAG = "guestTap";
 
-    static String openId, token;
+    static String openId, token, mode = "all";
     static int platform;
 
     public static void main(String[] args) throws Exception {
-        if (args.length != 5) throw new IllegalArgumentException("usage: DexLoginForce in out openId accessToken platform");
+        if (args.length < 5) throw new IllegalArgumentException("usage: DexLoginForce in out openId accessToken platform");
         openId = args[2];
         token = args[3];
         platform = Integer.parseInt(args[4]);
+        if (args.length > 5) mode = args[5];  // all | field | login | session
         Opcodes ops = Opcodes.getDefault();
         DexFile dex = DexFileFactory.loadDexFile(new File(args[0]), ops);
         List<ClassDef> classes = new ArrayList<>();
@@ -68,10 +69,10 @@ public class DexLoginForce {
             fields.add(new ImmutableField(CLS, FLAG, "Z", 0x0009, null, null, Collections.emptySet()));
             List<Method> methods = new ArrayList<>();
             for (Method m : c.getMethods()) {
-                if ("login".equals(m.getName()) && m.getImplementation() != null) {
+                if ("login".equals(m.getName()) && m.getImplementation() != null && (mode.equals("all") || mode.equals("login"))) {
                     loginHits++;
                     methods.add(withFlagSet(m));
-                } else if ("onSessionProcessed".equals(m.getName())) {
+                } else if ("onSessionProcessed".equals(m.getName()) && (mode.equals("all") || mode.equals("session"))) {
                     sessionHits++;
                     methods.add(replacement(m));
                 } else {
@@ -81,7 +82,7 @@ public class DexLoginForce {
             classes.add(new ImmutableClassDef(c.getType(), c.getAccessFlags(), c.getSuperclass(), c.getInterfaces(),
                     c.getSourceFile(), c.getAnnotations(), fields, methods));
         }
-        if (loginHits != 1 || sessionHits != 1)
+        if (mode.equals("all") && (loginHits != 1 || sessionHits != 1))
             throw new IllegalStateException("expected one login and one onSessionProcessed, found " + loginHits + " and " + sessionHits);
         DexFile out = new ImmutableDexFile(ops, classes);
         DexPool.writeTo(args[1], out);

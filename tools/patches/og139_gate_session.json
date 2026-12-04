@@ -1,0 +1,16 @@
+{
+ "source_asset": "OG.reference.xapk",
+ "inner_apk": "base.apk",
+ "output_name": "OG-139-gate-session.apk",
+ "note": "TEST bisect: cfg server + login gate, mode=session only. Only classes2.dex differs from server-cfg.",
+ "add_server": true,
+ "server_py": "tools/alpha/srv/alpha_srv_cfg.py",
+ "dex_login_force": {
+  "dex": "classes2.dex",
+  "openId": "1000000001",
+  "accessToken": "alpha-guest-access",
+  "platform": 1,
+  "mode": "session"
+ },
+ "patches": []
+}
