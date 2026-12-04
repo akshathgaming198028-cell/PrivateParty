@@ -1,0 +1,10 @@
+{
+ "source_asset": "OG.reference.xapk",
+ "inner_apk": "base.apk",
+ "output_name": "OG-139-gated-cfgserver.apk",
+ "note": "TEST: the confirmed server-cfg build (server from before commit 1127180, no guest SDK replies) + only the guest-tap-only login gate in classes2.dex.",
+ "add_server": true,
+ "server_py": "tools/alpha/srv/alpha_srv_cfg.py",
+ "dex_login_force": {"dex": "classes2.dex", "openId": "1000000001", "accessToken": "alpha-guest-access", "platform": 1},
+ "patches": []
+}

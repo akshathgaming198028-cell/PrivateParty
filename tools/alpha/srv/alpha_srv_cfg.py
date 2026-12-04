@@ -1,0 +1,321 @@
+"""Logging HTTP server for the alpha client (127.0.0.1:8088).
+
+Every request is written to /sdcard/Download/srv_capture.log with its headers and body,
+and the body is saved as a separate file so the exact bytes can be read later.
+/Login returns an HTTP_LoginRes-shaped reply. TCP 9006 and UDP 9012 are logged (hex) so the lobby and match traffic can be read.
+"""
+import datetime
+import http.server
+import json
+import os
+import socketserver
+import threading
+import time
+
+DATA = None
+_count = [0]
+MATCH_PORT = 10010
+LOG_NAME = 'srv_capture.log'
+
+
+def _write(path, mode, data):
+    try:
+        with open(path, mode) as f:
+            f.write(data)
+        return True
+    except Exception:
+        return False
+
+
+def _log(msg):
+    line = (datetime.datetime.now().isoformat() + ' ' + msg + '\n').encode('utf-8', 'replace')
+    for base in ('/sdcard/Download', DATA or '/data/local/tmp'):
+        if _write(os.path.join(base, LOG_NAME), 'ab', line):
+            return
+
+
+class Handler(http.server.BaseHTTPRequestHandler):
+    protocol_version = 'HTTP/1.1'
+
+    def _handle(self):
+        n = int(self.headers.get('Content-Length') or 0)
+        body = self.rfile.read(n) if n else b''
+        _count[0] += 1
+        idx = _count[0]
+        _log('#%d %s %s headers=%s body_len=%d' % (idx, self.command, self.path, dict(self.headers), len(body)))
+        for base in ('/sdcard/Download', DATA or '/data/local/tmp'):
+            if _write(os.path.join(base, 'alpha_req_%03d.bin' % idx), 'wb', body):
+                break
+        out = _reply_body(self.path)
+        self.send_response(200)
+        self.send_header('Content-Type', 'application/json')
+        self.send_header('Content-Length', str(len(out)))
+        self.end_headers()
+        self.wfile.write(out)
+
+    do_GET = _handle
+    do_POST = _handle
+
+    def log_message(self, *args):
+        pass
+
+
+LOGIN_REPLY = {
+    'account_id': 10000001,
+    'account_type': 0,
+    'nickname': 'Player',
+    'create_at': 1733000000,
+    'level': 1,
+    'exp': 0,
+    'last_logout_at': 0,
+    'coins': 1000,
+    'gems': 100,
+    'notification_channel': '',
+    'token': 'alpha-local-token',
+    'ttl': 86400,
+    'avatar_id': 1,
+    'skin_color': 0,
+    'clothes': [],
+}
+
+
+def _reply_body(path):
+    import json
+    if path.startswith('/Login'):
+        return _login_body(path)
+    if path.startswith('/Announcement'):
+        ann = [{'id': 1, 'title': 'Local server', 'brief': 'Offline test server', 'desc': 'Local test build.'}]
+        return json.dumps({'code': 0, 'msg': 'ok', 'announcements': ann, 'data': {'announcements': ann}}).encode('utf-8')
+    return json.dumps({'code': 0, 'msg': 'ok'}).encode('utf-8')
+
+
+def _login_body(path):
+    """Reply for HTTP_LoginRes. Top-level fields plus code/data, in case the client reads either."""
+    import json
+    obj = dict(LOGIN_REPLY)
+    out = dict(obj)
+    out['code'] = 0
+    out['msg'] = 'ok'
+    out['data'] = obj
+    return json.dumps(out).encode('utf-8')
+
+
+class TcpCapture(socketserver.BaseRequestHandler):
+    """Lobby TCP. Frame = cmd(1 byte) + length(4 bytes, big-endian) + data.
+
+    cmd 1 = TCP_INIT: the client sends its token; the server confirms with an empty cmd 1.
+    cmd 2 = TCP_HEARTBEAT: echoed back as an empty cmd 2.
+    Every frame is logged with its bytes so the next message can be read.
+    """
+
+    def handle(self):
+        _log('TCP connect from %s' % (self.client_address,))
+        buf = b''
+        while True:
+            try:
+                data = self.request.recv(4096)
+            except Exception:
+                break
+            if not data:
+                break
+            buf += data
+            while len(buf) >= 5:
+                cmd = buf[0]
+                ln = int.from_bytes(buf[1:5], 'big')
+                if len(buf) < 5 + ln:
+                    break
+                body = buf[5:5 + ln]
+                buf = buf[5 + ln:]
+                _count[0] += 1
+                _log('TCP #%d cmd=%d len=%d body_hex=%s' % (_count[0], cmd, ln, body[:256].hex()))
+                for base in ('/sdcard/Download', DATA or '/data/local/tmp'):
+                    if _write(os.path.join(base, 'alpha_tcp_cmd%d_%03d.bin' % (cmd, _count[0])), 'wb', body):
+                        break
+                if cmd == 3:
+                    self._matchmaking(body)
+                elif cmd in (1, 2):
+                    try:
+                        self.request.sendall(bytes([cmd]) + (0).to_bytes(4, 'big'))
+                        _log('TCP replied cmd=%d (empty)' % cmd)
+                    except Exception as e:
+                        _log('TCP send failed: %r' % (e,))
+
+    def _matchmaking(self, body):
+        """cmd 3 = MatchMaking. Body is JSON {"cmd":N,"data":"<json>"}.
+        N=1 start (data {"game_mode":..}) -> answer with a match found
+        pointing at the local match server; N=2 cancel -> nothing."""
+        try:
+            req = json.loads(body.decode('utf-8', 'replace'))
+            inner = int(req.get('cmd', 0))
+        except Exception as e:
+            _log('matchmaking parse failed: %r' % (e,))
+            return
+        if inner != 1:
+            _log('matchmaking cmd=%d (no reply)' % inner)
+            return
+        # The client handler (OnMsgMatchMaking) takes TCP_MatchMakingRes directly,
+        # so the body is that object, not a cmd/data envelope.
+        res = {
+            'server_addr': '127.0.0.1:%d' % MATCH_PORT,
+            'secret': 'alpha-match-secret',
+            'match_id': 1,
+        }
+        time.sleep(4)  # short fake search so the countdown reads like the original
+        payload = json.dumps(res).encode('utf-8')
+        try:
+            self.request.sendall(bytes([3]) + len(payload).to_bytes(4, 'big') + payload)
+            _log('matchmaking reply sent: %s' % json.dumps(res))
+        except Exception as e:
+            _log('matchmaking send failed: %r' % (e,))
+
+
+class MatchCapture(socketserver.BaseRequestHandler):
+    """Match server (game traffic). Logs every chunk; no reply yet."""
+
+    def handle(self):
+        _log('MATCH connect from %s' % (self.client_address,))
+        n = 0
+        while True:
+            try:
+                data = self.request.recv(4096)
+            except Exception:
+                break
+            if not data:
+                break
+            n += 1
+            _count[0] += 1
+            _log('MATCH #%d %d bytes hex=%s' % (n, len(data), data[:512].hex()))
+            for base in ('/sdcard/Download', DATA or '/data/local/tmp'):
+                if _write(os.path.join(base, 'alpha_match_%03d.bin' % _count[0]), 'wb', data):
+                    break
+
+
+# CRC-7 table as stored in the game (crc7tab in global-metadata at 0x2d0b00).
+CRC7_TAB = (
+    b'\x00\t\x12\x1b$-6?HAZSle~w'
+    b'\x19\x10\x0b\x02=4/&QXCJu|gn'
+    b'2; )\x16\x1f\x04\rzsha^WLE'
+    b'+"90\x0f\x06\x1d\x14cjqxGNU\\'
+    b'dmv\x7f@IR[,%>7\x08\x01\x1a\x13'
+    b"}tofYPKB5<'.\x11\x18\x03\n"
+    b'V_DMr{`i\x1e\x17\x0c\x05:3(!'
+    b'OF]Tkbyp\x07\x0e\x15\x1c#*18'
+    b'AHSZelw~\t\x00\x1b\x12-$?6'
+    b'XQJC|ung\x10\x19\x02\x0b4=&/'
+    b'szahW^EL;2) \x1f\x16\r\x04'
+    b'jcxqNG\\U"+09\x06\x0f\x14\x1d'
+    b'%,7>\x01\x08\x13\x1amd\x7fvI@[R'
+    b"<5.'\x18\x11\n\x03t}foPYBK"
+    b'\x17\x1e\x05\x0c3:!(_VMD{ri`'
+    b'\x0e\x07\x1c\x15*#81FOT]bkpy'
+)
+CRC7_TAB = bytes(CRC7_TAB)
+
+
+def crc7(buf):
+    """Client UDPChecksum: c = tab[(c << 1) ^ b], result masked to 7 bits, init 0.
+    Covers header bytes 2..10 (send option onward) and the payload; the CRC byte itself is excluded."""
+    c = 0
+    for b in buf:
+        c = CRC7_TAB[((c << 1) ^ b) & 0xFF]
+    return c & 0x7F
+
+
+_udp_seq = [0]
+
+
+def _send_udp(sock, addr, sendopt, cmd, body, seq=None):
+    """Build a match UDP packet: key(108) crc7 sendopt seq order cmd len body."""
+    if seq is None:
+        seq = _udp_seq[0]
+        _udp_seq[0] = (_udp_seq[0] + 1) & 0xFFFF
+    rest = bytes([sendopt]) + seq.to_bytes(2, 'little') + (0).to_bytes(2, 'little') \
+        + cmd.to_bytes(2, 'little') + len(body).to_bytes(2, 'little') + body
+    sock.sendto(bytes([108, crc7(rest)]) + rest, addr)
+
+
+class MatchUdp(socketserver.BaseRequestHandler):
+    """Match UDP. Header (11 bytes): key(108) crc sendopt seq(u16) order(u16) cmd(u16) len(u16), LE.
+    Answers UDP_HELLO (cmd 1) with a HELLO whose body is a u64 key. CRC7 is computed the way the client checks it."""
+
+    KEY = 0x1122334455667788
+
+    def handle(self):
+        data = self.request[0]
+        sock = self.request[1]
+        _count[0] += 1
+        _log('MATCH UDP #%d from %s %d bytes hex=%s' % (_count[0], self.client_address, len(data), data[:64].hex()))
+        for base in ('/sdcard/Download', DATA or '/data/local/tmp'):
+            if _write(os.path.join(base, 'alpha_match_udp_%03d.bin' % _count[0]), 'wb', data):
+                break
+        if len(data) < 11:
+            return
+        seq = int.from_bytes(data[3:5], 'little')
+        cmd = int.from_bytes(data[7:9], 'little')
+        so = data[2]
+        # Reliable packets from the client need an ACK (cmd 2): body = acked seq (u16) + 4 bytes.
+        if so & 2 and cmd != 2:
+            _send_udp(sock, self.client_address, 0, 2, seq.to_bytes(2, 'little') + bytes(4))
+        if cmd == 2:
+            return  # client ACK for our packets: nothing to do yet
+        if cmd == 3:
+            # PING: S2C_UDP_Ping_Res echoes SendTickCount (4 bytes)
+            _send_udp(sock, self.client_address, 0, 3, data[11:15] if len(data) >= 15 else bytes(4))
+            return
+        if cmd == 100:
+            # RUDP_JOIN_MATCH request -> S2C_RUDP_JoinMatch_Res: Size(u16) Reason(u32, 0=ERR_NONE) RoomID(u64) MatchTime(i32)
+            body = (18).to_bytes(2, 'little') + (0).to_bytes(4, 'little') + (1).to_bytes(8, 'little') + (0).to_bytes(4, 'little', signed=True)
+            _send_udp(sock, self.client_address, 0, 100, body)
+            _log('MATCH UDP join reply (ERR_NONE) to %s' % (self.client_address,))
+            return
+        if cmd == 1:
+            body = self.KEY.to_bytes(8, 'little')
+            _send_udp(sock, self.client_address, 1, 1, body, seq)
+            _log('MATCH UDP sent HELLO key reply to %s seq=%d' % (self.client_address, seq))
+
+
+class UdpCapture(socketserver.BaseRequestHandler):
+    def handle(self):
+        data = self.request[0]
+        _count[0] += 1
+        _log('UDP #%d from %s %d bytes hex=%s' % (_count[0], self.client_address, len(data), data[:512].hex()))
+        for base in ('/sdcard/Download', DATA or '/data/local/tmp'):
+            if _write(os.path.join(base, 'alpha_udp_%03d.bin' % _count[0]), 'wb', data):
+                break
+
+
+def start(datadir):
+    global DATA
+    DATA = datadir
+    for port in (8088, 9006, 9012):
+        try:
+            srv = http.server.ThreadingHTTPServer(('127.0.0.1', port), Handler)
+            threading.Thread(target=srv.serve_forever, daemon=True).start()
+            _log('http up on 127.0.0.1:%d' % port)
+        except Exception as e:
+            _log('http %d failed: %r' % (port, e))
+    # TCP lobby ports from the server table (game ports)
+    for port in (10002, 10003, 10004, 10005, 10006):
+        try:
+            s = socketserver.ThreadingTCPServer(('127.0.0.1', port), TcpCapture)
+            s.daemon_threads = True
+            threading.Thread(target=s.serve_forever, daemon=True).start()
+            _log('tcp capture up on 127.0.0.1:%d' % port)
+        except Exception as e:
+            _log('tcp %d failed: %r' % (port, e))
+    try:
+        m = socketserver.ThreadingTCPServer(('127.0.0.1', MATCH_PORT), MatchCapture)
+        m.daemon_threads = True
+        threading.Thread(target=m.serve_forever, daemon=True).start()
+        _log('match capture up on 127.0.0.1:%d' % MATCH_PORT)
+    except Exception as e:
+        _log('match %d failed: %r' % (MATCH_PORT, e))
+    # The match session is UDP (MatchGameClient / UDP session), so capture UDP on the same port.
+    try:
+        u = socketserver.ThreadingUDPServer(('127.0.0.1', MATCH_PORT), MatchUdp)
+        u.daemon_threads = True
+        threading.Thread(target=u.serve_forever, daemon=True).start()
+        _log('match udp capture up on 127.0.0.1:%d' % MATCH_PORT)
+    except Exception as e:
+        _log('match udp %d failed: %r' % (MATCH_PORT, e))
+    return 'ok'

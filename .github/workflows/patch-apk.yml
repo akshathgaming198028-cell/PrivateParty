@@ -146,8 +146,9 @@ jobs:
               $(find "$RUNNER_TEMP/srvclasses" -name '*.class')
             curl -fL --retry 3 -o "$RUNNER_TEMP/ex2018.apk" \
               https://github.com/akshathgaming198028-cell/PrivateParty/releases/download/Example/2018-OFFLINE.apk
+            SRVPY=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1])).get('server_py','tools/alpha/srv/alpha_srv.py'))" "${{ steps.spec.outputs.path }}")
             python3 tools/alpha/add_server.py "$RUNNER_TEMP/src.apk" "$RUNNER_TEMP/ex2018.apk" \
-              "$RUNNER_TEMP/srvdex/classes.dex" tools/alpha/srv/alpha_srv.py "$RUNNER_TEMP/src.server.apk"
+              "$RUNNER_TEMP/srvdex/classes.dex" "$SRVPY" "$RUNNER_TEMP/src.server.apk"
             mv "$RUNNER_TEMP/src.server.apk" "$RUNNER_TEMP/src.apk"
           else
             echo "no server in this spec"
