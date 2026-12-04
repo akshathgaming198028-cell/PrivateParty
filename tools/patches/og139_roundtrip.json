@@ -1,0 +1,16 @@
+{
+ "source_asset": "OG.reference.xapk",
+ "inner_apk": "base.apk",
+ "output_name": "OG-139-roundtrip.apk",
+ "note": "TEST bisect: cfg server with classes2.dex re-written by the writer, zero logic changes",
+ "add_server": true,
+ "server_py": "tools/alpha/srv/alpha_srv_cfg.py",
+ "dex_login_force": {
+  "dex": "classes2.dex",
+  "openId": "1000000001",
+  "accessToken": "alpha-guest-access",
+  "platform": 1,
+  "mode": "none"
+ },
+ "patches": []
+}
