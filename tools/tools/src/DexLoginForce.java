@@ -1,32 +1,44 @@
 import com.android.tools.smali.dexlib2.DexFileFactory;
 import com.android.tools.smali.dexlib2.Opcode;
 import com.android.tools.smali.dexlib2.Opcodes;
+import com.android.tools.smali.dexlib2.builder.BuilderInstruction;
+import com.android.tools.smali.dexlib2.builder.Label;
+import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation;
+import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction10x;
+import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction11n;
+import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction11x;
+import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction21c;
+import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction21t;
+import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction22c;
+import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction35c;
 import com.android.tools.smali.dexlib2.iface.ClassDef;
 import com.android.tools.smali.dexlib2.iface.DexFile;
+import com.android.tools.smali.dexlib2.iface.Field;
 import com.android.tools.smali.dexlib2.iface.Method;
-import com.android.tools.smali.dexlib2.iface.MethodImplementation;
-import com.android.tools.smali.dexlib2.iface.instruction.Instruction;
+import com.android.tools.smali.dexlib2.immutable.ImmutableClassDef;
+import com.android.tools.smali.dexlib2.immutable.ImmutableDexFile;
+import com.android.tools.smali.dexlib2.immutable.ImmutableField;
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethod;
-import com.android.tools.smali.dexlib2.immutable.ImmutableMethodImplementation;
-import com.android.tools.smali.dexlib2.immutable.instruction.ImmutableInstruction10x;
-import com.android.tools.smali.dexlib2.immutable.instruction.ImmutableInstruction11n;
-import com.android.tools.smali.dexlib2.immutable.instruction.ImmutableInstruction11x;
-import com.android.tools.smali.dexlib2.immutable.instruction.ImmutableInstruction21c;
-import com.android.tools.smali.dexlib2.immutable.instruction.ImmutableInstruction22c;
-import com.android.tools.smali.dexlib2.immutable.instruction.ImmutableInstruction35c;
 import com.android.tools.smali.dexlib2.immutable.reference.ImmutableFieldReference;
 import com.android.tools.smali.dexlib2.immutable.reference.ImmutableMethodReference;
 import com.android.tools.smali.dexlib2.immutable.reference.ImmutableStringReference;
 import com.android.tools.smali.dexlib2.immutable.reference.ImmutableTypeReference;
 import com.android.tools.smali.dexlib2.writer.pool.DexPool;
 import java.io.File;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
 
 /**
- * Replaces the body of com.garena.sdkunity.Login.onSessionProcessed(GGLoginSession, Exception)
- * with a straight success path: it builds a Login$LoginRsp carrying the local guest identity and
- * sends "OnLogin" to Unity, the same message the real success branch sends.
+ * Guest-tap-only login success for 1.39.
+ *
+ * 1. Adds a static boolean field Login.guestTap.
+ * 2. Prepends "guestTap = true" to Login.login(int, boolean), the game's login entry point.
+ * 3. Replaces Login.onSessionProcessed(GGLoginSession, Exception) with: if guestTap is set,
+ *    send "OnLogin" to Unity with the local guest identity; otherwise do nothing. Startup
+ *    session callbacks therefore never report a login, which is what stock 1.39 does when
+ *    no login has been requested.
  *
  * usage: DexLoginForce <in.dex> <out.dex> <openId> <accessToken> <platform>
  */
@@ -35,60 +47,94 @@ public class DexLoginForce {
     static final String RSP = "Lcom/garena/sdkunity/Login$LoginRsp;";
     static final String STR = "Ljava/lang/String;";
     static final String UM = "Lcom/garena/sdkunity/UnityMessgae;";
+    static final String FLAG = "guestTap";
+
+    static String openId, token;
+    static int platform;
 
     public static void main(String[] args) throws Exception {
         if (args.length != 5) throw new IllegalArgumentException("usage: DexLoginForce in out openId accessToken platform");
-        String openId = args[2], token = args[3];
-        int platform = Integer.parseInt(args[4]);
+        openId = args[2];
+        token = args[3];
+        platform = Integer.parseInt(args[4]);
         Opcodes ops = Opcodes.getDefault();
         DexFile dex = DexFileFactory.loadDexFile(new File(args[0]), ops);
-        java.util.List<ClassDef> classes = new java.util.ArrayList<>();
-        int hits = 0;
+        List<ClassDef> classes = new ArrayList<>();
+        int loginHits = 0, sessionHits = 0;
         for (ClassDef c : dex.getClasses()) {
             if (!CLS.equals(c.getType())) { classes.add(c); continue; }
-            java.util.List<Method> methods = new java.util.ArrayList<>();
+            List<Field> fields = new ArrayList<>();
+            for (Field f : c.getFields()) fields.add(f);
+            fields.add(new ImmutableField(CLS, FLAG, "Z", 0x0009, null, null, Collections.emptySet()));
+            List<Method> methods = new ArrayList<>();
             for (Method m : c.getMethods()) {
-                if ("onSessionProcessed".equals(m.getName())) {
-                    hits++;
-                    methods.add(replacement(m, openId, token, platform));
+                if ("login".equals(m.getName()) && m.getImplementation() != null) {
+                    loginHits++;
+                    methods.add(withFlagSet(m));
+                } else if ("onSessionProcessed".equals(m.getName())) {
+                    sessionHits++;
+                    methods.add(replacement(m));
                 } else {
                     methods.add(m);
                 }
             }
-            classes.add(new com.android.tools.smali.dexlib2.immutable.ImmutableClassDef(
-                    c.getType(), c.getAccessFlags(), c.getSuperclass(), c.getInterfaces(),
-                    c.getSourceFile(), c.getAnnotations(), c.getFields(), methods));
+            classes.add(new ImmutableClassDef(c.getType(), c.getAccessFlags(), c.getSuperclass(), c.getInterfaces(),
+                    c.getSourceFile(), c.getAnnotations(), fields, methods));
         }
-        if (hits != 1) throw new IllegalStateException("expected exactly one onSessionProcessed, found " + hits);
-        DexFile out = new com.android.tools.smali.dexlib2.immutable.ImmutableDexFile(ops, classes);
+        if (loginHits != 1 || sessionHits != 1)
+            throw new IllegalStateException("expected one login and one onSessionProcessed, found " + loginHits + " and " + sessionHits);
+        DexFile out = new ImmutableDexFile(ops, classes);
         DexPool.writeTo(args[1], out);
-        System.out.println("rewrote onSessionProcessed in " + args[0] + " -> " + args[1]);
+        System.out.println("rewrote Login in " + args[0] + " -> " + args[1]);
     }
 
-    static Method replacement(Method m, String openId, String token, int platform) {
+    static ImmutableFieldReference flagRef() {
+        return new ImmutableFieldReference(CLS, FLAG, "Z");
+    }
+
+    /** Prepends "v0 = 1; Login.guestTap = v0" to the method. v0 must be a local, not a parameter. */
+    static Method withFlagSet(Method m) {
+        MutableMethodImplementation impl = new MutableMethodImplementation(m.getImplementation());
+        if (impl.getRegisterCount() <= paramSlots(m))
+            throw new IllegalStateException("login has no free local register");
+        impl.addInstruction(0, new BuilderInstruction21c(Opcode.SPUT_BOOLEAN, 0, flagRef()));
+        impl.addInstruction(0, new BuilderInstruction11n(Opcode.CONST_4, 0, 1));
+        return new ImmutableMethod(m.getDefiningClass(), m.getName(), m.getParameters(), m.getReturnType(),
+                m.getAccessFlags(), m.getAnnotations(), m.getHiddenApiRestrictions(), impl);
+    }
+
+    static int paramSlots(Method m) {
+        int n = m.getParameterTypes().size();
+        return n + ((m.getAccessFlags() & 0x0008) == 0 ? 1 : 0);
+    }
+
+    static Method replacement(Method m) {
         // registers: v0..v2 temporaries, v3 = this (Login), v4 = session, v5 = exception
-        int regs = 6;
-        java.util.List<Instruction> ins = Arrays.asList(
-                new ImmutableInstruction21c(Opcode.NEW_INSTANCE, 0, new ImmutableTypeReference(RSP)),
-                new ImmutableInstruction35c(Opcode.INVOKE_DIRECT, 2, 0, 3, 0, 0, 0,
+        MutableMethodImplementation impl = new MutableMethodImplementation(6);
+        List<BuilderInstruction> body = Arrays.asList(
+                new BuilderInstruction21c(Opcode.NEW_INSTANCE, 0, new ImmutableTypeReference(RSP)),
+                new BuilderInstruction35c(Opcode.INVOKE_DIRECT, 2, 0, 3, 0, 0, 0,
                         new ImmutableMethodReference(RSP, "<init>", Collections.singletonList("Lcom/garena/sdkunity/Login;"), "V")),
-                new ImmutableInstruction21c(Opcode.CONST_STRING, 1, new ImmutableStringReference(openId)),
-                new ImmutableInstruction22c(Opcode.IPUT_OBJECT, 1, 0,
-                        new ImmutableFieldReference(RSP, "openID", STR)),
-                new ImmutableInstruction21c(Opcode.CONST_STRING, 1, new ImmutableStringReference(token)),
-                new ImmutableInstruction22c(Opcode.IPUT_OBJECT, 1, 0,
-                        new ImmutableFieldReference(RSP, "accessToken", STR)),
-                new ImmutableInstruction11n(Opcode.CONST_4, 1, platform),
-                new ImmutableInstruction22c(Opcode.IPUT, 1, 0,
-                        new ImmutableFieldReference(RSP, "platform", "I")),
-                new ImmutableInstruction35c(Opcode.INVOKE_STATIC, 0, 0, 0, 0, 0, 0,
+                new BuilderInstruction21c(Opcode.CONST_STRING, 1, new ImmutableStringReference(openId)),
+                new BuilderInstruction22c(Opcode.IPUT_OBJECT, 1, 0, new ImmutableFieldReference(RSP, "openID", STR)),
+                new BuilderInstruction21c(Opcode.CONST_STRING, 1, new ImmutableStringReference(token)),
+                new BuilderInstruction22c(Opcode.IPUT_OBJECT, 1, 0, new ImmutableFieldReference(RSP, "accessToken", STR)),
+                new BuilderInstruction11n(Opcode.CONST_4, 1, platform),
+                new BuilderInstruction22c(Opcode.IPUT, 1, 0, new ImmutableFieldReference(RSP, "platform", "I")),
+                new BuilderInstruction35c(Opcode.INVOKE_STATIC, 0, 0, 0, 0, 0, 0,
                         new ImmutableMethodReference(UM, "getInstance", Collections.emptyList(), UM)),
-                new ImmutableInstruction11x(Opcode.MOVE_RESULT_OBJECT, 1),
-                new ImmutableInstruction21c(Opcode.CONST_STRING, 2, new ImmutableStringReference("OnLogin")),
-                new ImmutableInstruction35c(Opcode.INVOKE_VIRTUAL, 3, 1, 2, 0, 0, 0,
-                        new ImmutableMethodReference(UM, "sendToUnity", Arrays.asList(STR, "Ljava/lang/Object;"), "V")),
-                new ImmutableInstruction10x(Opcode.RETURN_VOID));
-        MethodImplementation impl = new ImmutableMethodImplementation(regs, ins, null, null);
+                new BuilderInstruction11x(Opcode.MOVE_RESULT_OBJECT, 1),
+                new BuilderInstruction21c(Opcode.CONST_STRING, 2, new ImmutableStringReference("OnLogin")),
+                new BuilderInstruction35c(Opcode.INVOKE_VIRTUAL, 3, 1, 2, 0, 0, 0,
+                        new ImmutableMethodReference(UM, "sendToUnity", Arrays.asList(STR, "Ljava/lang/Object;"), "V")));
+        // if (!Login.guestTap) return;  -- startup callbacks do nothing
+        impl.addInstruction(new BuilderInstruction21c(Opcode.SGET_BOOLEAN, 0, flagRef()));
+        impl.addInstruction(new BuilderInstruction21t(Opcode.IF_EQZ, 0, impl.newLabelForIndex(0)));
+        for (BuilderInstruction i : body) impl.addInstruction(i);
+        impl.addInstruction(new BuilderInstruction10x(Opcode.RETURN_VOID));
+        // point the branch at the return-void, which is instruction 2 + body.size()
+        Label end = impl.newLabelForIndex(2 + body.size());
+        impl.replaceInstruction(1, new BuilderInstruction21t(Opcode.IF_EQZ, 0, end));
         return new ImmutableMethod(m.getDefiningClass(), m.getName(), m.getParameters(), m.getReturnType(),
                 m.getAccessFlags(), m.getAnnotations(), m.getHiddenApiRestrictions(), impl);
     }
