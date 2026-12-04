@@ -53,6 +53,57 @@ def _upstream(base, path, method, headers, body):
         return e.code, e.headers.get('Content-Type', 'application/octet-stream'), e.read()
 
 
+def _varint(b, i):
+    r = 0
+    s = 0
+    while True:
+        x = b[i]
+        i += 1
+        r |= (x & 0x7f) << s
+        s += 7
+        if not x & 0x80:
+            return r, i
+
+
+def _enc(v):
+    out = bytearray()
+    while True:
+        b = v & 0x7f
+        v >>= 7
+        if v:
+            out.append(b | 0x80)
+        else:
+            out.append(b)
+            return bytes(out)
+
+
+def _rewrite_pb(b, field, newval):
+    """Replace one length-delimited top-level protobuf field; every other byte is kept as-is."""
+    out = bytearray()
+    i = 0
+    while i < len(b):
+        start = i
+        k, i = _varint(b, i)
+        f = k >> 3
+        t = k & 7
+        if t == 0:
+            _, i = _varint(b, i)
+        elif t == 1:
+            i += 8
+        elif t == 5:
+            i += 4
+        elif t == 2:
+            l, i = _varint(b, i)
+            i += l
+            if f == field:
+                out += _enc(k) + _enc(len(newval)) + newval
+                continue
+        else:
+            return b
+        out += b[start:i]
+    return bytes(out)
+
+
 class Handler(http.server.BaseHTTPRequestHandler):
     protocol_version = 'HTTP/1.1'
 
@@ -79,6 +130,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     _log('#%d live rewrite failed: %r' % (idx, e))
             else:
                 status, ctype, data = _upstream(UP_GAME, self.path, self.command, self.headers, body)
+                if self.path.startswith('/MajorLogin') and status == 200:
+                    # Point the game's next calls back at this relay instead of the upstream host.
+                    data = _rewrite_pb(data, 10, LOCAL.rstrip('/').encode('utf-8'))
+                    _log('#%d MajorLogin server address rewritten to %s' % (idx, LOCAL.rstrip('/')))
         except Exception as e:
             _log('#%d upstream error: %r' % (idx, e))
             status, ctype, data = 502, 'text/plain', str(e).encode('utf-8')

@@ -1,0 +1,9 @@
+{
+ "source_asset": "friend-special.apk.1.39.only.apk",
+ "output_name": "OG-139-relay2.apk",
+ "note": "TEST relay v2: game server address rewritten to the relay so all later calls are captured",
+ "add_server": true,
+ "server_py": "tools/alpha/srv/alpha_srv_relay.py",
+ "local_config": "tools/alpha/srv/localConfig_relay.json",
+ "patches": []
+}
