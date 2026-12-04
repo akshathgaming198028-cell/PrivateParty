@@ -47,7 +47,9 @@ public class DexLoginForce {
     static final String RSP = "Lcom/garena/sdkunity/Login$LoginRsp;";
     static final String STR = "Ljava/lang/String;";
     static final String UM = "Lcom/garena/sdkunity/UnityMessgae;";
-    static final String FLAG = "guestTap";
+    // Flag lives in an existing public static boolean (AppLogger.ENABLED, logging switch), so Login's field layout is unchanged.
+    static final String FLAG_CLS = "Lcom/garena/android/gpns/utility/AppLogger;";
+    static final String FLAG = "ENABLED";
 
     static String openId, token, mode = "all";
     static int platform;
@@ -66,7 +68,7 @@ public class DexLoginForce {
             if (!CLS.equals(c.getType())) { classes.add(c); continue; }
             List<Field> fields = new ArrayList<>();
             for (Field f : c.getFields()) fields.add(f);
-            fields.add(new ImmutableField(CLS, FLAG, "Z", 0x0009, null, null, Collections.emptySet()));
+            if (mode.equals("field")) fields.add(new ImmutableField(CLS, "guestTap", "Z", 0x0009, null, null, Collections.emptySet()));
             List<Method> methods = new ArrayList<>();
             for (Method m : c.getMethods()) {
                 if ("login".equals(m.getName()) && m.getImplementation() != null && (mode.equals("all") || mode.equals("login"))) {
@@ -90,7 +92,7 @@ public class DexLoginForce {
     }
 
     static ImmutableFieldReference flagRef() {
-        return new ImmutableFieldReference(CLS, FLAG, "Z");
+        return new ImmutableFieldReference(FLAG_CLS, FLAG, "Z");
     }
 
     /**
