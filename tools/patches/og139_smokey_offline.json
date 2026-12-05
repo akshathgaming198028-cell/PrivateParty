@@ -1,0 +1,10 @@
+{
+ "source_asset": "OG.reference.xapk",
+ "inner_apk": "base.apk",
+ "output_name": "OG-139-smokey-offline.apk",
+ "note": "Smokey-exact offline test: the one-byte network check return (dex_sdk_net1) + current server with the fixed SMOKEY-DEV profile. Test on J7 with Wi-Fi and mobile data off.",
+ "add_server": true,
+ "server_py": "tools/alpha/srv/alpha_srv_offline.py",
+ "dex_patch": "dex_sdk_net1.json",
+ "patches": []
+}
