@@ -1,0 +1,12 @@
+{
+ "source_asset": "OG.reference.xapk",
+ "inner_apk": "base.apk",
+ "output_name": "OG-139-stable-noop.apk",
+ "note": "Stable identity base (server snapshot from the commit that built OG-139-offline-identity) plus two native edits: GameSettingData_ShowHighFrameOption and ShowShadowOption return true. NO-OP TEST: the native library is repacked with identical bytes.",
+ "add_server": true,
+ "server_py": "tools/alpha/srv/alpha_srv_identity_base.py",
+ "dex_patch": "dex_identity.json",
+ "native_patches": "tools/patches/native_noop.json",
+ "native_lib_entry": "lib/armeabi-v7a/libil2cpp.so",
+ "patches": []
+}

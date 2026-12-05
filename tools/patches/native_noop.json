@@ -1,0 +1,4 @@
+[
+ {"offset": "0x126f3f8", "expect": "30482de908b08de2", "set": "30482de908b08de2",
+  "note": "No-op: same bytes written back. Tests whether repacking the native library alone causes the grey boot."}
+]
