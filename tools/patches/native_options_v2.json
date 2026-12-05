@@ -1,0 +1,26 @@
+[
+ {
+  "offset": "0x126f490",
+  "expect": "0a00000a",
+  "set": "080000ea",
+  "note": "beq -> b 0x126f4b8 (always show)"
+ },
+ {
+  "offset": "0x126f4b0",
+  "expect": "0000a003",
+  "set": "0000a0e1",
+  "note": "moveq r0,#0 -> nop"
+ },
+ {
+  "offset": "0x126f4b8",
+  "expect": "0000a0e3",
+  "set": "0100a0e3",
+  "note": "mov r0,#0 -> mov r0,#1 (show)"
+ },
+ {
+  "offset": "0x126f600",
+  "expect": "0040a0e3",
+  "set": "0140a0e3",
+  "note": "mov r4,#0 -> mov r4,#1 (shadow show)"
+ }
+]
