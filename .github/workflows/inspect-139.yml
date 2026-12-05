@@ -1,0 +1,93 @@
+name: Inspect 1.39 (copy of inspect-alpha, separate output names)
+
+on:
+  workflow_dispatch:
+    inputs:
+      apk_url:
+        description: 'Direct URL of the combined APK'
+        required: false
+        default: 'https://github.com/akshathgaming198028-cell/PrivateParty/releases/download/Alpha/v1.0.4.xapk'
+      inner_apk:
+        description: 'Name of the APK inside an xapk (leave empty for a plain APK)'
+        required: false
+        default: 'com.dts.freefire.apk'
+
+permissions:
+  contents: write
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download the combined APK
+        run: |
+          set -e
+          curl -fL --retry 3 -o "$RUNNER_TEMP/download.bin" "${{ github.event.inputs.apk_url || 'https://github.com/akshathgaming198028-cell/PrivateParty/releases/download/Alpha/v1.0.4.xapk' }}"
+          INNER="${{ github.event.inputs.inner_apk || 'com.dts.freefire.apk' }}"
+          if unzip -l "$RUNNER_TEMP/download.bin" | grep -q "$INNER"; then
+            unzip -q -o "$RUNNER_TEMP/download.bin" "$INNER" -d "$RUNNER_TEMP/inner"
+            mv "$RUNNER_TEMP/inner/$INNER" "$RUNNER_TEMP/game.apk"
+          else
+            mv "$RUNNER_TEMP/download.bin" "$RUNNER_TEMP/game.apk"
+          fi
+          mkdir -p "$RUNNER_TEMP/ex" && cd "$RUNNER_TEMP/ex"
+          unzip -q "$RUNNER_TEMP/game.apk" 'lib/armeabi-v7a/libil2cpp.so' 'assets/bin/Data/Managed/Metadata/global-metadata.dat'
+          ls -la lib/armeabi-v7a assets/bin/Data/Managed/Metadata
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            9.0.x
+
+      - name: Build Il2CppInspector from source
+        run: |
+          set -e
+          git clone --depth 1 --recurse-submodules --shallow-submodules https://github.com/djkaty/Il2CppInspector.git "$RUNNER_TEMP/il2i"
+          CSPROJ=$(find "$RUNNER_TEMP/il2i" -name '*.csproj' | grep -i 'cli' | head -1)
+          echo "project: $CSPROJ"
+          dotnet publish "$CSPROJ" -c Release -r linux-x64 --self-contained false -o "$RUNNER_TEMP/iinsp"
+          find "$RUNNER_TEMP/iinsp" -maxdepth 1 -type f | head -20
+
+      - name: Run Il2CppInspector and keep the output
+        env:
+          DOTNET_ROLL_FORWARD: Major
+        run: |
+          set -e
+          curl -fL -o "$RUNNER_TEMP/plugins.zip" https://github.com/djkaty/Il2CppInspectorPlugins/releases/latest/download/plugins.zip
+          unzip -q -o "$RUNNER_TEMP/plugins.zip" -d "$RUNNER_TEMP/iinsp"
+          # 1.0.4 libil2cpp is not XOR-encoded (verified by disassembly); the binary XOR plugin
+          # throws IndexOutOfRange on it. Remove only that plugin.
+          find "$RUNNER_TEMP/iinsp" -iname '*binary*' -iname '*xor*' -print -exec rm -rf {} + || true
+          ls "$RUNNER_TEMP/iinsp" | head -30
+          ls -la "$RUNNER_TEMP/iinsp" | head -40
+          CLI="$RUNNER_TEMP/iinsp/Il2CppInspector"
+          chmod +x "$CLI"; test -x "$CLI"; echo "cli: $CLI"
+          $CLI --help 2>&1 | head -80 || true
+          OUT="$RUNNER_TEMP/out"; mkdir -p "$OUT"
+          $CLI -i "$RUNNER_TEMP/ex/lib/armeabi-v7a/libil2cpp.so" -m "$RUNNER_TEMP/ex/assets/bin/Data/Managed/Metadata/global-metadata.dat" -c "$OUT/types.cs" -o "$OUT/metadata.json" -p "$OUT/il2cpp.py" -d "$OUT/dll" > "$OUT/run.log" 2>&1; echo "exit=$?"; tail -40 "$OUT/run.log"; ls -la "$OUT"
+          find "$OUT" -maxdepth 3 -type f | head -40 || true
+          tar -czf "$RUNNER_TEMP/inspector-out.tgz" -C "$OUT" . 2>/dev/null || true
+          ls -la "$RUNNER_TEMP/inspector-out.tgz" 2>/dev/null || echo "no output"
+
+      - name: Report offline and login methods with addresses
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          python3 tools/report_methods.py "$RUNNER_TEMP/out/metadata.json" "$RUNNER_TEMP/report139.txt"
+          head -c 3000 "$RUNNER_TEMP/report139.txt"
+          gh release upload work "$RUNNER_TEMP/report139.txt" --repo "$GITHUB_REPOSITORY" --clobber
+          gzip -c "$RUNNER_TEMP/out/metadata.json" > "$RUNNER_TEMP/139-metadata.json.gz"
+          gh release upload work "$RUNNER_TEMP/139-metadata.json.gz" --repo "$GITHUB_REPOSITORY" --clobber
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: inspector-out
+          path: ${{ runner.temp }}/inspector-out.tgz
+          if-no-files-found: ignore
+          retention-days: 7
