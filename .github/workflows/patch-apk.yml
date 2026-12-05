@@ -155,6 +155,17 @@ jobs:
             echo "no server in this spec"
           fi
 
+      - name: Patch dex bytes in place (if the spec asks)
+        run: |
+          set -e
+          DP=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1])).get('dex_patch',''))" "${{ steps.spec.outputs.path }}")
+          if [ -n "$DP" ]; then
+            python3 tools/alpha/dex_patch.py "$RUNNER_TEMP/src.apk" "$RUNNER_TEMP/src.dexpatched.apk" "tools/patches/$DP"
+            mv "$RUNNER_TEMP/src.dexpatched.apk" "$RUNNER_TEMP/src.apk"
+          else
+            echo "no dex patch in this spec"
+          fi
+
       - name: Apply stubs
         run: |
           set -e

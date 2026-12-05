@@ -1,0 +1,10 @@
+{
+ "source_asset": "OG.reference.xapk",
+ "inner_apk": "base.apk",
+ "output_name": "OG-139-offline-sdk.apk",
+ "note": "Offline test 2: as OG-139-offline, plus the Garena SDK pointed at the local server and its network check passed (in-place dex patch, same sizes).",
+ "add_server": true,
+ "server_py": "tools/alpha/srv/alpha_srv_offline.py",
+ "dex_patch": "dex_sdk_local.json",
+ "patches": []
+}
