@@ -38,7 +38,10 @@ public class DexHostRewrite {
                 "https://testsso.garena.com",
                 "https://testconnect.garena.com",
                 "https://devsso.garena.com",
-                "https://devconnect.garena.com"}) {
+                "https://devconnect.garena.com",
+                // region host template (e.g. 100067.connect.garena.com): without this entry the
+                // SDK still calls the real internet for region calls, which fails offline
+                "https://%s.connect.garena.com"}) {
             MAP.put(s, LOCAL);
         }
     }
