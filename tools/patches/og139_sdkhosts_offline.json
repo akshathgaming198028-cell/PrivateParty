@@ -1,0 +1,10 @@
+{
+ "source_asset": "OG.reference.xapk",
+ "inner_apk": "base.apk",
+ "output_name": "OG-139-sdkhosts-offline.apk",
+ "note": "Smoky-style path: Garena SDK hosts in dex point to the embedded server (127.0.0.1:8088, plain HTTP, no hosts file, no 443, no forwarder). Embedded offline server answers /oauth/* (guest register, grant, token inspect) and SMOKEY-DEV name. No native patch, no network-check byte edit.",
+ "redirect_sdk_hosts": true,
+ "add_server": true,
+ "server_py": "tools/alpha/srv/alpha_srv_offline.py",
+ "patches": []
+}
