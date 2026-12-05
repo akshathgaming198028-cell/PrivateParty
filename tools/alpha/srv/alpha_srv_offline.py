@@ -409,7 +409,7 @@ class UdpCapture(socketserver.BaseRequestHandler):
 def start(datadir):
     global DATA
     DATA = datadir
-    _start_tls(datadir)
+    _log('server start (datadir %s)' % (datadir,))
     for port in (8088, 9006, 9012):
         try:
             srv = http.server.ThreadingHTTPServer(('127.0.0.1', port), Handler)
@@ -441,4 +441,5 @@ def start(datadir):
         _log('match udp capture up on 127.0.0.1:%d' % MATCH_PORT)
     except Exception as e:
         _log('match udp %d failed: %r' % (MATCH_PORT, e))
+    _start_tls(datadir)
     return 'ok'

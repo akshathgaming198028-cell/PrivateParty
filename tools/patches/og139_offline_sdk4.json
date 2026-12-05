@@ -1,0 +1,9 @@
+{
+ "source_asset": "OG.reference.xapk",
+ "inner_apk": "base.apk",
+ "output_name": "OG-139-offline-sdk4.apk",
+ "note": "Split test: as sdk3 but WITHOUT the login-check dex patch. Original dex, server with HTTPS started last and an early log line. Tells whether the dex patch or the server causes the grey screen.",
+ "add_server": true,
+ "server_py": "tools/alpha/srv/alpha_srv_offline.py",
+ "patches": []
+}

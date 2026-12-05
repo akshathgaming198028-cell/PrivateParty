@@ -135,8 +135,10 @@ if tls_dir:
         "        _log('https 8443 failed: %r' % (e,))\n\n\n")
     src = swap(src, '\nclass TcpCapture(socketserver.BaseRequestHandler):',
                tls_block + 'class TcpCapture(socketserver.BaseRequestHandler):')
-    src = swap(src, '    for port in (8088, 9006, 9012):\n',
-               '    _start_tls(datadir)\n    for port in (8088, 9006, 9012):\n')
+    # TLS goes last in start(), after the HTTP and lobby servers and their log lines.
+    src = swap(src, "    return 'ok'\n", "    _start_tls(datadir)\n    return 'ok'\n")
+    src = swap(src, "    global DATA\n    DATA = datadir\n",
+               "    global DATA\n    DATA = datadir\n    _log('server start (datadir %s)' % (datadir,))\n")
 open(out, 'w', encoding='utf-8').write(src)
 print('wrote %s: %d recorded paths, %d bytes' % (out, len(table), len(src)))
 for p in sorted(table):
