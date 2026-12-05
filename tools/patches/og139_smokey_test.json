@@ -1,0 +1,9 @@
+{
+ "source_asset": "OG.reference.xapk",
+ "inner_apk": "base.apk",
+ "output_name": "OG-139-smokey-test.apk",
+ "note": "Smokey-style test: no dex edits (boots on tab). Server answers /GetPlatformProfile with the fixed SMOKEY-DEV profile so the name screen is skipped. Test on J7: Wi-Fi joined to a network without internet, hosts + CA + iptables set up.",
+ "add_server": true,
+ "server_py": "tools/alpha/srv/alpha_srv_offline.py",
+ "patches": []
+}

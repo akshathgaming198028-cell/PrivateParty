@@ -190,6 +190,11 @@ def _replay():
 def _respond(method, path):
     """(status, content type, body) for one request. Recorded replies first, then the SDK stubs."""
     p = path.split('?', 1)[0]
+    # Smoky-style fixed profile (Smoky server: build_platform_profile_res). The recorded 1.39 reply is
+    # empty, so the game asks for a nickname and shows the name screen. Fields: 1 account id, 2 type, 3 name, 4 icon.
+    if p == '/GetPlatformProfile':
+        return 200, 'application/x-protobuf', (b'\x0a\x08' + b'10000285' + b'\x10\x01' +
+                                               b'\x1a\x0aSMOKEY-DEV' + b'\x22\x00')
     hit = _replay().get(p)
     if hit is not None:
         return 200, hit[0], hit[1]
