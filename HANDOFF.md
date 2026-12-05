@@ -322,3 +322,39 @@ See `BLUEPRINT.md` sections 1–9. Key ones: pickup tap `0xEC04C8` (tail call at
 - alpha_srv.py: HTTP server on 127.0.0.1:8088. Logs each request to /sdcard/Download/alpha_capture.log (falls back to app files dir) and saves bodies as /sdcard/Download/alpha_req_NNN.bin. Replies {"code":0,"msg":"alpha_srv capture"}.
 - Needs storage permission granted to the game, otherwise the files go to the app's private folder.
 - Next: read the captured request, then write the real login reply.
+
+## 44. 2026-12-05: Smoky is the goal; 1.39 must match it (current plan)
+
+Goal (user, final): 1.39 must behave exactly like the Smoky build: fixed "smokey" account, instant start screen, guest offline with no delays, lobby and match. No further versions after that, except a later alpha.
+
+### How Smoky is built (verified)
+- Base: 2018 game (1.16 style) with Chaquopy Python runtime (assets/chaquopy/*, app.imy, bootstrap.imy).
+- Its server is inside the APK as an encrypted vault: assets/ffvault_code.smk (code) and ffvault_data.smk (data). Format: "SMK2" + 12-byte GCM nonce + AES-GCM ciphertext; AAD = "<package>|vault_v2|<code|data>"; plaintext = zlib stream with a zip.
+- Keys: section 40. Clone keys for com.pvt.infernuzzz (pp-test.jks) are in HANDOFF section 40. Decrypting tools/vault/infernuzzz_code.smk with the known key gives the Smoky server source (13 files: server.py, mem_vault.py, android_runner.py, protocol/*, database/*). Extracted to scratchpad/vault/code (not in repo).
+- Smoky server answers (decrypted server.py): /oauth/guest/register and /oauth/guest/token/grant (fixed tokens, uid 100000001), /oauth/token*, /oauth/user/info/get (nickname SMOKEY-DEV), Login (nickname from DB), GetPlatformProfile (protobuf: 1 external_id string, 2 external_type varint 1, 3 external_name string, 4 external_icon ""), ModifyNickname (opcode 73), TCP lobby on 10002..10006 and match server.
+- Smoky's guest flow: no SDK network check on guest; fixed account (SMOKEY-DEV).
+
+### 1.39 findings
+- Metadata has the same offline pieces: OnBtnLoginOfflineClick, SwitchToOfflineScene, offlineScene, accountGuestAllowed.
+- Name screen: UIAccountIDNickNameLoginWindowView, RegisterPanel, RequestNickName, NicknameReq, SetRandomName.
+- Recorded /GetPlatformProfile reply was EMPTY (0 bytes). That is why 1.39 shows the name screen.
+- Garena SDK code is identical in Smoky and 1.39. GGPlatform.login calls Helper.isNetworkConnected in both; Helper.isNetworkConnected starts with const/4 v2,#0 and returns v2 on failure.
+- Dex edits (goto or return-true) grey the screen on the tab (sdk3, sdk5, sdk6). Only the no-dex-edit build (sdk4) boots on the tab.
+
+### Builds (release "work")
+- OG-139-offline-sdk4.apk: no dex edits, boots on tab. Offline login gives network error.
+- OG-139-smokey-test.apk (spec tools/patches/og139_smokey_test.json): sdk4 + fixed GetPlatformProfile (SMOKEY-DEV). Tab with internet: boots, guest reaches main menu; name still shows the old name; modes and loading slow; offline: login screen, network error.
+
+### Procedures
+- Build: gh workflow run patch-apk.yml -R akshathgaming198028-cell/PrivateParty --ref alpha-104-guest-offline -f spec=<name>.json ; wait with gh run view; asset ids via gh api repos/.../releases/tags/work.
+- Download asset: gh api -H 'Accept: application/octet-stream' repos/.../releases/assets/<id>.
+- J7 (rooted, Oreo, LineageOS) setup after each reboot (adb shell su must be granted in the root app; check with: adb shell su -c id -> uid=0):
+  adb shell su -c "mount -o rw,remount /system; chmod 644 /system/etc/security/cacerts/2a866b63.0; iptables -t nat -A OUTPUT -d 127.0.0.1 -p tcp --dport 443 -j REDIRECT --to-ports 8443"
+  hosts line in /system/etc/hosts: 127.0.0.1 connect.garena.com 100067.connect.garena.com
+- Server log: /sdcard/Download/srv_capture.log (requests, UNMATCHED lines, TCP frames). Send this file, not logcat.
+
+### Open items (in order)
+1. J7: su grant for adb shell (the setup command failed with permission denied). Then re-run setup, test offline (Wi-Fi to a network with no internet, mobile data off).
+2. Name still INFERNUZZ on the 1.39 test: find the second source of the name (LoginGetProfile or cached data; clear app data once after install).
+3. Modes and loading slow: the server returns empty or UNMATCHED replies. Use srv_capture.log to fill them from the Smoky server code.
+4. Offline network check: decide between sdk4 + Wi-Fi-without-internet (no dex edits) and a dex edit (greys on tab).
