@@ -58,6 +58,15 @@ jobs:
           mv "$RUNNER_TEMP/src_swapped.apk" "$RUNNER_TEMP/src.apk"
           ls -la "$RUNNER_TEMP/src.apk"
 
+      - name: Apply verified native byte patches (if the spec asks)
+        run: |
+          set -e
+          NP=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1])).get('native_patches',''))" "${{ steps.spec.outputs.path }}")
+          if [ -z "$NP" ]; then echo "no native patches in spec"; exit 0; fi
+          ENTRY=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['native_lib_entry'])" "${{ steps.spec.outputs.path }}")
+          python3 -I tools/alpha/patch_native.py "$RUNNER_TEMP/src.apk" "$ENTRY" "$NP" "$RUNNER_TEMP/src_patched.apk"
+          mv "$RUNNER_TEMP/src_patched.apk" "$RUNNER_TEMP/src.apk"
+
       - name: Merge the OBB into the APK (if the spec names one)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

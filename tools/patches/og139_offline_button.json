@@ -1,0 +1,11 @@
+{
+ "source_asset": "OG.reference.xapk",
+ "inner_apk": "base.apk",
+ "output_name": "OG-139-offline-button.apk",
+ "note": "Native patch only: UpdateLoginButtons no longer hides the offline button for an empty region (decoded offset 0xc6eee8). Server: SMOKEY-DEV name fix (same as og139_smokey_name). Test on J7: Wi-Fi to a no-internet hotspot.",
+ "add_server": true,
+ "server_py": "tools/alpha/srv/alpha_srv_offline.py",
+ "native_patches": "tools/patches/native_offline_button.json",
+ "native_lib_entry": "lib/armeabi-v7a/libil2cpp.so",
+ "patches": []
+}

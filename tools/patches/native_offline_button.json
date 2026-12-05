@@ -1,0 +1,4 @@
+[
+ {"offset": "0xc6eee8", "expect": "b4c83feb", "set": "0000a0e3",
+  "note": "UILoginController_UpdateLoginButtons: BL String_IsNullOrEmpty(CachedRegion) -> mov r0,#0 so the offline button is never hidden for an empty region"}
+]
