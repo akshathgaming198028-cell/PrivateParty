@@ -358,3 +358,19 @@ Goal (user, final): 1.39 must behave exactly like the Smoky build: fixed "smokey
 2. Name still INFERNUZZ on the 1.39 test: find the second source of the name (LoginGetProfile or cached data; clear app data once after install).
 3. Modes and loading slow: the server returns empty or UNMATCHED replies. Use srv_capture.log to fill them from the Smoky server code.
 4. Offline network check: decide between sdk4 + Wi-Fi-without-internet (no dex edits) and a dex edit (greys on tab).
+
+## 45. Option 2 started: 1.39 protocol on Smoky's server (2026-12-05)
+
+Decision (user): port the 1.39 protocol onto Smoky's server logic. Smoky's server is the 2018 protocol (JSON and 2018 protobuf), so its builders can't be reused as-is.
+
+Findings:
+- Replayed all 82 captured 1.39 requests against Smoky's decrypted server: all 200, but replies are 2018 JSON (MajorLogin = {}). Only GetPlatformProfile gives a usable name (SMOKEY-DEV).
+- Smoky routes by opcode. 15 of the 49 captured 1.39 endpoints map to Smoky opcodes (MajorLogin 1, GetPlatformProfile 8, GetBackpack 11, GetFriend 13, ... UnlockProfile 70, ChangeClothes 72). 34 have no Smoky opcode.
+- Field numbers differ: 1.39 MajorLogin has the token in field 8 and next-server in field 10; 2018 uses 13 for token and 10 for coins. So reply builders must be written per 1.39 schema.
+
+Done: tools/alpha/schema139/dump_schema.py decodes official 1.39 replies into field-number schemas. Output tools/alpha/schema139/schema139.json (16 protobuf endpoints).
+
+Next:
+1. Name the fields (from the 1.39 client's behaviour and the Smoky field meanings).
+2. Build the 1.39 replies in the offline server: account, nickname (fixed SMOKEY-DEV), backpack, store, friends (empty), and the endpoints that return 404 officially (answer the same way the game expects).
+3. Lobby TCP and match UDP: 1.39 message formats still unknown. Capture them from the 1.39 client once it reaches the lobby, then port Smoky's tcp_lobby.py and match_codecs.py.

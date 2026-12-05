@@ -1,0 +1,630 @@
+{
+ "/MajorLogin": {
+  "replies": 1,
+  "fields": {
+   "1": {
+    "wire": "varint",
+    "examples": [
+     10000285
+    ]
+   },
+   "2": {
+    "wire": "string",
+    "examples": [
+     "BR"
+    ]
+   },
+   "3": {
+    "wire": "string",
+    "examples": [
+     "BR"
+    ]
+   },
+   "4": {
+    "wire": "string",
+    "examples": [
+     "BR"
+    ]
+   },
+   "6": {
+    "wire": "string",
+    "examples": [
+     "BR"
+    ]
+   },
+   "7": {
+    "wire": "string",
+    "examples": [
+     "BR"
+    ]
+   },
+   "8": {
+    "wire": "string",
+    "examples": [
+     "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1aWQiOjEwMDAwMjg1LCJuaWNrbmFtZSI6IklORkVSTlVaWjY5IiwiYXBrX3NpZ25hdHVyZSI6ImE1NjJjZDNiNTVmY2RjNTUwZjdhY2Q4NjJmOGEyMWJjIiwiY2xpZW50X3ZlcnNpb24iOiIxLjQzLjAiLCJhdmF0YXJfaWQiOjAsInNraW5fY29sb3IiOjAsImNsb3RoZXMiOltdLCJiYW5uZXJfaWQiOjAsImhlYWRfcGljIjowLCJpYXQiOjE3OTY0MDgzNzcsImV4cCI6MTc5NjQzNzE3N30.mFWEpLqx2RZnmULyS_MK6UL93CYOtT1bETsu216GqyA"
+    ]
+   },
+   "9": {
+    "wire": "varint",
+    "examples": [
+     28800
+    ]
+   },
+   "10": {
+    "wire": "string",
+    "examples": [
+     "http://127.0.0.1:8088"
+    ]
+   }
+  }
+ },
+ "/GetLoginData": {
+  "replies": 1,
+  "fields": {
+   "1": {
+    "wire": "varint",
+    "examples": [
+     10000285
+    ]
+   },
+   "3": {
+    "wire": "string",
+    "examples": [
+     "BR"
+    ]
+   },
+   "4": {
+    "wire": "string",
+    "examples": [
+     "INFERNUZZ69"
+    ]
+   },
+   "5": {
+    "wire": "varint",
+    "examples": [
+     1761013131
+    ]
+   },
+   "6": {
+    "wire": "varint",
+    "examples": [
+     100
+    ]
+   },
+   "7": {
+    "wire": "varint",
+    "examples": [
+     250000
+    ]
+   },
+   "8": {
+    "wire": "varint",
+    "examples": [
+     1
+    ]
+   },
+   "9": {
+    "wire": "varint",
+    "examples": [
+     999999
+    ]
+   },
+   "10": {
+    "wire": "varint",
+    "examples": [
+     9999999
+    ]
+   },
+   "14": {
+    "wire": "string",
+    "examples": [
+     "98.70.29.112:10890"
+    ]
+   },
+   "15": {
+    "wire": "varint",
+    "examples": [
+     1
+    ]
+   },
+   "16": {
+    "wire": "string",
+    "examples": [
+     "https://ffspookynights.vercel.app/"
+    ]
+   },
+   "19": {
+    "wire": "bytes",
+    "examples": [
+     "<6 bytes>"
+    ]
+   },
+   "23": {
+    "wire": "varint",
+    "examples": [
+     1796408378
+    ]
+   },
+   "24": {
+    "wire": "string",
+    "examples": [
+     "BR"
+    ]
+   },
+   "25": {
+    "wire": "varint",
+    "examples": [
+     1
+    ]
+   },
+   "32": {
+    "wire": "string",
+    "examples": [
+     "192.168.0.7:80"
+    ]
+   },
+   "33": {
+    "wire": "varint",
+    "examples": [
+     1
+    ]
+   },
+   "34": {
+    "wire": "bytes",
+    "examples": [
+     "<14 bytes>"
+    ]
+   },
+   "35": {
+    "wire": "bytes",
+    "examples": [
+     "<15 bytes>"
+    ]
+   },
+   "37": {
+    "wire": "varint",
+    "examples": [
+     1
+    ]
+   },
+   "42": {
+    "wire": "string",
+    "examples": [
+     "BR"
+    ]
+   },
+   "45": {
+    "wire": "varint",
+    "examples": [
+     1796408378
+    ]
+   }
+  }
+ },
+ "/LoginGetDesc": {
+  "replies": 1,
+  "fields": {
+   "1": {
+    "wire": "bytes",
+    "examples": [
+     "<58 bytes>"
+    ]
+   },
+   "2": {
+    "wire": "bytes",
+    "examples": [
+     "<12 bytes>"
+    ]
+   },
+   "3": {
+    "wire": "bytes",
+    "examples": [
+     "<44 bytes>"
+    ]
+   },
+   "4": {
+    "wire": "bytes",
+    "examples": [
+     "<92 bytes>"
+    ]
+   },
+   "5": {
+    "wire": "bytes",
+    "examples": [
+     "<50 bytes>"
+    ]
+   },
+   "6": {
+    "wire": "bytes",
+    "examples": [
+     "<13 bytes>"
+    ]
+   },
+   "7": {
+    "wire": "bytes",
+    "examples": [
+     "<12 bytes>"
+    ]
+   },
+   "8": {
+    "wire": "bytes",
+    "examples": [
+     "<6 bytes>"
+    ]
+   },
+   "9": {
+    "wire": "bytes",
+    "examples": [
+     "<29 bytes>"
+    ]
+   },
+   "10": {
+    "wire": "bytes",
+    "examples": [
+     "<50 bytes>"
+    ]
+   },
+   "11": {
+    "wire": "bytes",
+    "examples": [
+     "<24 bytes>"
+    ]
+   },
+   "12": {
+    "wire": "bytes",
+    "examples": [
+     "<108 bytes>"
+    ]
+   },
+   "13": {
+    "wire": "bytes",
+    "examples": [
+     "<10 bytes>"
+    ]
+   },
+   "14": {
+    "wire": "bytes",
+    "examples": [
+     "<23 bytes>"
+    ]
+   },
+   "15": {
+    "wire": "bytes",
+    "examples": [
+     "<46 bytes>"
+    ]
+   },
+   "16": {
+    "wire": "bytes",
+    "examples": [
+     "<29 bytes>"
+    ]
+   },
+   "17": {
+    "wire": "bytes",
+    "examples": [
+     "<28 bytes>"
+    ]
+   },
+   "18": {
+    "wire": "bytes",
+    "examples": [
+     "<91 bytes>"
+    ]
+   },
+   "19": {
+    "wire": "bytes",
+    "examples": [
+     "<66 bytes>"
+    ]
+   },
+   "20": {
+    "wire": "bytes",
+    "examples": [
+     "<31 bytes>"
+    ]
+   },
+   "21": {
+    "wire": "bytes",
+    "examples": [
+     "<6 bytes>"
+    ]
+   }
+  }
+ },
+ "/LoginGetProfile": {
+  "replies": 1,
+  "fields": {
+   "1": {
+    "wire": "bytes",
+    "examples": [
+     "<347 bytes>"
+    ]
+   },
+   "2": {
+    "wire": "bytes",
+    "examples": [
+     "<47 bytes>"
+    ]
+   },
+   "3": {
+    "wire": "bytes",
+    "examples": [
+     "<0 bytes>"
+    ]
+   },
+   "4": {
+    "wire": "varint",
+    "examples": [
+     901000041
+    ]
+   },
+   "5": {
+    "wire": "varint",
+    "examples": [
+     902000057
+    ]
+   }
+  }
+ },
+ "/GetEPInfo": {
+  "replies": 3,
+  "fields": {
+   "2": {
+    "wire": "bytes",
+    "examples": [
+     "<2 bytes>",
+     "<4 bytes>"
+    ]
+   },
+   "3": {
+    "wire": "bytes",
+    "examples": [
+     "<10 bytes>",
+     "<10 bytes>"
+    ]
+   },
+   "4": {
+    "wire": "varint",
+    "examples": [
+     21,
+     21
+    ]
+   },
+   "5": {
+    "wire": "varint",
+    "examples": [
+     1704067200,
+     1704067200
+    ]
+   },
+   "6": {
+    "wire": "varint",
+    "examples": [
+     1767225599,
+     1767225599
+    ]
+   },
+   "7": {
+    "wire": "varint",
+    "examples": [
+     1001000021,
+     1001000021
+    ]
+   },
+   "10": {
+    "wire": "varint",
+    "examples": [
+     1,
+     1
+    ]
+   },
+   "11": {
+    "wire": "varint",
+    "examples": [
+     250,
+     250
+    ]
+   },
+   "12": {
+    "wire": "varint",
+    "examples": [
+     1,
+     1
+    ]
+   },
+   "13": {
+    "wire": "varint",
+    "examples": [
+     1781740800,
+     1781740800
+    ]
+   }
+  }
+ },
+ "/GetCardsAndIAPInfo": {
+  "replies": 1,
+  "fields": {
+   "1": {
+    "wire": "bytes",
+    "examples": [
+     "<2 bytes>"
+    ]
+   },
+   "2": {
+    "wire": "bytes",
+    "examples": [
+     "<0 bytes>"
+    ]
+   }
+  }
+ },
+ "/GetBackpack": {
+  "replies": 3,
+  "fields": {
+   "1": {
+    "wire": "bytes",
+    "examples": [
+     "<5 bytes>",
+     "<5 bytes>"
+    ]
+   },
+   "2": {
+    "wire": "bytes",
+    "examples": [
+     "<288 bytes>",
+     "<288 bytes>"
+    ]
+   },
+   "3": {
+    "wire": "bytes",
+    "examples": [
+     "<23 bytes>",
+     "<23 bytes>"
+    ]
+   }
+  }
+ },
+ "/GetAttendance": {
+  "replies": 1,
+  "fields": {
+   "2": {
+    "wire": "bytes",
+    "examples": [
+     "<6 bytes>"
+    ]
+   }
+  }
+ },
+ "/LoginGetSplash": {
+  "replies": 1,
+  "fields": {
+   "1": {
+    "wire": "bytes",
+    "examples": [
+     "<256 bytes>"
+    ]
+   },
+   "2": {
+    "wire": "bytes",
+    "examples": [
+     "<152 bytes>"
+    ]
+   },
+   "3": {
+    "wire": "bytes",
+    "examples": [
+     "<26 bytes>"
+    ]
+   }
+  }
+ },
+ "/GetGachaInfo": {
+  "replies": 2,
+  "fields": {
+   "1": {
+    "wire": "bytes",
+    "examples": [
+     "<11 bytes>",
+     "<11 bytes>"
+    ]
+   }
+  }
+ },
+ "/LoginGetBroadcast": {
+  "replies": 1,
+  "fields": {
+   "1": {
+    "wire": "bytes",
+    "examples": [
+     "<81 bytes>"
+    ]
+   },
+   "2": {
+    "wire": "bytes",
+    "examples": [
+     "<99 bytes>"
+    ]
+   }
+  }
+ },
+ "/UnlockProfile": {
+  "replies": 11,
+  "fields": {
+   "1": {
+    "wire": "bytes",
+    "examples": [
+     "<36 bytes>",
+     "<36 bytes>"
+    ]
+   }
+  }
+ },
+ "/GetPlayerPersonalShow": {
+  "replies": 3,
+  "fields": {
+   "1": {
+    "wire": "bytes",
+    "examples": [
+     "<89 bytes>",
+     "<89 bytes>"
+    ]
+   },
+   "2": {
+    "wire": "bytes",
+    "examples": [
+     "<45 bytes>",
+     "<45 bytes>"
+    ]
+   },
+   "3": {
+    "wire": "varint",
+    "examples": [
+     6473,
+     6473
+    ]
+   },
+   "6": {
+    "wire": "bytes",
+    "examples": [
+     "<6 bytes>",
+     "<6 bytes>"
+    ]
+   }
+  }
+ },
+ "/GetGachaSpecialExchangeDesc": {
+  "replies": 1,
+  "fields": {
+   "1": {
+    "wire": "bytes",
+    "examples": [
+     "<61 bytes>"
+    ]
+   }
+  }
+ },
+ "/ChangeClothes": {
+  "replies": 2,
+  "fields": {
+   "1": {
+    "wire": "bytes",
+    "examples": [
+     "<38 bytes>",
+     "<38 bytes>"
+    ]
+   }
+  }
+ },
+ "/GetCollectionHide": {
+  "replies": 1,
+  "fields": {
+   "1": {
+    "wire": "bytes",
+    "examples": [
+     "<105084 bytes>"
+    ]
+   }
+  }
+ }
+}
