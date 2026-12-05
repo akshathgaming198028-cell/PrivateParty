@@ -1,0 +1,6 @@
+[
+ {"offset": "0x126f3f8", "expect": "30482de908b08de2", "set": "0100a0e31eff2fe1",
+  "note": "GameSettingData_ShowHighFrameOption: return true (mov r0,#1; bx lr) so the high-FPS option shows"},
+ {"offset": "0x126f4ec", "expect": "30482de908b08de2", "set": "0100a0e31eff2fe1",
+  "note": "GameSettingData_ShowShadowOption: return true (mov r0,#1; bx lr) so the shadow option shows"}
+]
