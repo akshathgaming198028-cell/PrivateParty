@@ -374,3 +374,11 @@ Next:
 1. Name the fields (from the 1.39 client's behaviour and the Smoky field meanings).
 2. Build the 1.39 replies in the offline server: account, nickname (fixed SMOKEY-DEV), backpack, store, friends (empty), and the endpoints that return 404 officially (answer the same way the game expects).
 3. Lobby TCP and match UDP: 1.39 message formats still unknown. Capture them from the 1.39 client once it reaches the lobby, then port Smoky's tcp_lobby.py and match_codecs.py.
+
+## 46. Offline button in 1.39 (native patch)
+
+- UILoginController_UpdateLoginButtons (decoded 0xc6ecbc) hides the offline button when `UIModelLogin_get_CachedRegion` is empty: `String_IsNullOrEmpty` result decides `SetActive(obj[0x20], false)` at 0xc6ef14.
+- Patch: BL at decoded 0xc6eee8 (String_IsNullOrEmpty) -> `mov r0,#0` (bytes decode to 00 00 A0 E3). On-disk bytes are XOR 0x4B encoded; `tools/alpha/patch_native.py` applies it with an expect check.
+- Spec: tools/patches/og139_offline_button.json (+ server SMOKEY-DEV name fix). Built as OG-139-offline-button.apk (run 47527332131, success).
+- Not verified on device yet. Identity of obj[0x20] as the offline button is inferred from the logic; the test will confirm.
+- Open: high-FPS and shadow options in 1.39 are hidden; not started (user: not important now).
