@@ -1,0 +1,10 @@
+{
+ "source_asset": "OG.reference.xapk",
+ "inner_apk": "base.apk",
+ "output_name": "OG-139-offline-sdk5.apk",
+ "note": "Offline test 5: current server (early log line, HTTPS last) plus the login network-check patch (dex_sdk_local3), so guest login can run with no network. Expect grey on boot if the patch is the cause; logcat tells which.",
+ "add_server": true,
+ "server_py": "tools/alpha/srv/alpha_srv_offline.py",
+ "dex_patch": "dex_sdk_local3.json",
+ "patches": []
+}
