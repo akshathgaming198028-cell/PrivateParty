@@ -382,3 +382,41 @@ Next:
 - Spec: tools/patches/og139_offline_button.json (+ server SMOKEY-DEV name fix). Built as OG-139-offline-button.apk (run 47527332131, success).
 - Not verified on device yet. Identity of obj[0x20] as the offline button is inferred from the logic; the test will confirm.
 - Open: high-FPS and shadow options in 1.39 are hidden; not started (user: not important now).
+
+## 47. Handoff: 1.39 grey screen (state at end of 2026-12-05 session)
+
+Goal: 1.39 (com.dts.freefireth) boots and runs offline with no Wi-Fi, no PC, no forwarder, like the Smoky 2018 build (fixed SMOKEY-DEV account, instant start, offline guest login).
+
+Confirmed on device (user):
+- OG-139-offline-identity.apk (release "work", identity dex rewrite, embedded offline server) BOOTS on tab and J7. Stable 1.39 base.
+- OG-139-smokey-name.apk boots (user, earlier). Login offline gives network error (expected: Garena network check).
+
+Failed on device (grey screen at boot):
+- OG-139-offline-button.apk: native byte patch (4 bytes at decoded 0xc6eee8 in libil2cpp). Greys. Native edits break boot.
+- OG-139-sdkhosts-offline.apk: all SDK hosts -> 127.0.0.1:8088, default host mode. Greys.
+- OG-139-root-only.apk: only root SDK URL + region template -> 127.0.0.1:8088 (on the name base). Greys.
+- OG-139-identity-root.apk: same root redirect on the confirmed-boot identity base. Greys. Rebuilt after server fix below (run 47536927516); still greys per user's last test.
+
+Changes made this session (all in branch alpha-104-guest-offline):
+- tools/alpha/patch_native.py + workflow step (native byte patches). Not usable (see above).
+- tools/tools/src/DexHostRewrite.java: added "https://%s.connect.garena.com" to all-mode map (commit d9ac260).
+- tools/alpha/srv/alpha_srv_offline.py (commit f15f45c): routes /app/, /api/, /game/, /pay/, feedback, analytics, logevent to JSON replies; app info, user info (SMOKEY-DEV), rebate, result 0. Based on Smoky's server.py handle_oauth fallback (vault/code/server.py lines ~388-530, scratchpad).
+
+Verified facts (static, no device):
+- Dex header/checksum valid for all builds. Cleartext to 127.0.0.1 allowed by network_security_config.
+- Server app.imy inner content identical across name and root builds; OBB not used by booting builds.
+- The only difference between booting identity base and greying identity-root is the root redirect (classes.dex strings) plus the server.
+- Local test of server: /oauth/*, /app/info/get, /api/*, /game/*, /MajorLogin, /GetPlatformProfile all return 200 with expected bodies.
+- Smoky's SDK path: 127.0.0.1:3000 HTTP, no hosts, no 443, no forwarder.
+
+Open / unknown:
+- Why root redirect greys. Candidates: (a) the SDK rejects a non-https root or a specific response shape at boot; (b) another SDK boot call still goes to real internet (template "https://%s.connect.garena.com" string still present in dex, no const-string reference found); (c) response parsing for a root call we answer incorrectly.
+- Device log (Download/srv_capture.log) could not be obtained: user says game does not boot far enough. Server writes that file while the process runs.
+
+Next steps (suggested):
+1. Bisect the root redirect on the identity base: split into (i) "https://connect.garena.com" only, (ii) template only. Spec: tools/patches/og139_identity_root.json uses redirect_root_only; a finer mode needs DexHostRewrite change (args: root / all / new mode).
+2. If a split still greys, check the SDK's handling of the root at boot by reading the decompiled code around SDKConstants.getRootUrl callers (classes*.dex; use the strings list) rather than guessing.
+3. Do not build native patches. Do not change more than one thing per build.
+
+Build workflow: gh workflow run patch-apk.yml -R akshathgaming198028-cell/PrivateParty --ref alpha-104-guest-offline -f spec=<name>.json ; output to release "work". Specs in tools/patches/og139_*.json.
+Memory: /areas/privateparty.md holds the running log.
