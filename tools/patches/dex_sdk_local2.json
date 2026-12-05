@@ -1,0 +1,8 @@
+{
+ "dex": "classes.dex",
+ "rewrite": "root",
+ "bytes": [
+  {"offset": 4156696, "expect": "39022400", "set": "29002400",
+   "note": "GGPlatform.login: if-nez Helper.isNetworkConnected -> goto/16 (always the online path), after the rebuild"}
+ ]
+}

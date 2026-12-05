@@ -4,8 +4,13 @@ Usage: dex_patch.py <in.apk> <out.apk> <patch.json>
 
 patch.json:
   {"dex": "classes.dex",
+   "rewrite": "root",                                   (optional: rebuild the dex first, see below)
    "bytes":   [{"offset": N, "expect": "hex", "set": "hex", "note": "..."}],
    "strings": [{"old": "text", "new": "text"}]}
+
+- "rewrite" runs tools/tools/src/DexHostRewrite.java (dexlib2 writer) on the dex. That rebuild
+  re-sorts the string table, so the replaced constants may change length. Needs DEXREW_CP, the
+  classpath with the compiled DexHostRewrite class and tools/tools/dexlib2-rewrite.jar.
 
 - Every byte patch checks the bytes at offset N first; a mismatch stops the build.
 - Every string replacement must be the same length and occur exactly once.
@@ -14,8 +19,11 @@ patch.json:
 """
 import hashlib
 import json
+import os
 import struct
+import subprocess
 import sys
+import tempfile
 import zipfile
 import zlib
 
@@ -25,6 +33,16 @@ target = spec['dex']
 
 with zipfile.ZipFile(inp) as zin:
     data = bytearray(zin.read(target))
+
+if spec.get('rewrite'):
+    tmp = tempfile.mkdtemp()
+    src_dex = os.path.join(tmp, 'in.dex')
+    out_dex = os.path.join(tmp, 'out.dex')
+    open(src_dex, 'wb').write(bytes(data))
+    cp = os.environ['DEXREW_CP']
+    subprocess.run(['java', '-cp', cp, 'DexHostRewrite', src_dex, out_dex, spec['rewrite']], check=True)
+    data = bytearray(open(out_dex, 'rb').read())
+    print('rebuilt %s with DexHostRewrite (%s): %d bytes' % (target, spec['rewrite'], len(data)))
 
 for p in spec.get('bytes', []):
     off = p['offset']

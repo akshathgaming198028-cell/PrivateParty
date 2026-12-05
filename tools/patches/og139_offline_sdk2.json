@@ -1,0 +1,10 @@
+{
+ "source_asset": "OG.reference.xapk",
+ "inner_apk": "base.apk",
+ "output_name": "OG-139-offline-sdk2.apk",
+ "note": "Offline test 3: stock 1.39 + local server. Garena SDK host constants rebuilt with the dexlib2 writer (sorted string table, round-trip verified against the original), login network check passed (goto/16).",
+ "add_server": true,
+ "server_py": "tools/alpha/srv/alpha_srv_offline.py",
+ "dex_patch": "dex_sdk_local2.json",
+ "patches": []
+}

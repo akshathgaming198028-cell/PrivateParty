@@ -160,6 +160,9 @@ jobs:
           set -e
           DP=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1])).get('dex_patch',''))" "${{ steps.spec.outputs.path }}")
           if [ -n "$DP" ]; then
+            mkdir -p "$RUNNER_TEMP/rwc"
+            javac -nowarn -cp tools/tools/dexlib2-rewrite.jar:tools/tools/guava.jar:tools/tools/jsr305.jar -d "$RUNNER_TEMP/rwc" tools/tools/src/DexHostRewrite.java
+            export DEXREW_CP="$RUNNER_TEMP/rwc:tools/tools/dexlib2-rewrite.jar:tools/tools/guava.jar:tools/tools/jsr305.jar"
             python3 tools/alpha/dex_patch.py "$RUNNER_TEMP/src.apk" "$RUNNER_TEMP/src.dexpatched.apk" "tools/patches/$DP"
             mv "$RUNNER_TEMP/src.dexpatched.apk" "$RUNNER_TEMP/src.apk"
           else
