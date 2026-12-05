@@ -200,6 +200,28 @@ def _respond(method, path):
 
 
 
+TLS_CERT = '-----BEGIN CERTIFICATE-----\nMIIDrTCCApWgAwIBAgIUK5p+O7UqyCSddAhcgM6AgH8e64owDQYJKoZIhvcNAQEL\nBQAwJTEjMCEGA1UEAwwaUHJpdmF0ZVBhcnR5IGxvY2FsIHRlc3QgQ0EwHhcNMjYx\nMjA1MDYwMjAzWhcNMjgxMjA0MDYwMjAzWjAdMRswGQYDVQQDDBJjb25uZWN0Lmdh\ncmVuYS5jb20wggEiMA0GCSqGSIb3DQEBAQUAA4IBDwAwggEKAoIBAQCdGPDIyIrt\n6u9JY9/Ny5St8SGWqT7oEUMi8mAOk+NYIqM3RuKtwQWw58HzzYLrw+nx2LWekkLj\nJIb1v8qrsqwV4EGUiIs3/ItQAT86Ck1OWAZaWExGG7ca+bbJbkM738L1KmHMlnmZ\nvLhJNmSz46AvkJwSGrUXOjFPXQ6PyPW/8pMoxTEiy3x0gYdZm/TGuXawzr/7ItCY\ncd43WDzJy4MyFC5InitfSQYdebu22p4eBpXlpfaf2xfDM+iAUTzbBu7qnKb6ZymJ\nFf/XB7yejDEmFY57RnM7rbzwHzsbXmC648w4VP5CUNnVuaj7kLKxOhH3PJLkJ7Bk\nSZyJy1UZ0pbfAgMBAAGjgdwwgdkwdwYDVR0RBHAwboISY29ubmVjdC5nYXJlbmEu\nY29tghkxMDAwNjcuY29ubmVjdC5nYXJlbmEuY29tgg5zc28uZ2FyZW5hLmNvbYIV\nZGV2Y29ubmVjdC5nYXJlbmEuY29tghZ0ZXN0Y29ubmVjdC5nYXJlbmEuY29tMAkG\nA1UdEwQCMAAwEwYDVR0lBAwwCgYIKwYBBQUHAwEwHQYDVR0OBBYEFKbtvzEkqOGf\nmtMDN3H736oRwqTAMB8GA1UdIwQYMBaAFJM5NlFrA7RMqY7aC+e5eM6xSsU/MA0G\nCSqGSIb3DQEBCwUAA4IBAQAxsL+fEaXvgl4Mzyjvp9HhEdshV8qZ+NpnAdWEahHB\nBZ80hfMtfkSGk4v+K1cm+VhnmUrvh+N+5acXFxmaJnlU2yQsepmQWtLASJvhYH1u\n4fxqFYixT1aw330aWlHGX+Ny+uXMJ4QfmxZGCnQdgnBgVn87FmljStC3/B6Km3r8\nIrYBCqgCwGMLFId4qJ0zj1gPlQtVzBIRin9vw9tcMQAv7O+8H8WD6jqM9zRBYAvt\nafi59G38Jt6+9ThG4fJ5tmxC/jddCg++zjeO5rSmT1+E9tvNwAndsbYWKbY+6hqg\n5IzIXrh4Eu+Bb9+e5E594dj2h7x/+x9XNqdtAEMK+cFW\n-----END CERTIFICATE-----\n'
+TLS_KEY = '-----BEGIN PRIVATE KEY-----\nMIIEvAIBADANBgkqhkiG9w0BAQEFAASCBKYwggSiAgEAAoIBAQCdGPDIyIrt6u9J\nY9/Ny5St8SGWqT7oEUMi8mAOk+NYIqM3RuKtwQWw58HzzYLrw+nx2LWekkLjJIb1\nv8qrsqwV4EGUiIs3/ItQAT86Ck1OWAZaWExGG7ca+bbJbkM738L1KmHMlnmZvLhJ\nNmSz46AvkJwSGrUXOjFPXQ6PyPW/8pMoxTEiy3x0gYdZm/TGuXawzr/7ItCYcd43\nWDzJy4MyFC5InitfSQYdebu22p4eBpXlpfaf2xfDM+iAUTzbBu7qnKb6ZymJFf/X\nB7yejDEmFY57RnM7rbzwHzsbXmC648w4VP5CUNnVuaj7kLKxOhH3PJLkJ7BkSZyJ\ny1UZ0pbfAgMBAAECggEABA17U11ZDX+HYhf202hHvZ+q2NLPkfe1XlbCWPNCZNOq\nl5J3O+REMVFz6huIdRc+FxnFawHQQpZ+pM2ofNAZ1bajT8xLSyEeDEJRTz3/deCa\nHq/dx9vkgrL5HtkpWDIS5XWNGv9cGQs1Sy42tYKkb0BbxlvKBX9gJkalntqgUa31\n+TGJoZEBprlkntL6UbVyGgjtBkQbHIO8Y5PBvQVRjhR25lClgunYVqgUWMdD0f0P\nuPhRjv+3swy7S7HvMUUWVjJSZq9fAUrh2KRm+bxWJAGv26P4OENAmLzPdvzpOUsf\nR9dxT7AsHMs8e18vNBZC+00eVFQMYCoKsAVY3I/cAQKBgQDOum/7zRprTsZgEdyI\niQlK6JSSkEJZ7BgfIS+k6oeZBB04Cn8/SYVPq+DxVnhrPGBV/a0jq0l+Zo7Zdob8\nxeGq4AXbFlPp+lzZbxD7Xm7hKGv4ufR9I1ba79T19bQXe8zGFznW3dVjFT+2Y1Kd\nL+IJy5TOgKRci8SW/g+FHUQhvwKBgQDCikShFEhnMcmWSdPXvu9kZAine6ol0nsf\nsf9o6k9vuMNUth0hpzmHh1aEy6W9/2VihqdHwLDjPUk/Bivu1x9EwWd2iiqdIqBy\nl3jU6gKubLrEMP4ybQMrSiv0n1l/OMdkKpYiRmCkb2oBvtrEQLfev2z4qWlg78Zo\nKTRpIs6S4QKBgA6mH3FUY17fQidknKAANexc9so79rewhzUNgPbKt7kcFYX3GHU/\nnHa80z/GxNm0eY8eXrp8VMTkN5MpVv9qdkdJgKC5wFCAMTwnJqjpVCoYVy5U3wJP\nEsSI4ipbsttHJoeS9cJIDerrgoxGFYCV+AqBppXLf9oe/VtFvYvNOxq5AoGAL06y\na71j8fxQekSPyHo8+tu8owXWlYX+vPFrG9dG4/M5RONYaDOjMMr/hiGDt5Vg0TnP\negpouYnQwwu8KUOU7gJeJ5xnynh+Lf+ZuaUCa+oy7LzBQ//wclmCIOWTPPXQvxIA\nGmuk2rfhPnVr+6eFTxyb4khIQPNt+yxx+1MkiuECgYACSeDIxHmcxFMFTYeLfBKc\nZggkbH4G8gx8ukUubRhNhxgUn3/SNruNXHnzNEvhRhmhFNubibwe1/8C3dp8kc2m\nUN9uzxuaFe19s4AJftAJ3QtlFw+GEWoGb4+UDfbD4yqEka9TPrEVd41LCbdMGjXZ\nLm8FzVNWpIXKrw31YGnZDw==\n-----END PRIVATE KEY-----\n'
+
+def _start_tls(datadir):
+    """HTTPS on 127.0.0.1:8443 (the device sends connect.garena.com:443 here)."""
+    try:
+        import ssl
+        d = datadir or '/data/local/tmp'
+        cp = os.path.join(d, 'sdk_leaf.pem')
+        kp = os.path.join(d, 'sdk_leaf.key')
+        open(cp, 'w').write(TLS_CERT)
+        open(kp, 'w').write(TLS_KEY)
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        ctx.load_cert_chain(cp, kp)
+        srv = http.server.ThreadingHTTPServer(('127.0.0.1', 8443), Handler)
+        srv.socket = ctx.wrap_socket(srv.socket, server_side=True)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        _log('https up on 127.0.0.1:8443')
+    except Exception as e:
+        _log('https 8443 failed: %r' % (e,))
+
+
 class TcpCapture(socketserver.BaseRequestHandler):
     """Lobby TCP. Frame = cmd(1 byte) + length(4 bytes, big-endian) + data.
 
@@ -387,6 +409,7 @@ class UdpCapture(socketserver.BaseRequestHandler):
 def start(datadir):
     global DATA
     DATA = datadir
+    _start_tls(datadir)
     for port in (8088, 9006, 9012):
         try:
             srv = http.server.ThreadingHTTPServer(('127.0.0.1', port), Handler)

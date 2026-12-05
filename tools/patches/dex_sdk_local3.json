@@ -1,0 +1,7 @@
+{
+ "dex": "classes.dex",
+ "bytes": [
+  {"offset": 4175172, "expect": "39022400", "set": "29002400",
+   "note": "GGPlatform.login: if-nez Helper.isNetworkConnected -> goto/16 (always the online path). Original dex, no rebuild."}
+ ]
+}

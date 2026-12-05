@@ -1,6 +1,6 @@
 """Build alpha_srv_offline.py: the alpha server with the recorded game replies built in.
 
-Usage: make_replay.py <capture_dir> <out.py>
+Usage: make_replay.py <capture_dir> <out.py> [tls_dir]
 
 - capture_dir holds srv_capture.log and alpha_resp_NNN.bin from a relay run (the relay saves
   every reply as the game received it).
@@ -19,6 +19,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 BASE = os.path.join(HERE, 'alpha_srv.py')
 
 cap, out = sys.argv[1:3]
+tls_dir = sys.argv[3] if len(sys.argv) > 3 else None
 
 reqs = {}
 table = {}
@@ -110,6 +111,32 @@ def _respond(method, path):
 src = swap(src, '\nclass TcpCapture(socketserver.BaseRequestHandler):',
            '\n' + replay_block + respond + '\nclass TcpCapture(socketserver.BaseRequestHandler):')
 
+if tls_dir:
+    cert = open(os.path.join(tls_dir, 'leaf.pem'), encoding='ascii').read()
+    key = open(os.path.join(tls_dir, 'leaf.key'), encoding='ascii').read()
+    tls_block = (
+        "\nTLS_CERT = " + repr(cert) + "\nTLS_KEY = " + repr(key) + "\n\n"
+        "def _start_tls(datadir):\n"
+        "    \"\"\"HTTPS on 127.0.0.1:8443 (the device sends connect.garena.com:443 here).\"\"\"\n"
+        "    try:\n"
+        "        import ssl\n"
+        "        d = datadir or '/data/local/tmp'\n"
+        "        cp = os.path.join(d, 'sdk_leaf.pem')\n"
+        "        kp = os.path.join(d, 'sdk_leaf.key')\n"
+        "        open(cp, 'w').write(TLS_CERT)\n"
+        "        open(kp, 'w').write(TLS_KEY)\n"
+        "        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)\n"
+        "        ctx.load_cert_chain(cp, kp)\n"
+        "        srv = http.server.ThreadingHTTPServer(('127.0.0.1', 8443), Handler)\n"
+        "        srv.socket = ctx.wrap_socket(srv.socket, server_side=True)\n"
+        "        threading.Thread(target=srv.serve_forever, daemon=True).start()\n"
+        "        _log('https up on 127.0.0.1:8443')\n"
+        "    except Exception as e:\n"
+        "        _log('https 8443 failed: %r' % (e,))\n\n\n")
+    src = swap(src, '\nclass TcpCapture(socketserver.BaseRequestHandler):',
+               tls_block + 'class TcpCapture(socketserver.BaseRequestHandler):')
+    src = swap(src, '    for port in (8088, 9006, 9012):\n',
+               '    _start_tls(datadir)\n    for port in (8088, 9006, 9012):\n')
 open(out, 'w', encoding='utf-8').write(src)
 print('wrote %s: %d recorded paths, %d bytes' % (out, len(table), len(src)))
 for p in sorted(table):

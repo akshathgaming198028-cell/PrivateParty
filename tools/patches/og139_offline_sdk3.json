@@ -1,0 +1,10 @@
+{
+ "source_asset": "OG.reference.xapk",
+ "inner_apk": "base.apk",
+ "output_name": "OG-139-offline-sdk3.apk",
+ "note": "Offline test 4 (option 1 base): original dex with only the login check patched (same size). The SDK host connect.garena.com:443 must be redirected on the phone to 127.0.0.1:8443 (this server, HTTPS with a local CA).",
+ "add_server": true,
+ "server_py": "tools/alpha/srv/alpha_srv_offline.py",
+ "dex_patch": "dex_sdk_local3.json",
+ "patches": []
+}
