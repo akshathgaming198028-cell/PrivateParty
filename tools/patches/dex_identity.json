@@ -1,0 +1,7 @@
+{
+ "dex": "classes.dex",
+ "bytes": [
+  {"offset": 4215436, "expect": "1202", "set": "1202",
+   "note": "Control: same bytes written back. Only the dex checksum and sha1 are recomputed. Tests whether any dex edit greys the boot."}
+ ]
+}

@@ -1,0 +1,10 @@
+{
+ "source_asset": "OG.reference.xapk",
+ "inner_apk": "base.apk",
+ "output_name": "OG-139-offline-identity.apk",
+ "note": "Control build: same server as sdk4/sdk6, dex rewritten with identical bytes (checksums recomputed). If this greys, any dex edit greys the boot.",
+ "add_server": true,
+ "server_py": "tools/alpha/srv/alpha_srv_offline.py",
+ "dex_patch": "dex_identity.json",
+ "patches": []
+}
