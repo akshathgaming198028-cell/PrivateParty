@@ -1,0 +1,11 @@
+{
+ "source_asset": "OG.reference.xapk",
+ "inner_apk": "base.apk",
+ "output_name": "OG-139-identity-root.apk",
+ "note": "One change on the confirmed-boot identity base: the root SDK URL and its region template go to 127.0.0.1:8088 (redirect_root_only). The dex re-serialization of the identity control is part of the redirect step. Same embedded offline server as the identity control.",
+ "redirect_sdk_hosts": true,
+ "redirect_root_only": true,
+ "add_server": true,
+ "server_py": "tools/alpha/srv/alpha_srv_offline.py",
+ "patches": []
+}
