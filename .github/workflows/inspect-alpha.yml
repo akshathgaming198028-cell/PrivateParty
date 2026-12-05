@@ -62,6 +62,10 @@ jobs:
           # 1.0.4 libil2cpp is not XOR-encoded (verified by disassembly); the binary XOR plugin
           # throws IndexOutOfRange on it. Remove only that plugin.
           find "$RUNNER_TEMP/iinsp" -iname '*binary*' -iname '*xor*' -print -exec rm -rf {} + || true
+          # The 1.39 run applied "Binary file XOR decryptor" (key 0x4B) to a plain binary, which skews
+          # the code-registration addresses. Remove any XOR plugin that is not the metadata-strings one.
+          find "$RUNNER_TEMP/iinsp" -iname '*xor*' -not -iname '*metadata*' -not -iname '*string*' -print -exec rm -rf {} + || true
+          find "$RUNNER_TEMP/iinsp" -iname '*xor*' -print || true
           ls "$RUNNER_TEMP/iinsp" | head -30
           ls -la "$RUNNER_TEMP/iinsp" | head -40
           CLI="$RUNNER_TEMP/iinsp/Il2CppInspector"
