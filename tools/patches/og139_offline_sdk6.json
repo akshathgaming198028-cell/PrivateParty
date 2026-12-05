@@ -1,0 +1,10 @@
+{
+ "source_asset": "OG.reference.xapk",
+ "inner_apk": "base.apk",
+ "output_name": "OG-139-offline-sdk6.apk",
+ "note": "Offline test 6: same server as sdk4/sdk5. Instead of skipping the login network check (goto, greyed the boot), Helper.isNetworkConnected returns true. Control flow unchanged.",
+ "add_server": true,
+ "server_py": "tools/alpha/srv/alpha_srv_offline.py",
+ "dex_patch": "dex_sdk_net1.json",
+ "patches": []
+}

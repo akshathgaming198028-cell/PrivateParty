@@ -1,0 +1,7 @@
+{
+ "dex": "classes.dex",
+ "bytes": [
+  {"offset": 4215436, "expect": "1202", "set": "1212",
+   "note": "Helper.isNetworkConnected: const/4 v2,#0 -> const/4 v2,#1 (the result register every failure path returns). Method returns true with no network; no branch changed, so control flow matches the online path."}
+ ]
+}
