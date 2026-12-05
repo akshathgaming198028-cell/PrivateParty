@@ -106,6 +106,16 @@ def _reply_body(path):
     if path.startswith('/Announcement'):
         ann = [{'id': 1, 'title': 'Local server', 'brief': 'Offline test server', 'desc': 'Local test build.'}]
         return json.dumps({'code': 0, 'msg': 'ok', 'announcements': ann, 'data': {'announcements': ann}}).encode('utf-8')
+    # App info reply, same fields as Smoky's /app/info/get handler.
+    if 'app/info' in path:
+        return json.dumps({'app_id': 100067, 'app_name': 'Free Fire', 'app_icon': '', 'orientation': 0}).encode('utf-8')
+    if 'user/info' in path:
+        return json.dumps({'nickname': 'SMOKEY-DEV', 'icon': '', 'gender': 1,
+                           'open_id': GUEST_OPEN_ID, 'result': 0}).encode('utf-8')
+    if 'rebate' in path:
+        return json.dumps({'result': [], 'rebates': [], 'options': []}).encode('utf-8')
+    if any(k in path for k in ('feedback', 'analytics', 'logevent')):
+        return json.dumps({'result': 0}).encode('utf-8')
     return json.dumps({'code': 0, 'msg': 'ok'}).encode('utf-8')
 
 
@@ -272,7 +282,10 @@ def _respond(method, path):
     hit = _replay().get(p)
     if hit is not None:
         return 200, hit[0], hit[1]
-    if p.startswith('/oauth/') or p.startswith('/Announcement') or p == '/Login' or p.startswith('/Login?'):
+    # SDK paths Smoky's server answers with JSON (its handle_oauth fallback: /oauth, /api/, /app/,
+    # feedback/analytics). Unanswered, these returned an empty body during boot.
+    if (p.startswith('/oauth/') or p.startswith('/Announcement') or p == '/Login' or p.startswith('/Login?')
+            or any(k in p for k in ('/app/', '/api/', '/game/', '/pay/', 'feedback', 'analytics', 'logevent'))):
         return 200, 'application/json', _reply_body(path)
     _log('UNMATCHED %s %s' % (method, path))
     return 200, 'application/octet-stream', b''
