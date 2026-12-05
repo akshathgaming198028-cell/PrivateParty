@@ -1,0 +1,9 @@
+{
+ "source_asset": "OG.reference.xapk",
+ "inner_apk": "base.apk",
+ "output_name": "OG-139-smokey-name.apk",
+ "note": "No dex edits. Server: login token re-issued with nickname SMOKEY-DEV (the game reads the name from the JWT), fixed SMOKEY-DEV profile. Test on J7 with Wi-Fi to a no-internet hotspot.",
+ "add_server": true,
+ "server_py": "tools/alpha/srv/alpha_srv_offline.py",
+ "patches": []
+}

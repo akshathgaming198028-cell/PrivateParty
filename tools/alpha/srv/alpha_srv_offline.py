@@ -187,9 +187,83 @@ def _replay():
     return _REPLAY
 
 
+
+def _pb_varint(n):
+    out = b''
+    while True:
+        b = n & 0x7f
+        n >>= 7
+        if n:
+            out += bytes([b | 0x80])
+        else:
+            return out + bytes([b])
+
+
+def _pb_read(b, p):
+    r = sh = 0
+    while True:
+        c = b[p]
+        p += 1
+        r |= (c & 0x7f) << sh
+        sh += 7
+        if c < 0x80:
+            return r, p
+
+
+def _pb_fields(b):
+    out, p = [], 0
+    while p < len(b):
+        k, p = _pb_read(b, p)
+        f, t = k >> 3, k & 7
+        if t == 0:
+            v, p = _pb_read(b, p)
+            out.append((f, t, v))
+        elif t == 2:
+            l, p = _pb_read(b, p)
+            out.append((f, t, b[p:p + l]))
+            p += l
+        else:
+            raise ValueError('unsupported wire type %d' % t)
+    return out
+
+
+def _jwt_smokey(uid):
+    import base64 as _b64, hmac as _hmac, hashlib as _hl
+    def enc(x):
+        return _b64.urlsafe_b64encode(x).rstrip(b'=').decode()
+    header = enc(json.dumps({'alg': 'HS256', 'typ': 'JWT'}, separators=(',', ':')).encode())
+    now = int(time.time())
+    payload = {'uid': uid, 'nickname': 'SMOKEY-DEV', 'apk_signature': '', 'client_version': '1.39.0',
+               'avatar_id': 0, 'skin_color': 0, 'clothes': [], 'banner_id': 0, 'head_pic': 0,
+               'iat': now, 'exp': now + 10 * 365 * 86400}
+    body = enc(json.dumps(payload, separators=(',', ':')).encode())
+    sig = enc(_hmac.new(b'smokey-local', (header + '.' + body).encode(), _hl.sha256).digest())
+    return header + '.' + body + '.' + sig
+
+
+def _majorlogin_smokey():
+    """Official MajorLogin reply with field 8 (the token) replaced by a Smoky-named token."""
+    hit = _replay().get('/MajorLogin')
+    body = hit[1]
+    out = b''
+    for f, t, v in _pb_fields(body):
+        if f == 8 and t == 2:
+            tok = _jwt_smokey(10000285).encode()
+            out += _pb_varint((8 << 3) | 2) + _pb_varint(len(tok)) + tok
+        elif t == 0:
+            out += _pb_varint((f << 3) | 0) + _pb_varint(v)
+        else:
+            out += _pb_varint((f << 3) | 2) + _pb_varint(len(v)) + v
+    return out
+
+
 def _respond(method, path):
     """(status, content type, body) for one request. Recorded replies first, then the SDK stubs."""
     p = path.split('?', 1)[0]
+    # Smoky-style login token: the game reads the account name from the JWT payload that MajorLogin
+    # returns (the official reply carries nickname INFERNUZZ69). Re-issue it with the Smoky name.
+    if p == '/MajorLogin':
+        return 200, 'application/x-protobuf', _majorlogin_smokey()
     # Smoky-style fixed profile (Smoky server: build_platform_profile_res). The recorded 1.39 reply is
     # empty, so the game asks for a nickname and shows the name screen. Fields: 1 account id, 2 type, 3 name, 4 icon.
     if p == '/GetPlatformProfile':
