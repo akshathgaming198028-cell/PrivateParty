@@ -1,0 +1,9 @@
+{
+ "source_asset": "OG.reference.xapk",
+ "inner_apk": "base.apk",
+ "output_name": "OG-139-offline.apk",
+ "note": "Offline test: stock 1.39 + embedded server that answers every recorded game request from the relay capture (no friend backend). Built-in localConfig points everything at 127.0.0.1:8088.",
+ "add_server": true,
+ "server_py": "tools/alpha/srv/alpha_srv_offline.py",
+ "patches": []
+}
