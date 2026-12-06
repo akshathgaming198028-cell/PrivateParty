@@ -1,0 +1,11 @@
+{
+ "source_asset": "OG.reference.xapk",
+ "inner_apk": "base.apk",
+ "obb": "Android/Obb/com.dts.freefireth/main.2019081302.com.dts.freefireth.obb",
+ "output_name": "OG-139-tersafe-stub-control.apk",
+ "note": "Full TERSAFE neutralisation control: identity-obb (boots) with libtersafe2.so replaced by a stub exporting the same symbols that does nothing.",
+ "add_server": true,
+ "server_py": "tools/alpha/srv/alpha_srv_identity_base.py",
+ "replace_entries": {"lib/armeabi-v7a/libtersafe2.so": "tools/stubs/libtersafe2_stub.so"},
+ "patches": []
+}
