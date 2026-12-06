@@ -262,6 +262,19 @@ jobs:
             echo "no native dependencies to add in this spec"
           fi
 
+      - name: Repack entries unchanged (if the spec asks)
+        run: |
+          set -e
+          RZ=$(python3 -c "import json,sys; print(' '.join(json.load(open(sys.argv[1])).get('rezip_entries',[])))" "${{ steps.spec.outputs.path }}")
+          if [ -n "$RZ" ]; then
+            mkdir -p "$RUNNER_TEMP/rezip"
+            unzip -o -q "$RUNNER_TEMP/src.apk" $RZ -d "$RUNNER_TEMP/rezip"
+            (cd "$RUNNER_TEMP/rezip" && zip -q -0 "$RUNNER_TEMP/src.apk" $RZ)
+            echo "repacked unchanged: $RZ"
+          else
+            echo "no entries to repack in this spec"
+          fi
+
       - name: Apply stubs
         run: |
           set -e
