@@ -67,6 +67,15 @@ jobs:
           python3 -I tools/alpha/patch_native.py "$RUNNER_TEMP/src.apk" "$ENTRY" "$NP" "$RUNNER_TEMP/src_patched.apk"
           mv "$RUNNER_TEMP/src_patched.apk" "$RUNNER_TEMP/src.apk"
 
+      - name: Apply plain byte patches to a native library (if the spec asks)
+        run: |
+          set -e
+          PP=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1])).get('plain_patches',''))" "${{ steps.spec.outputs.path }}")
+          if [ -z "$PP" ]; then echo "no plain patches in spec"; exit 0; fi
+          PE=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['plain_lib_entry'])" "${{ steps.spec.outputs.path }}")
+          python3 -I tools/alpha/patch_plain.py "$RUNNER_TEMP/src.apk" "$PE" "$PP" "$RUNNER_TEMP/src_plain.apk"
+          mv "$RUNNER_TEMP/src_plain.apk" "$RUNNER_TEMP/src.apk"
+
       - name: Merge the OBB into the APK (if the spec names one)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

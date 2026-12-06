@@ -1,0 +1,4 @@
+[
+ {"offset": "0x1fee90", "expect": "0ad1", "set": "00bf",
+  "note": "tss_sdk_wait_verify: bne to the self-loop (b .) at 0x1feea8 becomes nop. Without it the verify-failure path spins forever (grey screen, no crash)."}
+]
