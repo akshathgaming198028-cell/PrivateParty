@@ -497,3 +497,11 @@ Continued (same session, still no new build):
 - The boot-verified identity-obb uses an in-place byte patch (dex_patch.py), not re-serialization, and boots.
 - Conclusion: the dexlib2 re-serialization breaks boot. All earlier redirect builds that used DexHostRewrite (identity-root, guest-root, etc.) were probably broken by that step, not by the URL change. The root-redirect theory is unproven.
 - Next: stop the redirect route. Move to the Smoky route (copy Smoky's server and fixed account) as agreed.
+
+## 50. Login hook is shadowed; class-drop test greys (2026-12-06)
+- Tab test (OG-139-identity-obb): guest tap produced "[GarenaMSDK]: Login fail" lines and no FFLoginHook lines. No request reached the local server.
+- Cause: 1.39 has two com.garena.sdkunity.Login classes. The stock one is in classes2.dex and loads first. The hook (FFLoginHook, FF2018LoginDispatch) is in classes5.dex, added by our pipeline, and never runs. The original base.apk has no hook.
+- Smoky's equivalent: its single classes.dex has the Login class with the local success callback (UnitySendMessage), so guest login is instant and offline.
+- Test OG-139-drop-login.apk (stock Login removed from classes2.dex via DropClass/dexlib2 re-serialization): GREY on tab.
+- Conclusion: any dexlib2 re-serialization of 1.39 classes2.dex greys the boot (also seen in the no-change bisect). The blocker is the dex writer, not the login logic.
+- Next: fix the dex writer (keep the layout) or stop 1.39 offline work and ship the boot-verified identity-obb build as the playable baseline.
