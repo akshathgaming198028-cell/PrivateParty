@@ -55,6 +55,10 @@ public class DexHostRewrite {
             MAP.put("https://connect.garena.com", LOCAL);
             MAP.put("https://%s.connect.garena.com", LOCAL);
         }
+        // "none" mode: no host changes at all, only the dex re-serialization (bisect test)
+        if (args.length > 2 && "none".equals(args[2])) {
+            MAP.clear();
+        }
         File in = new File(args[0]);
         Opcodes opcodes = Opcodes.getDefault();
         DexFile dex = DexFileFactory.loadDexFile(in, opcodes);

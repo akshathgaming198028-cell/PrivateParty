@@ -1,0 +1,13 @@
+{
+ "source_asset": "OG.reference.xapk",
+ "inner_apk": "base.apk",
+ "obb": "Android/Obb/com.dts.freefireth/main.2019081302.com.dts.freefireth.obb",
+ "output_name": "OG-139-bisect-dex.apk",
+ "note": "Bisect test on the boot-verified identity-obb build. Only extra change: the dex is re-serialized by DexHostRewrite in none mode (no host changes). If this greys or crashes, the tool breaks the dex; if it boots, the root URL redirect is the cause.",
+ "add_server": true,
+ "server_py": "tools/alpha/srv/alpha_srv_identity_base.py",
+ "dex_patch": "dex_identity.json",
+ "patches": [],
+ "redirect_sdk_hosts": true,
+ "redirect_none": true
+}

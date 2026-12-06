@@ -106,6 +106,7 @@ jobs:
             unzip -p "$RUNNER_TEMP/src.apk" classes.dex > "$RUNNER_TEMP/classes_in.dex"
             MODE=""
             if python3 -c "import json,sys; sys.exit(0 if json.load(open(sys.argv[1])).get('redirect_root_only') else 1)" "${{ steps.spec.outputs.path }}"; then MODE=root; fi
+            if python3 -c "import json,sys; sys.exit(0 if json.load(open(sys.argv[1])).get('redirect_none') else 1)" "${{ steps.spec.outputs.path }}"; then MODE=none; fi
             echo "host redirect mode: ${MODE:-all}"
             java -cp "$CP" DexHostRewrite "$RUNNER_TEMP/classes_in.dex" "$RUNNER_TEMP/classes_out.dex" $MODE
             python3 -I $T/apply_dex.py "$RUNNER_TEMP/src.apk" classes.dex "$RUNNER_TEMP/classes_out.dex" "$RUNNER_TEMP/src_dex.apk"
