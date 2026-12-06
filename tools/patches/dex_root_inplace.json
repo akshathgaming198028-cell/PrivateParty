@@ -1,0 +1,13 @@
+{
+ "dex": "classes.dex",
+ "strings": [
+  {
+   "old": "https://connect.garena.com",
+   "new": "http://127.0.0.1:8088/aaaa"
+  },
+  {
+   "old": "https://%s.connect.garena.com",
+   "new": "http://127.0.0.1:8088/%s/aaaa"
+  }
+ ]
+}

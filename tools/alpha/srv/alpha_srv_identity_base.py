@@ -190,11 +190,14 @@ def _replay():
 def _respond(method, path):
     """(status, content type, body) for one request. Recorded replies first, then the SDK stubs."""
     p = path.split('?', 1)[0]
+    # Root URLs are replaced in place (dex_root_inplace.json): drop the /aaaa or /<id>/aaaa prefix.
+    import re as _re
+    p = _re.sub(r'^/(\d+/)?aaaa(?=/)', '', p)
     hit = _replay().get(p)
     if hit is not None:
         return 200, hit[0], hit[1]
     if p.startswith('/oauth/') or p.startswith('/Announcement') or p == '/Login' or p.startswith('/Login?'):
-        return 200, 'application/json', _reply_body(path)
+        return 200, 'application/json', _reply_body(p)
     _log('UNMATCHED %s %s' % (method, path))
     return 200, 'application/octet-stream', b''
 

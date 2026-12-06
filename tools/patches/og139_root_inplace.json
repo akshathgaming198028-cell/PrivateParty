@@ -1,0 +1,11 @@
+{
+ "source_asset": "OG.reference.xapk",
+ "inner_apk": "base.apk",
+ "obb": "Android/Obb/com.dts.freefireth/main.2019081302.com.dts.freefireth.obb",
+ "output_name": "OG-139-root-inplace.apk",
+ "note": "Root test on the boot-verified identity-obb build. Root URLs are replaced in place (same length, no dex rewrite): https://connect.garena.com -> http://127.0.0.1:8088/aaaa and the region template -> http://127.0.0.1:8088/%s/aaaa. The server strips the /aaaa (or /<id>/aaaa) prefix.",
+ "add_server": true,
+ "server_py": "tools/alpha/srv/alpha_srv_identity_base.py",
+ "dex_patch": "dex_root_inplace.json",
+ "patches": []
+}
