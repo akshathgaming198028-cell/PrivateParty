@@ -448,3 +448,25 @@ Analysis:
 Open:
 - Test OG-139-identity-obb.apk (stable base + OBB merged, no code edits). Tests whether whitelist data from the OBB is what hides High FPS and Shadows.
 - Offline login needs the Garena network check to pass (hotspot now) or a bypass that works on the root redirect path (unsolved).
+
+## 48. Root-redirect grey: SDK boot trace (2026-12-06, not yet committed)
+
+Findings (no new build sent):
+- Root URL callers (OG-139-identity-root.apk, androguard): GuestAccountRegRequest.getUri and
+  GuestGrandTokenRequest.getUri (via SDKConstants.getRegisterGuestAccountURL / getGuestGrantTokenURL),
+  plus GuestBindAccountRequest, GGLoginSession (refresh and logout), RefreshTokenHandler, GarenaAuthActivity.onCreate.
+- Guest register is started from GuestRegistrationHandler.startAuth and then sends GuestAccountRegRequest.
+  Its reply handler (GuestRegistrationHandler$1.onCompleted) checks "error" first, then reads "uid" with getLong.
+  A missing "uid" throws JSONException, which is only printed (no listener notification).
+- Guest token (grantTokenForGuest -> GuestRegistrationHandler$2.onCompleted -> getAuthResult) reads
+  open_id, access_token, refresh_token (getString) and expiry_time (getInt).
+- Server reply shapes (alpha_srv_offline.py and alpha_srv_identity_base.py, _reply_body) match these field names and types.
+- Port: all servers listen on 8088 (with 9006 and 9012 fallbacks), same as LOCAL in DexHostRewrite.
+- Dex diff, identity-obb vs identity-root (boot-verified vs grey): the only changed game strings are
+  https://connect.garena.com and https://%s.connect.garena.com -> http://127.0.0.1:8088. The rest of the diff is
+  regex noise from the dex binary, not string changes.
+- Conclusion so far: the URL swap and the reply shapes check out. The grey is still not explained by
+  the guest register or token handlers, the port, or the dex rewrite.
+
+Next (needs a decision before any build): check the other root callers that run on boot
+(GarenaAuthActivity.onCreate, RefreshTokenHandler) and what they do with the local reply; or park 1.39 and use Smoky.
