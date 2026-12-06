@@ -1,0 +1,12 @@
+{
+ "dex": "classes.dex",
+ "keep_sha1": true,
+ "bytes": [
+  {
+   "offset": 12,
+   "expect": "4765b5b743bf04c482658996131d8481523879ec",
+   "set": "4665b5b743bf04c482658996131d8481523879ec",
+   "note": "Signature test: flip one bit of the dex SHA-1 field. ART does not verify it. Adler32 is recomputed so ART accepts the file. If the shell checks the dex hash, startup breaks."
+  }
+ ]
+}

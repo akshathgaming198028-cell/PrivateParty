@@ -66,7 +66,8 @@ for s in spec.get('strings', []):
 
 # Dex header: signature (sha1 of everything after the 32-byte header start) at 12..32,
 # then checksum (adler32 of everything after byte 12) at 8..12.
-data[12:32] = hashlib.sha1(bytes(data[32:])).digest()
+if not spec.get('keep_sha1'):
+    data[12:32] = hashlib.sha1(bytes(data[32:])).digest()
 data[8:12] = struct.pack('<I', zlib.adler32(bytes(data[12:])) & 0xFFFFFFFF)
 
 with zipfile.ZipFile(inp) as zin, zipfile.ZipFile(outp, 'w') as zout:
