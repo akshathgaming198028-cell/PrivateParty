@@ -491,3 +491,9 @@ Continued (same session, still no new build):
   global-metadata.dat is game metadata (same handling rule as the guest .dat: do not repost).
   Verdict: not useful for the root-redirect grey; no new lead.
 - Status: root build (identity-root) built and on the work release; still grey on the user's tab; no server log yet.
+
+## 49. Bisect result: dex re-serialization greys the boot (2026-12-06)
+- OG-139-bisect-dex.apk = identity-obb + DexHostRewrite in "none" mode (no host strings changed, dexlib2 DexPool re-serialization only). Tested on tab: still grey, stuck.
+- The boot-verified identity-obb uses an in-place byte patch (dex_patch.py), not re-serialization, and boots.
+- Conclusion: the dexlib2 re-serialization breaks boot. All earlier redirect builds that used DexHostRewrite (identity-root, guest-root, etc.) were probably broken by that step, not by the URL change. The root-redirect theory is unproven.
+- Next: stop the redirect route. Move to the Smoky route (copy Smoky's server and fixed account) as agreed.
