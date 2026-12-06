@@ -420,3 +420,31 @@ Next steps (suggested):
 
 Build workflow: gh workflow run patch-apk.yml -R akshathgaming198028-cell/PrivateParty --ref alpha-104-guest-offline -f spec=<name>.json ; output to release "work". Specs in tools/patches/og139_*.json.
 Memory: /areas/privateparty.md holds the running log.
+
+## 47. Full 1.39 record (2026-12-05 to 12-06)
+
+Goal: 1.39 (com.dts.freefireth, Unity IL2CPP) fully offline, same behavior as the Smoky 2018 build.
+
+What is confirmed on device:
+- Identity base boots on tab and J7 (OG-139-offline-identity.apk). Its network check fails offline (expected).
+- Name build boots and reaches the login screen (OG-139-smokey-name.apk). Hotspot with no internet passes the network check; forwarder via adb root is still needed.
+- Repack test boots (OG-139-stable-noop.apk, identical native bytes).
+
+What grey-screened (device-tested):
+- OG-139-offline-button.apk: native patch at 0xc6eee8 (UpdateLoginButtons, region check). Grey.
+- OG-139-sdkhosts.apk / sdkhosts-offline: SDK hosts to 127.0.0.1:8088 (dex). Grey.
+- OG-139-root-only.apk: root URL redirect only, on the name base. Grey.
+- OG-139-identity-root.apk: root redirect on the identity base, with and without Smoky-style SDK JSON (commit f15f45c). Grey.
+- OG-139-stable-options.apk: option functions returned early (skipped their setup). Grey.
+- OG-139-stable-options-v2.apk: setup kept, four in-place show edits. Grey (not yet diagnosed).
+- OG-139-smokey-offline.apk: network-check byte change. White/grey at boot.
+
+Analysis:
+- Native library repacking is safe (noop boots). Specific native edits grey.
+- Root redirect greys on both the name and identity base. Cause not identified (no device log reachable).
+- Server package content is identical across booting and greying builds (only zip metadata differs).
+- Smoky has no ShowHighFrameOption or ShowShadowOption functions. Both builds share DevSpecWhitelistDataManager, which decides visibility of these options.
+
+Open:
+- Test OG-139-identity-obb.apk (stable base + OBB merged, no code edits). Tests whether whitelist data from the OBB is what hides High FPS and Shadows.
+- Offline login needs the Garena network check to pass (hotspot now) or a bypass that works on the root redirect path (unsolved).
