@@ -1,0 +1,11 @@
+{
+ "source_asset": "OG.reference.xapk",
+ "inner_apk": "base.apk",
+ "obb": "Android/Obb/com.dts.freefireth/main.2019081302.com.dts.freefireth.obb",
+ "output_name": "OG-139-content-test.apk",
+ "note": "Test: identity-obb (boots) plus one same-length constant change in an unused method, header recomputed. Tells whether the shell checks dex content.",
+ "add_server": true,
+ "server_py": "tools/alpha/srv/alpha_srv_identity_base.py",
+ "dex_patch": "dex_content_test.json",
+ "patches": []
+}

@@ -1,0 +1,7 @@
+{
+ "dex": "classes.dex",
+ "bytes": [
+  {"offset": 3026710, "expect": "1202", "set": "1212",
+   "note": "Content test: const/4 v2, 0 -> const/4 v2, 1 in an unused method (ICustomTabsCallback$Stub$Proxy.extraCallback). Same length, header recomputed by the tool. If it boots, the shell does not check dex content; earlier breakage came from specific edits."}
+ ]
+}
