@@ -1,0 +1,7 @@
+{
+ "dex": "classes.dex",
+ "bytes": [
+  {"offset": 4277608, "expect": "6f20928e1000", "set": "6f2038021000",
+   "note": "FFApplication.attachBaseContext: invoke-super TPShellApplication.attachBaseContext (method 36498) becomes invoke-super ContextWrapper.attachBaseContext (method 568). Same length, same args. Skips the Tencent shell Initial (native tprt init, exit path) and keeps the base context."}
+ ]
+}
