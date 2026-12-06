@@ -119,6 +119,25 @@ jobs:
             echo "no sdk host redirect in spec"
           fi
 
+      - name: Drop a duplicate class from one dex (if the spec asks)
+        run: |
+          set -e
+          DC=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1])).get('drop_class',''))" "${{ steps.spec.outputs.path }}")
+          if [ -n "$DC" ]; then
+            DEXN=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1])).get('drop_class_dex','classes.dex'))" "${{ steps.spec.outputs.path }}")
+            T=tools/tools
+            CP=$T/dexlib2-rewrite.jar:$T/guava.jar:$T/jsr305.jar
+            mkdir -p "$RUNNER_TEMP/dropc"
+            javac -nowarn -cp $CP -d "$RUNNER_TEMP/dropc" $T/src/DropClass.java
+            unzip -p "$RUNNER_TEMP/src.apk" "$DEXN" > "$RUNNER_TEMP/drop_in.dex"
+            java -cp "$RUNNER_TEMP/dropc:$CP" DropClass "$RUNNER_TEMP/drop_in.dex" "$RUNNER_TEMP/drop_out.dex" "$DC"
+            python3 -I $T/apply_dex.py "$RUNNER_TEMP/src.apk" "$DEXN" "$RUNNER_TEMP/drop_out.dex" "$RUNNER_TEMP/src_drop.apk"
+            mv "$RUNNER_TEMP/src_drop.apk" "$RUNNER_TEMP/src.apk"
+            ls -la "$RUNNER_TEMP/src.apk"
+          else
+            echo "no class drop in spec"
+          fi
+
       - name: Replace the guest URL builders (if the spec asks)
         run: |
           set -e

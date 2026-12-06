@@ -1,0 +1,12 @@
+{
+ "source_asset": "OG.reference.xapk",
+ "inner_apk": "base.apk",
+ "obb": "Android/Obb/com.dts.freefireth/main.2019081302.com.dts.freefireth.obb",
+ "output_name": "OG-139-drop-login.apk",
+ "note": "Login test on the boot-verified identity-obb build. Only change: the stock com.garena.sdkunity.Login is removed from classes2.dex (dexlib2 rewrite). The login hook in classes5.dex (FFLoginHook) becomes the only Login class. Expect FFLoginHook lines in logcat after a guest tap.",
+ "add_server": true,
+ "server_py": "tools/alpha/srv/alpha_srv_identity_base.py",
+ "patches": [],
+ "drop_class": "Lcom/garena/sdkunity/Login;",
+ "drop_class_dex": "classes2.dex"
+}
