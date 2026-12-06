@@ -1,0 +1,11 @@
+{
+ "source_asset": "OG.reference.xapk",
+ "inner_apk": "base.apk",
+ "obb": "Android/Obb/com.dts.freefireth/main.2019081302.com.dts.freefireth.obb",
+ "output_name": "OG-139-no-shell-noserver.apk",
+ "note": "Test: 1.39 identity build with the Tencent shell startup call skipped (FFApplication.attachBaseContext). Same server, same OBB. If the restart loop stops, the shell exit is the cause.",
+ "add_server": false,
+ "server_py": "tools/alpha/srv/alpha_srv_identity_base.py",
+ "dex_patch": "dex_no_shell.json",
+ "patches": []
+}
