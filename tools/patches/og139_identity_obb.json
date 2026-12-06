@@ -1,7 +1,7 @@
 {
  "source_asset": "OG.reference.xapk",
  "inner_apk": "base.apk",
- "obb": "main.2019081302.com.dts.freefireth.obb",
+ "obb": "Android/Obb/com.dts.freefireth/main.2019081302.com.dts.freefireth.obb",
  "output_name": "OG-139-identity-obb.apk",
  "note": "Data test on the confirmed-boot identity base: the game's OBB is merged in. No code edits, no native edits, same server as the identity build. Tests whether the device whitelist data (which hides High FPS and Shadows) comes from the OBB.",
  "add_server": true,
