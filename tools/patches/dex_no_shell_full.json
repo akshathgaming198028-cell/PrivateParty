@@ -1,0 +1,13 @@
+{
+ "dex": "classes.dex",
+ "bytes": [
+  {"offset": 4277608, "expect": "6f20928e1000", "set": "6f2038021000",
+   "note": "FFApplication.attachBaseContext: super call goes to ContextWrapper.attachBaseContext (568) instead of the shell (no Initial)."},
+  {"offset": 904548, "expect": "3e170000", "set": "29000000",
+   "note": "FFApplication superclass: TPShellApplication (5950) becomes android.app.Application (41). The shell is no longer in the class chain."},
+  {"offset": 4277584, "expect": "7010908e0000", "set": "7010d2000000",
+   "note": "FFApplication.<init>: invoke-direct TPShellApplication.<init> (36496) becomes Application.<init> (210). The shell is never constructed, so its class init (libtprt load) never runs."},
+  {"offset": 4277640, "expect": "6f10a98e0000", "set": "000000000000",
+   "note": "FFApplication.onCreate: invoke-super to the shell's onCreate (36521) becomes three nops. The shell defines no onCreate, so nothing is lost."}
+ ]
+}
