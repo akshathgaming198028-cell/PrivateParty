@@ -505,3 +505,9 @@ Continued (same session, still no new build):
 - Test OG-139-drop-login.apk (stock Login removed from classes2.dex via DropClass/dexlib2 re-serialization): GREY on tab.
 - Conclusion: any dexlib2 re-serialization of 1.39 classes2.dex greys the boot (also seen in the no-change bisect). The blocker is the dex writer, not the login logic.
 - Next: fix the dex writer (keep the layout) or stop 1.39 offline work and ship the boot-verified identity-obb build as the playable baseline.
+
+## 51. Drop-login build: grey at startup, no crash, no ANR (2026-12-06)
+- OG-139-drop-login.apk on tab: grey at startup and freezes. Logcat (15:xx run) shows no dex2oat error, no verify failure, no FATAL for com.dts.freefireth. The dex loads.
+- /data/anr/traces.txt does not exist, so there is no ANR trace to find where the main thread hangs.
+- Earlier FFApplication crash (13:22) was the in-place URL build (out-of-order string_ids), not this build.
+- Status: 1.39 offline login is blocked on an unidentified startup hang. Playable baseline remains OG-139-identity-obb (boots to login with OBB; guest login needs the PC or hotspot).
