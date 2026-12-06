@@ -470,3 +470,14 @@ Findings (no new build sent):
 
 Next (needs a decision before any build): check the other root callers that run on boot
 (GarenaAuthActivity.onCreate, RefreshTokenHandler) and what they do with the local reply; or park 1.39 and use Smoky.
+
+Continued (same session, still no new build):
+- GarenaAuthActivity.onCreate is the web login page (opened on a login tap), not boot.
+- RefreshTokenHandler.requestUserToken parses the reply (open_id, access_token, refresh_token, expiry_time) and catches exceptions.
+- SimpleNetworkClient.makePostRequest: any exception (empty body -> JSONException, or HTTP >= 400 via getInputStream)
+  is logged and the call returns null. Callers that call has() or getString() on the result without a null check throw NullPointerException.
+- Local server (_respond): paths not in the stub list return HTTP 200 with an EMPTY body, so the POST helper returns null.
+- Root paths NOT covered by the stub gate: /options/get, /rebate/options/get, /rebates/redeem, /google/init, /google/commit
+  (callers are DownloadTasks: getPaymentChannels, getRebateOptions, redeemRebateCard, initGooglePayment, all payment helpers).
+  Boot-time use of these is NOT verified yet.
+- Open lead: confirm which root paths are hit during boot (server log, once the game reaches its boot screen), then add JSON stubs for those paths.
