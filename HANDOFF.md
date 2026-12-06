@@ -481,3 +481,6 @@ Continued (same session, still no new build):
   (callers are DownloadTasks: getPaymentChannels, getRebateOptions, redeemRebateCard, initGooglePayment, all payment helpers).
   Boot-time use of these is NOT verified yet.
 - Open lead: confirm which root paths are hit during boot (server log, once the game reaches its boot screen), then add JSON stubs for those paths.
+- Change: alpha_srv_offline.py gate now also answers /options/, /google/ and rebate paths with JSON (code 0 / rebate lists).
+  Unknown paths still return the empty body. Tested with _respond (syntax ok, reply bytes checked). NO build sent yet;
+  the root build still needs a boot test on the device before it is sent.

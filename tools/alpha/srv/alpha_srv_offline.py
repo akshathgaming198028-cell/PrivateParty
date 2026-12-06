@@ -285,7 +285,8 @@ def _respond(method, path):
     # SDK paths Smoky's server answers with JSON (its handle_oauth fallback: /oauth, /api/, /app/,
     # feedback/analytics). Unanswered, these returned an empty body during boot.
     if (p.startswith('/oauth/') or p.startswith('/Announcement') or p == '/Login' or p.startswith('/Login?')
-            or any(k in p for k in ('/app/', '/api/', '/game/', '/pay/', 'feedback', 'analytics', 'logevent'))):
+            or any(k in p for k in ('/app/', '/api/', '/game/', '/pay/', 'feedback', 'analytics', 'logevent',
+                                    '/options/', '/google/', 'rebate'))):
         return 200, 'application/json', _reply_body(path)
     _log('UNMATCHED %s %s' % (method, path))
     return 200, 'application/octet-stream', b''
