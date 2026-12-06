@@ -225,6 +225,25 @@ jobs:
             echo "no entries to replace in this spec"
           fi
 
+      - name: Place extra files from the repo into the APK (if the spec asks)
+        run: |
+          set -e
+          EX=$(python3 -c "import json,sys; d=json.load(open(sys.argv[1])).get('add_files',{}); print('\n'.join(k+'='+v for k,v in d.items()))" "${{ steps.spec.outputs.path }}")
+          if [ -n "$EX" ]; then
+            while IFS='=' read -r ENTRY SRC; do
+              [ -z "$ENTRY" ] && continue
+              mkdir -p "$RUNNER_TEMP/extra/$(dirname "$ENTRY")"
+              case "$SRC" in
+                *.xz) xz -dc "$SRC" > "$RUNNER_TEMP/extra/$ENTRY" ;;
+                *) cp "$SRC" "$RUNNER_TEMP/extra/$ENTRY" ;;
+              esac
+              (cd "$RUNNER_TEMP/extra" && zip -q "$RUNNER_TEMP/src.apk" "$ENTRY")
+              echo "added $ENTRY from $SRC"
+            done <<< "$EX"
+          else
+            echo "no extra files in this spec"
+          fi
+
       - name: Add native dependencies to libraries (if the spec asks)
         run: |
           set -e

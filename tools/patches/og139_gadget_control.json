@@ -1,0 +1,12 @@
+{
+ "source_asset": "OG.reference.xapk",
+ "inner_apk": "base.apk",
+ "obb": "Android/Obb/com.dts.freefireth/main.2019081302.com.dts.freefireth.obb",
+ "output_name": "OG-139-gadget-control.apk",
+ "note": "Trace control: identity-obb (boots, TERSAFE untouched) plus the Frida gadget loaded from libtprt.so. No dex edits. Attach with frida -H on port 27042.",
+ "add_server": true,
+ "server_py": "tools/alpha/srv/alpha_srv_identity_base.py",
+ "add_files": {"lib/armeabi-v7a/libfrida-gadget.so": "tools/frida/frida-gadget-17.31.0-android-arm.so.xz"},
+ "add_needed": {"lib/armeabi-v7a/libtprt.so": "libfrida-gadget.so"},
+ "patches": []
+}
