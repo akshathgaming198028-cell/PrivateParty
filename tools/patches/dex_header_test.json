@@ -1,0 +1,7 @@
+{
+ "dex": "classes.dex",
+ "bytes": [
+  {"offset": 48, "expect": "00000000", "set": "08000000",
+   "note": "Header test: link_off 0 -> 8 while link_size is 0. ART ignores the link section when link_size is 0, so behaviour should not change. The dex content does change, so this tests whether the shell checks dex content."}
+ ]
+}
