@@ -1,0 +1,50 @@
+[
+ {
+  "offset": "0x2bd0",
+  "expect": "80b4",
+  "set": "7047",
+  "note": "exit wrapper (svc exit/exit_group) -> bx lr"
+ },
+ {
+  "offset": "0x2eb4",
+  "expect": "80b4",
+  "set": "7047",
+  "note": "exit wrapper (svc exit/exit_group) -> bx lr"
+ },
+ {
+  "offset": "0x331a",
+  "expect": "80b4",
+  "set": "7047",
+  "note": "exit wrapper (svc exit/exit_group) -> bx lr"
+ },
+ {
+  "offset": "0x451e",
+  "expect": "80b4",
+  "set": "7047",
+  "note": "exit wrapper (svc exit/exit_group) -> bx lr"
+ },
+ {
+  "offset": "0x5410",
+  "expect": "80b4",
+  "set": "7047",
+  "note": "exit wrapper (svc exit/exit_group) -> bx lr"
+ },
+ {
+  "offset": "0x738a",
+  "expect": "80b4",
+  "set": "7047",
+  "note": "exit wrapper (svc exit/exit_group) -> bx lr"
+ },
+ {
+  "offset": "0x85ac",
+  "expect": "80b4",
+  "set": "7047",
+  "note": "exit wrapper (svc exit/exit_group) -> bx lr"
+ },
+ {
+  "offset": "0x8984",
+  "expect": "80b4",
+  "set": "7047",
+  "note": "exit wrapper (svc exit/exit_group) -> bx lr"
+ }
+]
