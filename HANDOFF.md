@@ -484,3 +484,10 @@ Continued (same session, still no new build):
 - Change: alpha_srv_offline.py gate now also answers /options/, /google/ and rebate paths with JSON (code 0 / rebate lists).
   Unknown paths still return the empty body. Tested with _respond (syntax ok, reply bytes checked). NO build sent yet;
   the root build still needs a boot test on the device before it is sent.
+- Logs/friend.gave.junk.stuff.zip reviewed (text files only, nothing run): Naomessage.txt is a client debug/config
+  override JSON (debug flags, unlimited ammo, IAP/GER overrides), not a root reply. message.txt is captured store/event
+  protobuf-style JSON. PrivateServerff main.py is a Flask /live/ver.php version-check stub for old Free Fire (not 1.39 root).
+  server.py and lobby_server.py are toy UDP/TCP demo servers (fake users, localhost ports). Libtool.7z not opened (archive).
+  global-metadata.dat is game metadata (same handling rule as the guest .dat: do not repost).
+  Verdict: not useful for the root-redirect grey; no new lead.
+- Status: root build (identity-root) built and on the work release; still grey on the user's tab; no server log yet.
