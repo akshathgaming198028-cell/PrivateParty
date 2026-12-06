@@ -58,6 +58,15 @@ jobs:
           mv "$RUNNER_TEMP/src_swapped.apk" "$RUNNER_TEMP/src.apk"
           ls -la "$RUNNER_TEMP/src.apk"
 
+      - name: XOR-decode one ELF section of a native library (if the spec asks)
+        run: |
+          set -e
+          SD=$(python3 -c "import json,sys; print(json.dumps(json.load(open(sys.argv[1])).get('section_decode','')))" "${{ steps.spec.outputs.path }}")
+          if [ "$SD" = '""' ]; then echo "no section decode in spec"; exit 0; fi
+          read ENTRY SECTION KEY <<< "$(python3 -c "import json,sys; d=json.load(open(sys.argv[1]))['section_decode']; print(d['entry'], d['section'], d['key'])" "${{ steps.spec.outputs.path }}")"
+          python3 -I tools/alpha/xor_section.py "$RUNNER_TEMP/src.apk" "$ENTRY" "$SECTION" "$KEY" "$RUNNER_TEMP/src_decoded.apk"
+          mv "$RUNNER_TEMP/src_decoded.apk" "$RUNNER_TEMP/src.apk"
+
       - name: Apply verified native byte patches (if the spec asks)
         run: |
           set -e
