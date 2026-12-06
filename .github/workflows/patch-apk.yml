@@ -198,6 +198,17 @@ jobs:
             echo "no dex patch in this spec"
           fi
 
+      - name: Remove entries from the APK (if the spec asks)
+        run: |
+          set -e
+          RM=$(python3 -c "import json,sys; print(' '.join(json.load(open(sys.argv[1])).get('remove_entries',[])))" "${{ steps.spec.outputs.path }}")
+          if [ -n "$RM" ]; then
+            cd "$RUNNER_TEMP" && zip -d src.apk $RM && cd - >/dev/null
+            unzip -l "$RUNNER_TEMP/src.apk" | grep -c "libtersafe2" || true
+          else
+            echo "no entries to remove in this spec"
+          fi
+
       - name: Apply stubs
         run: |
           set -e
