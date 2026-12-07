@@ -1,0 +1,34 @@
+{
+ "source_asset": "v1.0.4.xapk",
+ "inner_apk": "com.dts.freefire.apk",
+ "output_name": "Alpha-1.0.4-match-v13.apk",
+ "note": "Match v13: v12 plus CurrentMatch returns the current game when the type check fails (mov r1,#0 -> mov r1,r2), so the waiting room counts as the match for BattleStart.",
+ "patches": [
+  {
+   "name": "ConnectToLobbyService entry -> forced URL stub",
+   "rva": "0xd13528",
+   "kind": "bytes",
+   "hex": "c07c19ea"
+  },
+  {
+   "name": "forced URL stub (cave)",
+   "rva": "0x1372830",
+   "kind": "bytes",
+   "hex": "0d402de910008fe20a12f5eb0010a0e10d40bde8f04d2de93783e6ea3132372e302e302e313a313030303200"
+  },
+  {
+   "name": "BattleStart: skip null check before LoadAndRun<SingleplayerGame> (beq -> nop)",
+   "rva": "0xa3de40",
+   "kind": "bytes",
+   "hex": "0000a0e1"
+  },
+  {
+   "name": "CurrentMatch: return current game instead of null (mov r1,#0 -> mov r1,r2)",
+   "rva": "0xa1aa44",
+   "kind": "bytes",
+   "hex": "0210a0e1"
+  }
+ ],
+ "redirect_metadata": true,
+ "add_server": true
+}
