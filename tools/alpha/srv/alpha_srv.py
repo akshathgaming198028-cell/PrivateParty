@@ -254,14 +254,33 @@ def _ustr(s):
     return struct.pack('<I', len(raw)) + raw
 
 
+WAIT_MS = 40000          # warehouse countdown before the match starts
+MATCH_SECRET = 'alpha-match-secret'
+_battle = {'sent': False}
+
+
+def _send_battle_start(sock, addr):
+    """BattleStart_Res (111): Size u16, Key str, RoomID u64, BattleID u64. Sent once when the countdown ends."""
+    if _battle['sent']:
+        return
+    _battle['sent'] = True
+    key = _ustr(MATCH_SECRET)
+    body = key + struct.pack('<QQ', 1, 1)
+    _send_udp(sock, addr, 2, 111, struct.pack('<H', len(body) + 2) + body)
+    _log('MATCH UDP sent BattleStart (111) to %s' % (addr,))
+
+
 def _post_join(sock, addr, payload):
     """Messages the 1.0.4 client waits for after JoinMatch_Res (layouts from the decompiled C#):
-    PlayerJoin_Res 101, SyncSceneInfo_Res 117, VarSyncGRI 501, JoinMatchFinished 131.
+    PlayerJoin_Res 101, SyncSceneInfo_Res 117, BindPRI 119, PRI data 500, VarSyncGRI 501,
+    JoinMatchFinished 131, then BattleStart 111 when the countdown ends.
     Sent reliable (sendopt 2). Structs with a Size field carry their own total length."""
     uid = struct.unpack_from('<Q', payload, 2)[0]
     n = struct.unpack_from('<I', payload, 18)[0]
     nick = payload[22:22 + n].decode('utf-8', 'replace') or 'Player'
     pid = 0x01010001  # team 1, slot 1 (same as the Smoky reference)
+    rep_id = 1
+    _battle['sent'] = False
 
     # PMatchPlayerInfo: Size, UserID u64, PlayerID u32, NickName, Position (3x i32), Rotation (3x i16),
     # IsBot u8, PhysXState u8, PhysXPose u8, Equipments (i32 count)
@@ -281,12 +300,32 @@ def _post_join(sock, addr, payload):
     # SyncSceneInfo_Res: Size, PickupDataList (i32 0), SpawnObjectDataList (i32 0)
     _send_udp(sock, addr, 2, 117, struct.pack('<Hii', 10, 0, 0))
 
+    # BindPRI_Res: Size, PRIBindInfoList (i32 count), each PPRIBindInfo = Size u16, RepID u32, EntityType u8, EntityGameID u32
+    bind = struct.pack('<H', 11) + struct.pack('<IBI', rep_id, 1, pid)  # EntityType 1 = player
+    _send_udp(sock, addr, 2, 119, struct.pack('<Hi', 2 + 4 + len(bind), 1) + bind)
+
+    # PRI data (500): RepEntityID u32, then replication pool (u16 byte length; each entry = type u8, id u8, value).
+    # Player vars from Smoky's verified list: 0 CUR_HP u16 = 200, 1 MAX_HP u16 = 200, 6 CUR_EP u8 = 100, 7 MAX_EP u8 = 100, 8 STATUS u8 = 0, 10 KILL_COUNT u8 = 0
+    entries = [(0, 3, 200), (1, 3, 200), (6, 1, 100), (7, 1, 100), (8, 1, 0), (10, 1, 0)]
+    pool = b''
+    for var_id, vtype, val in entries:
+        if vtype == 3:
+            pool += struct.pack('<BBH', vtype, var_id, val)
+        else:
+            pool += struct.pack('<BBB', vtype, var_id, val)
+    _send_udp(sock, addr, 2, 500, struct.pack('<IH', rep_id, len(pool)) + pool)
+
     # VarSync GRI: replication pool (u16 byte length, then type u8, id u8, value). var 0 = AliveCount u8 = 1
     _send_udp(sock, addr, 2, 501, struct.pack('<H', 3) + bytes([1, 0, 1]))
 
     # JoinMatchFinished_Res: Size only
     _send_udp(sock, addr, 2, 131, struct.pack('<H', 2))
-    _log('MATCH UDP sent GRI (501) and JoinMatchFinished (131) to %s' % (addr,))
+    _log('MATCH UDP sent BindPRI, PRI data, GRI (501) and JoinMatchFinished (131) to %s' % (addr,))
+
+    # Battle start when the countdown ends (the client gives up if this never comes)
+    t = threading.Timer(WAIT_MS / 1000.0, _send_battle_start, args=(sock, addr))
+    t.daemon = True
+    t.start()
 
 
 class MatchUdp(socketserver.BaseRequestHandler):
@@ -319,7 +358,8 @@ class MatchUdp(socketserver.BaseRequestHandler):
             return
         if cmd == 100:
             # RUDP_JOIN_MATCH request -> S2C_RUDP_JoinMatch_Res: Size(u16) Reason(u32, 0=ERR_NONE) RoomID(u64) MatchTime(i32)
-            body = (18).to_bytes(2, 'little') + (0).to_bytes(4, 'little') + (1).to_bytes(8, 'little') + (0).to_bytes(4, 'little', signed=True)
+            # MatchTime = waiting countdown in ms (client shows 40-45 s warehouse countdown)
+            body = (18).to_bytes(2, 'little') + (0).to_bytes(4, 'little') + (1).to_bytes(8, 'little') + (WAIT_MS).to_bytes(4, 'little', signed=True)
             _send_udp(sock, self.client_address, 0, 100, body)
             _log('MATCH UDP join reply (ERR_NONE) to %s' % (self.client_address,))
             try:
