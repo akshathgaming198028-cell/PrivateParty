@@ -255,23 +255,24 @@ _udp_seq = [0]
 # Client UDPReliableTracking.PacketRecv accepts a reliable packet (sendopt 1, 2 or 5, cmd != 2) only when its
 # OrderID equals the next expected order (starts at 0, +1 per accepted packet). Older = DROP, newer = PENDING.
 # So every reliable packet we send takes the next order number; unreliable packets keep order 0.
-_udp_order = [0]
+_udp_order = [1]  # 0 is used by the HELLO reply and the dropped post-join messages
 
 
 def _is_reliable_send(sendopt, cmd):
     return cmd != 2 and sendopt in (1, 2, 5)
 
 
-def _send_udp(sock, addr, sendopt, cmd, body, seq=None):
+def _send_udp(sock, addr, sendopt, cmd, body, seq=None, order=None):
     """Build a match UDP packet: key(108) crc7 sendopt seq order cmd len body."""
     if seq is None:
         seq = _udp_seq[0]
         _udp_seq[0] = (_udp_seq[0] + 1) & 0xFFFF
-    if _is_reliable_send(sendopt, cmd):
-        order = _udp_order[0] & 0xFFFF
-        _udp_order[0] = (_udp_order[0] + 1) & 0xFFFF
-    else:
-        order = 0
+    if order is None:
+        if _is_reliable_send(sendopt, cmd):
+            order = _udp_order[0] & 0xFFFF
+            _udp_order[0] = (_udp_order[0] + 1) & 0xFFFF
+        else:
+            order = 0
     rest = bytes([sendopt]) + seq.to_bytes(2, 'little') + order.to_bytes(2, 'little') \
         + cmd.to_bytes(2, 'little') + len(body).to_bytes(2, 'little') + body
     sock.sendto(bytes([108, crc7(rest)]) + rest, addr)
@@ -337,15 +338,15 @@ def _post_join(sock, addr, payload):
 
     # PlayerJoin_Res: Size, Player, TickCount u32, AvatarData
     pj_inner = player + struct.pack('<I', 0) + avatar
-    _send_udp(sock, addr, 2, 101, struct.pack('<H', len(pj_inner) + 2) + pj_inner)
+    _send_udp(sock, addr, 2, 101, struct.pack('<H', len(pj_inner) + 2) + pj_inner, order=0)
     _log('MATCH UDP sent PlayerJoin (101) uid=%d nick=%s' % (uid, nick))
 
     # SyncSceneInfo_Res: Size, PickupDataList (i32 0), SpawnObjectDataList (i32 0)
-    _send_udp(sock, addr, 2, 117, struct.pack('<Hii', 10, 0, 0))
+    _send_udp(sock, addr, 2, 117, struct.pack('<Hii', 10, 0, 0), order=0)
 
     # BindPRI_Res: Size, PRIBindInfoList (i32 count), each PPRIBindInfo = Size u16, RepID u32, EntityType u8, EntityGameID u32
     bind = struct.pack('<H', 11) + struct.pack('<IBI', rep_id, 1, pid)  # EntityType 1 = player
-    _send_udp(sock, addr, 2, 119, struct.pack('<Hi', 2 + 4 + len(bind), 1) + bind)
+    _send_udp(sock, addr, 2, 119, struct.pack('<Hi', 2 + 4 + len(bind), 1) + bind, order=0)
 
     # PRI data (500): RepEntityID u32, then replication pool (u16 byte length; each entry = type u8, id u8, value).
     # Player vars from Smoky's verified list: 0 CUR_HP u16 = 200, 1 MAX_HP u16 = 200, 6 CUR_EP u8 = 100, 7 MAX_EP u8 = 100, 8 STATUS u8 = 0, 10 KILL_COUNT u8 = 0
@@ -356,13 +357,13 @@ def _post_join(sock, addr, payload):
             pool += struct.pack('<BBH', vtype, var_id, val)
         else:
             pool += struct.pack('<BBB', vtype, var_id, val)
-    _send_udp(sock, addr, 2, 500, struct.pack('<IH', rep_id, len(pool)) + pool)
+    _send_udp(sock, addr, 2, 500, struct.pack('<IH', rep_id, len(pool)) + pool, order=0)
 
     # VarSync GRI: replication pool (u16 byte length, then type u8, id u8, value). var 0 = AliveCount u8 = 1
-    _send_udp(sock, addr, 2, 501, struct.pack('<H', 3) + bytes([1, 0, 1]))
+    _send_udp(sock, addr, 2, 501, struct.pack('<H', 3) + bytes([1, 0, 1]), order=0)
 
     # JoinMatchFinished_Res: Size only
-    _send_udp(sock, addr, 2, 131, struct.pack('<H', 2))
+    _send_udp(sock, addr, 2, 131, struct.pack('<H', 2), order=0)
     _log('MATCH UDP sent BindPRI, PRI data, GRI (501) and JoinMatchFinished (131) to %s' % (addr,))
 
     # Battle start when the countdown ends (the client gives up if this never comes)
@@ -459,7 +460,7 @@ class MatchUdp(socketserver.BaseRequestHandler):
         if cmd == 1:
             body = self.KEY.to_bytes(8, 'little')
             # HELLO reply uses seq 0 like the reference server; echoing the client's counter leaves its handshake unfinished.
-            _send_udp(sock, self.client_address, 1, 1, body, 0)
+            _send_udp(sock, self.client_address, 1, 1, body, 0, order=0)
             _log('MATCH UDP sent HELLO key reply to %s seq=%d' % (self.client_address, seq))
 
 
