@@ -29,7 +29,7 @@ def _write(path, mode, data):
 
 
 BIN_DIR = '/sdcard/Download/ppbins'   # debug bins go in their own folder so Downloads stays clean
-ANSWER_1001 = False                   # v4 answered player-state with a live countdown and made things worse; off for v5
+ANSWER_1001 = True                    # v4 lock-up came from a reply without the Size field; fixed in v6
 
 
 def _save_bin(name, data):
@@ -372,7 +372,8 @@ class MatchUdp(socketserver.BaseRequestHandler):
             elapsed = now - _join['t'] if _join['t'] else 0.0
             rem_ms = max(0, int(WAIT_MS - elapsed * 1000))
             tick = int(elapsed * 30.30303) & 0xFFFFFFFF
-            _send_udp(sock, self.client_address, 0, 1001, struct.pack('<iiI', rem_ms, 0, tick))
+            # 1.0.4 S2C_UDP_PlayerState_Res: Size(u16, total length), MatchTime(i32), PlayerStates(i32 count + 40-byte items), TickCount(u32)
+            _send_udp(sock, self.client_address, 0, 1001, struct.pack('<HiiI', 14, rem_ms, 0, tick))
             return
         seq = int.from_bytes(data[3:5], 'little')
         cmd = int.from_bytes(data[7:9], 'little')
