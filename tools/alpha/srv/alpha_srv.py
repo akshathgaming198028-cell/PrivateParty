@@ -28,6 +28,21 @@ def _write(path, mode, data):
         return False
 
 
+BIN_DIR = '/sdcard/Download/ppbins'   # debug bins go in their own folder so Downloads stays clean
+ANSWER_1001 = False                   # v4 answered player-state with a live countdown and made things worse; off for v5
+
+
+def _save_bin(name, data):
+    for base in (BIN_DIR, DATA or '/data/local/tmp'):
+        try:
+            os.makedirs(base, exist_ok=True)
+        except Exception:
+            pass
+        if _write(os.path.join(base, name), 'wb', data):
+            return True
+    return False
+
+
 def _log(msg):
     line = (datetime.datetime.now().isoformat() + ' ' + msg + '\n').encode('utf-8', 'replace')
     for base in ('/sdcard/Download', DATA or '/data/local/tmp'):
@@ -347,12 +362,10 @@ class MatchUdp(socketserver.BaseRequestHandler):
             _log('MATCH UDP #%d from %s %d bytes hex=%s' % (_count[0], self.client_address, len(data), data[:64].hex()))
         if peek not in (1001, 3, 2) and _bins[0] < 150:
             _bins[0] += 1
-            for base in ('/sdcard/Download', DATA or '/data/local/tmp'):
-                if _write(os.path.join(base, 'alpha_match_udp_%03d.bin' % _count[0]), 'wb', data):
-                    break
+            _save_bin('alpha_match_udp_%03d.bin' % _count[0], data)
         if len(data) < 11:
             return
-        if peek == 1001:
+        if peek == 1001 and ANSWER_1001:
             # PlayerState: answer with the countdown (match_time_ms), no other players yet, and server tick.
             # Smoky's reference: body = matchTimeMs(i32) + count(i32) + states + tick(u32).
             now = time.monotonic()
