@@ -444,7 +444,8 @@ class MatchUdp(socketserver.BaseRequestHandler):
             return
         if cmd == 1:
             body = self.KEY.to_bytes(8, 'little')
-            _send_udp(sock, self.client_address, 1, 1, body, seq)
+            # HELLO reply uses seq 0 like the reference server; echoing the client's counter leaves its handshake unfinished.
+            _send_udp(sock, self.client_address, 1, 1, body, 0)
             _log('MATCH UDP sent HELLO key reply to %s seq=%d' % (self.client_address, seq))
 
 
