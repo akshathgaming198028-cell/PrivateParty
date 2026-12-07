@@ -1,0 +1,34 @@
+{
+ "source_asset": "v1.0.4.xapk",
+ "inner_apk": "com.dts.freefire.apk",
+ "output_name": "Alpha-1.0.4-match-v11.apk",
+ "note": "Match v11: v10 warehouse (server match) + v51 lobby->singleplayer loader hooked at warehouse OnSceneLoaded, so the warehouse hands off to the singleplayer match (bots/pickups from OnGameSetup).",
+ "patches": [
+  {
+   "name": "ConnectToLobbyService entry -> forced URL stub",
+   "rva": "0xd13528",
+   "kind": "bytes",
+   "hex": "c07c19ea"
+  },
+  {
+   "name": "forced URL stub (cave)",
+   "rva": "0x1372830",
+   "kind": "bytes",
+   "hex": "0d402de910008fe20a12f5eb0010a0e10d40bde8f04d2de93783e6ea3132372e302e302e313a313030303200"
+  },
+  {
+   "name": "Lobby->singleplayer loader with markers (pc-relative) + early wrapper",
+   "rva": "0x331d24",
+   "kind": "bytes",
+   "hex": "f0412de9040100e3000040e300008fe0cb1436eb0010a0e3242625eb081436eb08d04de20d10a0e1081436eb0040a0e100509de50060a0e3050056e12d0000aa060194e7b71236ebef1000e3001040e301108fe0e72000e3002040e302208fe0b91236eb000050e30100001a016086e2f0ffffea0070a0e19a0000e3000040e300008fe0ae1436eb0010a0e3072625eb0700a0e1c41236ebc71436eb0080a0e1850000e3000040e300008fe0a41436eb0010a0e3fd2525ebc8360ce31b3140e303308fe0000093e50020a0e30c2080e50810a0e10020a0e34ce02aeb520000e3000040e300008fe0951436eb0010a0e3ee2525eb050000ea240000e3000040e300008fe08e1436eb0010a0e3e72525eb08d08de2f081bde84c4831207374617274004c483220666f756e64004c4832206e6f6e65004c4833206c6f6164004c483420646f6e6500434f570053696e676c65706c6179657247616d650001402de9a6ffffeb0140bde8704c2de9f43c1cea"
+  },
+  {
+   "name": "Warehouse OnSceneLoaded entry: jump to early wrapper",
+   "rva": "0xa41264",
+   "kind": "bytes",
+   "hex": "05c3e3ea"
+  }
+ ],
+ "redirect_metadata": true,
+ "add_server": true
+}
