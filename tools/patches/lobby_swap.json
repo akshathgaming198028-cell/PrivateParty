@@ -3,6 +3,9 @@
  "output_name": "Lobby-swap.apk",
  "note": "Smoky 1.16 with the lobby background replaced by 1.39 Lobby_snowBG. Same Texture2D object (img_Lobby_bg, format 3 RGB24, 1334x750, 1 mip). Only this one entry changes. Replace-only: the release asset is overwritten each run.",
  "add_server": false,
- "replace_entries": {"assets/bin/Data/d81d4d02d4a52f44da4081e872f3c4b5": "tools/lobby/img_Lobby_bg_swapped.data"},
- "patches": []
+ "replace_entries": {
+  "assets/bin/Data/d81d4d02d4a52f44da4081e872f3c4b5": "tools/lobby/img_Lobby_bg_swapped.data"
+ },
+ "patches": [],
+ "sign_v1_only": true
 }
