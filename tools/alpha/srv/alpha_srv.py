@@ -346,6 +346,26 @@ def _post_join(sock, addr, payload):
     t.daemon = True
     t.start()
 
+    # Periodic server time (cmd 1000, the reference server sends it about every second).
+    # 1.0.4 SyncServerTime_Req layout: Size(u16 = 6) + ServerGameTickCount(u32, 30 Hz).
+    gen = _time_gen[0] = _time_gen[0] + 1
+    threading.Thread(target=_time_sync_loop, args=(sock, addr, gen), daemon=True).start()
+
+
+_time_gen = [0]
+
+
+def _time_sync_loop(sock, addr, gen):
+    start = time.monotonic()
+    while _time_gen[0] == gen and time.monotonic() - start < 300:
+        tick = int((time.monotonic() - start) * 30.30303) & 0xFFFFFFFF
+        try:
+            _send_udp(sock, addr, 0, 1000, struct.pack('<HI', 6, tick))
+        except Exception as e:
+            _log('time sync send failed: %r' % (e,))
+            return
+        time.sleep(1.0)
+
 
 class MatchUdp(socketserver.BaseRequestHandler):
     """Match UDP. Header (11 bytes): key(108) crc sendopt seq(u16) order(u16) cmd(u16) len(u16), LE.
