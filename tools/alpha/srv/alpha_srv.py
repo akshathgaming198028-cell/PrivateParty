@@ -423,7 +423,8 @@ class MatchUdp(socketserver.BaseRequestHandler):
         cmd = int.from_bytes(data[7:9], 'little')
         so = data[2]
         # Reliable packets from the client need an ACK (cmd 2): body = acked seq (u16) + 4 bytes.
-        if so & 2 and cmd != 2:
+        # Client IsReliable(cmd, sendopt): sendopt 1 (HELLO), 2 (RELIABLE) and 5 (VAR_RELIABLE) need an ACK, cmd 2 never does.
+        if so in (1, 2, 5) and cmd != 2:
             _send_udp(sock, self.client_address, 0, 2, seq.to_bytes(2, 'little') + bytes(4))
         if cmd == 2:
             return  # client ACK for our packets: nothing to do yet
