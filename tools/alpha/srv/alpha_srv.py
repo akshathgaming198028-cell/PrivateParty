@@ -273,6 +273,7 @@ WAIT_MS = 40000          # warehouse countdown before the match starts
 MATCH_SECRET = 'alpha-match-secret'
 _battle = {'sent': False}
 _join = {'t': None}   # monotonic time of the last join, for the countdown
+_last_state = {'raw': None}  # our own player state (36 bytes) from the client's last 1001
 _bins = [0]           # how many debug .bin files were written
 
 
@@ -368,12 +369,20 @@ class MatchUdp(socketserver.BaseRequestHandler):
         if peek == 1001 and ANSWER_1001:
             # PlayerState: answer with the countdown (match_time_ms), no other players yet, and server tick.
             # Smoky's reference: body = matchTimeMs(i32) + count(i32) + states + tick(u32).
+            if len(data) >= 49:
+                _last_state['raw'] = bytes(data[13:49])
             now = time.monotonic()
             elapsed = now - _join['t'] if _join['t'] else 0.0
             rem_ms = max(0, int(WAIT_MS - elapsed * 1000))
             tick = int(elapsed * 30.30303) & 0xFFFFFFFF
-            # 1.0.4 S2C_UDP_PlayerState_Res: Size(u16, total length), MatchTime(i32), PlayerStates(i32 count + 40-byte items), TickCount(u32)
-            _send_udp(sock, self.client_address, 0, 1001, struct.pack('<HiiI', 14, rem_ms, 0, tick))
+            # 1.0.4 S2C_UDP_PlayerState_Res: Size(u16, total length), MatchTime(i32), PlayerStates(i32 count + items), TickCount(u32).
+            # Each PSyncedPlayerState item is 36 bytes (Size u16 = 36 included). The client's own 1001 body is
+            # Size(42) + its state (36 bytes) + tick, so the state is body[2:38]. Echo it back so the room lists us.
+            raw = _last_state['raw']
+            states = raw or b''
+            count = 1 if raw else 0
+            out = struct.pack('<Hii', 14 + len(states), rem_ms, count) + states + struct.pack('<I', tick)
+            _send_udp(sock, self.client_address, 0, 1001, out)
             return
         seq = int.from_bytes(data[3:5], 'little')
         cmd = int.from_bytes(data[7:9], 'little')
