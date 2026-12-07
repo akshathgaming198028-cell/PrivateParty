@@ -309,8 +309,13 @@ jobs:
           APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | tail -1)
           ZIPALIGN=$(ls -d "$ANDROID_HOME"/build-tools/*/zipalign | tail -1)
           "$ZIPALIGN" -f 4 "$OUT" "$OUT.aligned"
+          # Specs can ask for a v1-only signature (no APK Signing Block). The Smoky 2018 clone is
+          # v1-only and its login works; a v2 block changes what the vault key derivation sees.
+          V1ONLY=$(python3 -c "import json,sys; print(str(json.load(open(sys.argv[1])).get('sign_v1_only', False)).lower())" "${{ steps.spec.outputs.path }}")
+          V2FLAG=""
+          if [ "$V1ONLY" = "true" ]; then V2FLAG="--v2-signing-enabled false --v3-signing-enabled false --v4-signing-enabled false"; echo "signing v1 only"; fi
           "$APKSIGNER" sign --ks "$RUNNER_TEMP/debug.jks" --ks-pass pass:6f047626e2df69e726c1f488724661cd --key-pass pass:6f047626e2df69e726c1f488724661cd \
-            --ks-key-alias pp --out "$OUT.signed.apk" "$OUT.aligned"
+            --ks-key-alias pp $V2FLAG --out "$OUT.signed.apk" "$OUT.aligned"
           mv "$OUT.signed.apk" "$OUT"
           ls -la "$OUT"
 
