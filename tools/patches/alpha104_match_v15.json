@@ -1,0 +1,46 @@
+{
+ "source_asset": "v1.0.4.xapk",
+ "inner_apk": "com.dts.freefire.apk",
+ "output_name": "Alpha-1.0.4-match-v15.apk",
+ "note": "Match v15: v13 + loading step (0xa3030c) calls MultiplePlayerGame.OnConnected(current game, 1) through a cave at 0x1372860, which fires the connected event and starts the battle join. Replaces v14 stub.",
+ "patches": [
+  {
+   "name": "ConnectToLobbyService entry -> forced URL stub",
+   "rva": "0xd13528",
+   "kind": "bytes",
+   "hex": "c07c19ea"
+  },
+  {
+   "name": "forced URL stub (cave)",
+   "rva": "0x1372830",
+   "kind": "bytes",
+   "hex": "0d402de910008fe20a12f5eb0010a0e10d40bde8f04d2de93783e6ea3132372e302e302e313a313030303200"
+  },
+  {
+   "name": "BattleStart: skip null check before LoadAndRun<SingleplayerGame> (beq -> nop)",
+   "rva": "0xa3de40",
+   "kind": "bytes",
+   "hex": "0000a0e1"
+  },
+  {
+   "name": "CurrentMatch: return current game instead of null (mov r1,#0 -> mov r1,r2)",
+   "rva": "0xa1aa44",
+   "kind": "bytes",
+   "hex": "0210a0e1"
+  },
+  {
+   "name": "LoadingProcessConnectGS.OnUpdateProcess -> branch to battle-connect cave",
+   "rva": "0xa3030c",
+   "kind": "bytes",
+   "hex": "530925ea"
+  },
+  {
+   "name": "Battle-connect cave: OnConnected(CurrentMatch(), 1) once, then done",
+   "rva": "0x1372860",
+   "kind": "bytes",
+   "hex": "10402de952a0daeb000050e30600000a0040a0e10400a0e10110a0e30020a0e36c15dbeb0200a0e31080bde80100a0e31080bde8"
+  }
+ ],
+ "redirect_metadata": true,
+ "add_server": true
+}
