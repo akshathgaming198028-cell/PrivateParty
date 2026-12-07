@@ -289,6 +289,11 @@ def _send_battle_start(sock, addr):
     _log('MATCH UDP sent BattleStart (111) to %s' % (addr,))
 
 
+def _battle_timer(gen):
+    if _battle.get('gen') == gen and _battle.get('sock') is not None:
+        _send_battle_start(_battle['sock'], _battle['addr'])
+
+
 def _post_join(sock, addr, payload):
     """Messages the 1.0.4 client waits for after JoinMatch_Res (layouts from the decompiled C#):
     PlayerJoin_Res 101, SyncSceneInfo_Res 117, BindPRI 119, PRI data 500, VarSyncGRI 501,
@@ -348,7 +353,11 @@ def _post_join(sock, addr, payload):
     _log('MATCH UDP sent BindPRI, PRI data, GRI (501) and JoinMatchFinished (131) to %s' % (addr,))
 
     # Battle start when the countdown ends (the client gives up if this never comes)
-    t = threading.Timer(WAIT_MS / 1000.0, _send_battle_start, args=(sock, addr))
+    # Battle start goes to the newest join only: each join bumps the generation, so stale timers do nothing.
+    _battle['gen'] = _battle.get('gen', 0) + 1
+    _battle['sock'], _battle['addr'] = sock, addr
+    my_gen = _battle['gen']
+    t = threading.Timer(WAIT_MS / 1000.0, _battle_timer, args=(my_gen,))
     t.daemon = True
     t.start()
 
