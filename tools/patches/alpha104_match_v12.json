@@ -1,0 +1,28 @@
+{
+ "source_asset": "v1.0.4.xapk",
+ "inner_apk": "com.dts.freefire.apk",
+ "output_name": "Alpha-1.0.4-match-v12.apk",
+ "note": "Match v12: v10 warehouse; BattleStart skips the match-field null check (0xa3de40 beq -> nop) so it reaches LoadAndRun<SingleplayerGame>.",
+ "patches": [
+  {
+   "name": "ConnectToLobbyService entry -> forced URL stub",
+   "rva": "0xd13528",
+   "kind": "bytes",
+   "hex": "c07c19ea"
+  },
+  {
+   "name": "forced URL stub (cave)",
+   "rva": "0x1372830",
+   "kind": "bytes",
+   "hex": "0d402de910008fe20a12f5eb0010a0e10d40bde8f04d2de93783e6ea3132372e302e302e313a313030303200"
+  },
+  {
+   "name": "BattleStart: skip null check before LoadAndRun<SingleplayerGame> (beq -> nop)",
+   "rva": "0xa3de40",
+   "kind": "bytes",
+   "hex": "0000a0e1"
+  }
+ ],
+ "redirect_metadata": true,
+ "add_server": true
+}
