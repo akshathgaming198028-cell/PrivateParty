@@ -9,6 +9,7 @@ import http.server
 import json
 import os
 import socketserver
+import struct
 import threading
 import time
 
@@ -248,6 +249,46 @@ def _send_udp(sock, addr, sendopt, cmd, body, seq=None):
     sock.sendto(bytes([108, crc7(rest)]) + rest, addr)
 
 
+def _ustr(s):
+    raw = s.encode('utf-8')
+    return struct.pack('<I', len(raw)) + raw
+
+
+def _post_join(sock, addr, payload):
+    """Messages the 1.0.4 client waits for after JoinMatch_Res (layouts from the decompiled C#):
+    PlayerJoin_Res 101, SyncSceneInfo_Res 117, VarSyncGRI 501, JoinMatchFinished 131.
+    Sent reliable (sendopt 2). Structs with a Size field carry their own total length."""
+    uid = struct.unpack_from('<Q', payload, 2)[0]
+    n = struct.unpack_from('<I', payload, 18)[0]
+    nick = payload[22:22 + n].decode('utf-8', 'replace') or 'Player'
+    pid = 0x01010001  # team 1, slot 1 (same as the Smoky reference)
+
+    # PMatchPlayerInfo: Size, UserID u64, PlayerID u32, NickName, Position (3x i32), Rotation (3x i16),
+    # IsBot u8, PhysXState u8, PhysXPose u8, Equipments (i32 count)
+    inner = struct.pack('<QI', uid, pid) + _ustr(nick)
+    inner += struct.pack('<iii', 0, 0, 0) + struct.pack('<hhh', 0, 0, 0)
+    inner += struct.pack('<BBB', 0, 0, 0) + struct.pack('<i', 0)
+    player = struct.pack('<H', len(inner) + 2) + inner
+
+    # PAvatarData: Size u16, AvatarID u32, SkinColor u32, Cloth (i32 count, 0 items)
+    avatar = struct.pack('<HIIi', 14, 102000004, 1, 0)
+
+    # PlayerJoin_Res: Size, Player, TickCount u32, AvatarData
+    pj_inner = player + struct.pack('<I', 0) + avatar
+    _send_udp(sock, addr, 2, 101, struct.pack('<H', len(pj_inner) + 2) + pj_inner)
+    _log('MATCH UDP sent PlayerJoin (101) uid=%d nick=%s' % (uid, nick))
+
+    # SyncSceneInfo_Res: Size, PickupDataList (i32 0), SpawnObjectDataList (i32 0)
+    _send_udp(sock, addr, 2, 117, struct.pack('<Hii', 10, 0, 0))
+
+    # VarSync GRI: replication pool (u16 byte length, then type u8, id u8, value). var 0 = AliveCount u8 = 1
+    _send_udp(sock, addr, 2, 501, struct.pack('<H', 3) + bytes([1, 0, 1]))
+
+    # JoinMatchFinished_Res: Size only
+    _send_udp(sock, addr, 2, 131, struct.pack('<H', 2))
+    _log('MATCH UDP sent GRI (501) and JoinMatchFinished (131) to %s' % (addr,))
+
+
 class MatchUdp(socketserver.BaseRequestHandler):
     """Match UDP. Header (11 bytes): key(108) crc sendopt seq(u16) order(u16) cmd(u16) len(u16), LE.
     Answers UDP_HELLO (cmd 1) with a HELLO whose body is a u64 key. CRC7 is computed the way the client checks it."""
@@ -281,6 +322,10 @@ class MatchUdp(socketserver.BaseRequestHandler):
             body = (18).to_bytes(2, 'little') + (0).to_bytes(4, 'little') + (1).to_bytes(8, 'little') + (0).to_bytes(4, 'little', signed=True)
             _send_udp(sock, self.client_address, 0, 100, body)
             _log('MATCH UDP join reply (ERR_NONE) to %s' % (self.client_address,))
+            try:
+                _post_join(sock, self.client_address, data[11:])
+            except Exception as e:
+                _log('MATCH post-join failed: %r' % (e,))
             return
         if cmd == 1:
             body = self.KEY.to_bytes(8, 'little')
