@@ -257,6 +257,8 @@ def _ustr(s):
 WAIT_MS = 40000          # warehouse countdown before the match starts
 MATCH_SECRET = 'alpha-match-secret'
 _battle = {'sent': False}
+_join = {'t': None}   # monotonic time of the last join, for the countdown
+_bins = [0]           # how many debug .bin files were written
 
 
 def _send_battle_start(sock, addr):
@@ -281,6 +283,7 @@ def _post_join(sock, addr, payload):
     pid = 0x01010001  # team 1, slot 1 (same as the Smoky reference)
     rep_id = 1
     _battle['sent'] = False
+    _join['t'] = time.monotonic()
 
     # PMatchPlayerInfo: Size, UserID u64, PlayerID u32, NickName, Position (3x i32), Rotation (3x i16),
     # IsBot u8, PhysXState u8, PhysXPose u8, Equipments (i32 count)
@@ -338,11 +341,25 @@ class MatchUdp(socketserver.BaseRequestHandler):
         data = self.request[0]
         sock = self.request[1]
         _count[0] += 1
-        _log('MATCH UDP #%d from %s %d bytes hex=%s' % (_count[0], self.client_address, len(data), data[:64].hex()))
-        for base in ('/sdcard/Download', DATA or '/data/local/tmp'):
-            if _write(os.path.join(base, 'alpha_match_udp_%03d.bin' % _count[0]), 'wb', data):
-                break
+        peek = int.from_bytes(data[7:9], 'little') if len(data) >= 11 else -1
+        # 1001 (player state, ~30/s) and PING flood the log and the Download folder, so only the first few are kept.
+        if peek not in (1001, 3) or _count[0] < 40:
+            _log('MATCH UDP #%d from %s %d bytes hex=%s' % (_count[0], self.client_address, len(data), data[:64].hex()))
+        if peek not in (1001, 3, 2) and _bins[0] < 150:
+            _bins[0] += 1
+            for base in ('/sdcard/Download', DATA or '/data/local/tmp'):
+                if _write(os.path.join(base, 'alpha_match_udp_%03d.bin' % _count[0]), 'wb', data):
+                    break
         if len(data) < 11:
+            return
+        if peek == 1001:
+            # PlayerState: answer with the countdown (match_time_ms), no other players yet, and server tick.
+            # Smoky's reference: body = matchTimeMs(i32) + count(i32) + states + tick(u32).
+            now = time.monotonic()
+            elapsed = now - _join['t'] if _join['t'] else 0.0
+            rem_ms = max(0, int(WAIT_MS - elapsed * 1000))
+            tick = int(elapsed * 30.30303) & 0xFFFFFFFF
+            _send_udp(sock, self.client_address, 0, 1001, struct.pack('<iiI', rem_ms, 0, tick))
             return
         seq = int.from_bytes(data[3:5], 'little')
         cmd = int.from_bytes(data[7:9], 'little')
