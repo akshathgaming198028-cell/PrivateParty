@@ -282,7 +282,8 @@ def _send_battle_start(sock, addr):
     if _battle['sent']:
         return
     _battle['sent'] = True
-    key = _ustr(MATCH_SECRET)
+    # Use the Key the client sent in its join (its own copy of the match key), not our matchmaking secret.
+    key = struct.pack('<I', len(_battle.get('key', b''))) + _battle.get('key', b'') if _battle.get('key') else _ustr(MATCH_SECRET)
     body = key + struct.pack('<QQ', 1, 1)
     _send_udp(sock, addr, 2, 111, struct.pack('<H', len(body) + 2) + body)
     _log('MATCH UDP sent BattleStart (111) to %s' % (addr,))
@@ -296,6 +297,11 @@ def _post_join(sock, addr, payload):
     uid = struct.unpack_from('<Q', payload, 2)[0]
     n = struct.unpack_from('<I', payload, 18)[0]
     nick = payload[22:22 + n].decode('utf-8', 'replace') or 'Player'
+    # Join Key string follows the nickname (u32 length + bytes); keep it for BattleStart.
+    kofs = 22 + n
+    kn = struct.unpack_from('<I', payload, kofs)[0]
+    _battle['key'] = bytes(payload[kofs + 4:kofs + 4 + kn])
+    _log('MATCH join key=%r' % (_battle['key'],))
     pid = 0x01010001  # team 1, slot 1 (same as the Smoky reference)
     rep_id = 1
     _battle['sent'] = False
@@ -381,7 +387,7 @@ class MatchUdp(socketserver.BaseRequestHandler):
         # 1001 (player state, ~30/s) and PING flood the log and the Download folder, so only the first few are kept.
         if peek not in (1001, 3) or _count[0] < 40:
             _log('MATCH UDP #%d from %s %d bytes hex=%s' % (_count[0], self.client_address, len(data), data[:64].hex()))
-        if peek not in (1001, 3, 2) and _bins[0] < 150:
+        if peek not in (1001, 1000, 104, 105, 3, 2) and _bins[0] < 150:
             _bins[0] += 1
             _save_bin('alpha_match_udp_%03d.bin' % _count[0], data)
         if len(data) < 11:
