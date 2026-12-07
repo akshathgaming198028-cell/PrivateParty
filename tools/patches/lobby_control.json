@@ -1,0 +1,8 @@
+{
+ "source_asset": "Smoky-2018-clone.apk",
+ "output_name": "Control-resign.apk",
+ "note": "Control for the lobby swap: the same spec as lobby_swap.json, but the texture entry is replaced with the ORIGINAL Smoky bytes. Any login failure here comes from re-signing alone, not the texture.",
+ "add_server": false,
+ "replace_entries": {"assets/bin/Data/d81d4d02d4a52f44da4081e872f3c4b5": "tools/lobby/img_Lobby_bg_original.data"},
+ "patches": []
+}
