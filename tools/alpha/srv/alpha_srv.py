@@ -252,6 +252,14 @@ def crc7(buf):
 
 
 _udp_seq = [0]
+# Client UDPReliableTracking.PacketRecv accepts a reliable packet (sendopt 1, 2 or 5, cmd != 2) only when its
+# OrderID equals the next expected order (starts at 0, +1 per accepted packet). Older = DROP, newer = PENDING.
+# So every reliable packet we send takes the next order number; unreliable packets keep order 0.
+_udp_order = [0]
+
+
+def _is_reliable_send(sendopt, cmd):
+    return cmd != 2 and sendopt in (1, 2, 5)
 
 
 def _send_udp(sock, addr, sendopt, cmd, body, seq=None):
@@ -259,7 +267,12 @@ def _send_udp(sock, addr, sendopt, cmd, body, seq=None):
     if seq is None:
         seq = _udp_seq[0]
         _udp_seq[0] = (_udp_seq[0] + 1) & 0xFFFF
-    rest = bytes([sendopt]) + seq.to_bytes(2, 'little') + (0).to_bytes(2, 'little') \
+    if _is_reliable_send(sendopt, cmd):
+        order = _udp_order[0] & 0xFFFF
+        _udp_order[0] = (_udp_order[0] + 1) & 0xFFFF
+    else:
+        order = 0
+    rest = bytes([sendopt]) + seq.to_bytes(2, 'little') + order.to_bytes(2, 'little') \
         + cmd.to_bytes(2, 'little') + len(body).to_bytes(2, 'little') + body
     sock.sendto(bytes([108, crc7(rest)]) + rest, addr)
 
