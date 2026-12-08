@@ -477,6 +477,10 @@ class UdpCapture(socketserver.BaseRequestHandler):
 def start(datadir):
     global DATA
     DATA = datadir
+    # Lobby/match ports stay in TIME_WAIT after a session; without SO_REUSEADDR the next
+    # start fails to bind 10002 and the client gets "Lỗi kết nối máy chủ" (no lobby listener).
+    socketserver.TCPServer.allow_reuse_address = True
+    socketserver.UDPServer.allow_reuse_address = True
     for port in (8088, 9006, 9012):
         try:
             srv = http.server.ThreadingHTTPServer(('127.0.0.1', port), Handler)
