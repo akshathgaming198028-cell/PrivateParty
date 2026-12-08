@@ -1,0 +1,70 @@
+{
+  "source_asset": "v1.0.4.xapk",
+  "inner_apk": "com.dts.freefire.apk",
+  "output_name": "Alpha-1.0.4-match-v31.apk",
+  "note": "Match v31: loading stub calls MatchGameClient.Update (0xdef794) as the original did, then sets connected flag and returns done. Fixes frozen countdown/alive count from v30 (1001 stopped).",
+  "patches": [
+    {
+      "name": "ConnectToLobbyService entry -> forced URL stub",
+      "rva": "0xd13528",
+      "kind": "bytes",
+      "hex": "c07c19ea"
+    },
+    {
+      "name": "forced URL stub (cave)",
+      "rva": "0x1372830",
+      "kind": "bytes",
+      "hex": "0d402de910008fe20a12f5eb0010a0e10d40bde8f04d2de93783e6ea3132372e302e302e313a313030303200"
+    },
+    {
+      "name": "BattleStart: skip null check before LoadAndRun<SingleplayerGame> (beq -> nop)",
+      "rva": "0xa3de40",
+      "kind": "bytes",
+      "hex": "0000a0e1"
+    },
+    {
+      "name": "CurrentMatch: return current game instead of null (mov r1,#0 -> mov r1,r2)",
+      "rva": "0xa1aa44",
+      "kind": "bytes",
+      "hex": "0210a0e1"
+    },
+    {
+      "name": "LoadingProcessConnectGS.OnUpdateProcess -> gated cave v29",
+      "rva": "0xa3030c",
+      "kind": "bytes",
+      "hex": "6fc025ea"
+    },
+    {
+      "name": "Connect cave v28: CurrentMatch, OnConnected(game,1), SendJoinGame(game), done",
+      "rva": "0x1372860",
+      "kind": "bytes",
+      "hex": "10402de934c09fe53cff2fe10040a0e1000054e30700000a0400a0e10110a0e30020a0e318c09fe53cff2fe10400a0e110c09fe53cff2fe10200a0e31080bde8b4a9a100387ea3002c93a300"
+    },
+    {
+      "name": "PROBE cave v24 (stack-aligned log helper)",
+      "rva": "0xef3188",
+      "kind": "bytes",
+      "hex": "1f402de980c19fe53cff2fe10010a0e10020e0e3000051e308209115450f8fe2220000eb1f40bde8f0482de95cf19fe51f402de950c19fe53cff2fe10020a0e104109de5fe008fe2180000eb1f40bde8704c2de938f19fe51f402de9e8c300e30c0051e10e00000ae9c300e30c0051e10b00000a68c000e30c0051e10800000a69c000e30c0051e10500000a6cc000e30c0051e10200000abf008fe20020a0e3020000eb1f40bde8f0482de9e4f09fe5f0412de901dc4de20040a0e10150a0e10260a0e10d00a0e10410a0e10520a0e10630a0e1c0c09fe500c09ce53cff2fe10040a0e17d008fe297108fe2acc09fe500c09ce53cff2fe10070a0e1000057e30a00000a0d00a0e10110a0e30420a0e10730a0e188c09fe500c09ce53cff2fe10700a0e17cc09fe500c09ce53cff2fe101dc8de2f081bde8425320636d3d253038782073743d25640a004752492072643d2530387820636d3d253038780a004420636d643d25640a002f7364636172642f446f776e6c6f61642f70705f70726f62652e6c6f670061000000a0b4a9a10034dca3006c10a4000c01df00a82d4a01742f4a0184314a017c2f4a01"
+    },
+    {
+      "name": "PROBE hook BattleStart entry -> cave",
+      "rva": "0xa3dc30",
+      "kind": "bytes",
+      "hex": "54d512ea"
+    },
+    {
+      "name": "PROBE hook GRI handler entry -> cave",
+      "rva": "0xa41068",
+      "kind": "bytes",
+      "hex": "52c812ea"
+    },
+    {
+      "name": "v31 loading stub: MatchGameClient.Update then connected flag (padding 0x13a04d0)",
+      "rva": "0x13a04d0",
+      "kind": "bytes",
+      "hex": "10402de90040a0e10c0094e5000050e30200000a0010a0e310c09fe53cff2fe10110a0e31110c4e50200a0e31080bde894f7de00"
+    }
+  ],
+  "redirect_metadata": true,
+  "add_server": true
+}
