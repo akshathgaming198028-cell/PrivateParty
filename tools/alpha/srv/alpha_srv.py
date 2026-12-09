@@ -381,7 +381,8 @@ def _post_join(sock, addr, payload):
     # Periodic server time (cmd 1000, the reference server sends it about every second).
     # 1.0.4 SyncServerTime_Req layout: Size(u16 = 6) + ServerGameTickCount(u32, 30 Hz).
     gen = _time_gen[0] = _time_gen[0] + 1
-    threading.Thread(target=_time_sync_loop, args=(sock, addr, gen), daemon=True).start()
+    # v39 diagnostic: time sync (1000) off; the client's OnMsgSyncServerTime throws if its game timer is empty
+    # threading.Thread(target=_time_sync_loop, args=(sock, addr, gen), daemon=True).start()
     # v37 diagnostic: GRI stream off (v35/v36 stopped the client's game loop ~12 s after join; v34 without it ~28 s)
     # threading.Thread(target=_gri_loop, args=(sock, addr, gen), daemon=True).start()
 

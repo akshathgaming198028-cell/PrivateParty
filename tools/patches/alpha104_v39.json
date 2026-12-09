@@ -1,0 +1,46 @@
+{
+  "source_asset": "v1.0.4.xapk",
+  "inner_apk": "com.dts.freefire.apk",
+  "output_name": "Alpha-1.0.4-match-v39.apk",
+  "note": "v39 diagnostic: v38 with the 1 Hz time sync (1000) off",
+  "patches": [
+    {
+      "name": "ConnectToLobbyService entry -> forced URL stub",
+      "rva": "0xd13528",
+      "kind": "bytes",
+      "hex": "c07c19ea"
+    },
+    {
+      "name": "forced URL stub (cave)",
+      "rva": "0x1372830",
+      "kind": "bytes",
+      "hex": "0d402de910008fe20a12f5eb0010a0e10d40bde8f04d2de93783e6ea3132372e302e302e313a313030303200"
+    },
+    {
+      "name": "BattleStart: skip null check before LoadAndRun<SingleplayerGame> (beq -> nop)",
+      "rva": "0xa3de40",
+      "kind": "bytes",
+      "hex": "0000a0e1"
+    },
+    {
+      "name": "CurrentMatch: return current game instead of null (mov r1,#0 -> mov r1,r2)",
+      "rva": "0xa1aa44",
+      "kind": "bytes",
+      "hex": "0210a0e1"
+    },
+    {
+      "name": "LoadingProcessConnectGS.OnUpdateProcess -> gated cave v29",
+      "rva": "0xa3030c",
+      "kind": "bytes",
+      "hex": "6fc025ea"
+    },
+    {
+      "name": "v34 loading stub: Update, then SendJoinGame(current game) once when session state==3",
+      "rva": "0x13a04d0",
+      "kind": "bytes",
+      "hex": "30402de90040a0e10c0094e5000050e31700000a0010a0e3a93ce9eb0c0094e5000050e31200000a100090e5000050e30f00000a081090e5030051e30c00001a1110d4e5000051e30700001a24e9d9eb0050a0e1000055e30500000a0110a0e31110c4e50500a0e17b63daeb0200a0e33080bde80100a0e33080bde8"
+    }
+  ],
+  "redirect_metadata": true,
+  "add_server": true
+}
