@@ -347,8 +347,8 @@ def _post_join(sock, addr, payload):
 
     # BindPRI_Res: Size, PRIBindInfoList (i32 count), each PPRIBindInfo = Size u16, RepID u32, EntityType u8, EntityGameID u32
     bind = struct.pack('<H', 11) + struct.pack('<IBI', rep_id, 1, pid)  # EntityType 1 = player
-    # EXPERIMENT v27: BindPRI, PRI and GRI skipped (BindPRI threw in the warehouse in v19).
-    # _send_udp(sock, addr, 2, 119, struct.pack('<Hi', 2 + 4 + len(bind), 1) + bind, order=0)
+    # v36: BindPRI restored (it was active in v3-v12, when the client sent 1001 and the countdown ticked; off since v27).
+    _send_udp(sock, addr, 2, 119, struct.pack('<Hi', 2 + 4 + len(bind), 1) + bind, order=2)
 
     # PRI data (500): RepEntityID u32, then replication pool (u16 byte length; each entry = type u8, id u8, value).
     # Player vars from Smoky's verified list: 0 CUR_HP u16 = 200, 1 MAX_HP u16 = 200, 6 CUR_EP u8 = 100, 7 MAX_EP u8 = 100, 8 STATUS u8 = 0, 10 KILL_COUNT u8 = 0
@@ -359,14 +359,14 @@ def _post_join(sock, addr, payload):
             pool += struct.pack('<BBH', vtype, var_id, val)
         else:
             pool += struct.pack('<BBB', vtype, var_id, val)
-    # _send_udp(sock, addr, 2, 500, struct.pack('<IH', rep_id, len(pool)) + pool, order=0)  # skipped in v27
+    _send_udp(sock, addr, 2, 500, struct.pack('<IH', rep_id, len(pool)) + pool, order=3)
 
     # VarSync GRI: replication pool (u16 byte length, then type u8, id u8, value). var 0 = AliveCount u8 = 1
     # _send_udp(sock, addr, 2, 501, struct.pack('<H', 3) + bytes([1, 0, 1]), order=0)  # skipped in v27
 
     # JoinMatchFinished_Res: Size only
-    _send_udp(sock, addr, 2, 131, struct.pack('<H', 2), order=2)
-    _udp_order[0] = 3  # BattleStart takes order 3 (v27 experiment)
+    _send_udp(sock, addr, 2, 131, struct.pack('<H', 2), order=4)
+    _udp_order[0] = 5  # the GRI stream and BattleStart continue from order 5
     _log('MATCH UDP sent BindPRI, PRI data, GRI (501) and JoinMatchFinished (131) to %s' % (addr,))
 
     # Battle start when the countdown ends (the client gives up if this never comes)
