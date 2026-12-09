@@ -382,9 +382,25 @@ def _post_join(sock, addr, payload):
     # 1.0.4 SyncServerTime_Req layout: Size(u16 = 6) + ServerGameTickCount(u32, 30 Hz).
     gen = _time_gen[0] = _time_gen[0] + 1
     threading.Thread(target=_time_sync_loop, args=(sock, addr, gen), daemon=True).start()
+    threading.Thread(target=_gri_loop, args=(sock, addr, gen), daemon=True).start()
 
 
 _time_gen = [0]
+
+
+def _gri_loop(sock, addr, gen):
+    """Reliable VarSync GRI (501) about once a second, like the reference server's waiting-room stream.
+    The client's liveness timer is refreshed only by in-order reliable packets, so without this stream
+    it times out about 28 s after JoinMatchFinished (v34 log: PINGs stop 28 s after the join)."""
+    start = time.monotonic()
+    while _time_gen[0] == gen and time.monotonic() - start < 300:
+        try:
+            # replication pool: u16 byte length 3, then type u8 (1 = uint8), id u8 (0 = AliveCount), value u8 (1 = alive)
+            _send_udp(sock, addr, 2, 501, struct.pack('<H', 3) + bytes([1, 0, 1]))
+        except Exception as e:
+            _log('GRI send failed: %r' % (e,))
+            return
+        time.sleep(1.0)
 
 
 def _time_sync_loop(sock, addr, gen):
