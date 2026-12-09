@@ -359,7 +359,7 @@ def _post_join(sock, addr, payload):
             pool += struct.pack('<BBH', vtype, var_id, val)
         else:
             pool += struct.pack('<BBB', vtype, var_id, val)
-    _send_udp(sock, addr, 2, 500, struct.pack('<IH', rep_id, len(pool)) + pool, order=3)
+    _send_udp(sock, addr, 5, 500, struct.pack('<IH', rep_id, len(pool)) + pool, order=3)  # SEND_VAR_RELIABLE (reference: 500/501 must be 5)
 
     # VarSync GRI: replication pool (u16 byte length, then type u8, id u8, value). var 0 = AliveCount u8 = 1
     # _send_udp(sock, addr, 2, 501, struct.pack('<H', 3) + bytes([1, 0, 1]), order=0)  # skipped in v27
@@ -381,10 +381,9 @@ def _post_join(sock, addr, payload):
     # Periodic server time (cmd 1000, the reference server sends it about every second).
     # 1.0.4 SyncServerTime_Req layout: Size(u16 = 6) + ServerGameTickCount(u32, 30 Hz).
     gen = _time_gen[0] = _time_gen[0] + 1
-    # v39 diagnostic: time sync (1000) off; the client's OnMsgSyncServerTime throws if its game timer is empty
-    # threading.Thread(target=_time_sync_loop, args=(sock, addr, gen), daemon=True).start()
+    threading.Thread(target=_time_sync_loop, args=(sock, addr, gen), daemon=True).start()
     # v37 diagnostic: GRI stream off (v35/v36 stopped the client's game loop ~12 s after join; v34 without it ~28 s)
-    # threading.Thread(target=_gri_loop, args=(sock, addr, gen), daemon=True).start()
+    threading.Thread(target=_gri_loop, args=(sock, addr, gen), daemon=True).start()
 
 
 _time_gen = [0]
@@ -398,7 +397,7 @@ def _gri_loop(sock, addr, gen):
     while _time_gen[0] == gen and time.monotonic() - start < 300:
         try:
             # replication pool: u16 byte length 3, then type u8 (1 = uint8), id u8 (0 = AliveCount), value u8 (1 = alive)
-            _send_udp(sock, addr, 2, 501, struct.pack('<H', 3) + bytes([1, 0, 1]))
+            _send_udp(sock, addr, 5, 501, struct.pack('<H', 3) + bytes([1, 0, 1]))  # SEND_VAR_RELIABLE
         except Exception as e:
             _log('GRI send failed: %r' % (e,))
             return
