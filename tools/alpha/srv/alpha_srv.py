@@ -382,7 +382,8 @@ def _post_join(sock, addr, payload):
     # 1.0.4 SyncServerTime_Req layout: Size(u16 = 6) + ServerGameTickCount(u32, 30 Hz).
     gen = _time_gen[0] = _time_gen[0] + 1
     threading.Thread(target=_time_sync_loop, args=(sock, addr, gen), daemon=True).start()
-    threading.Thread(target=_gri_loop, args=(sock, addr, gen), daemon=True).start()
+    # v37 diagnostic: GRI stream off (v35/v36 stopped the client's game loop ~12 s after join; v34 without it ~28 s)
+    # threading.Thread(target=_gri_loop, args=(sock, addr, gen), daemon=True).start()
 
 
 _time_gen = [0]
