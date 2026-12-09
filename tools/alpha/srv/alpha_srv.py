@@ -292,15 +292,15 @@ _bins = [0]           # how many debug .bin files were written
 
 
 def _send_battle_start(sock, addr):
-    """BattleStart_Res (111): Size u16, Key str, RoomID u64, BattleID u64. Sent once when the countdown ends."""
+    """BattleStart_Res (110): Size u16, Key str, RoomID u64, BattleID u64. Sent once when the countdown ends."""
     if _battle['sent']:
         return
     _battle['sent'] = True
     # Use the Key the client sent in its join (its own copy of the match key), not our matchmaking secret.
     key = struct.pack('<I', len(_battle.get('key', b''))) + _battle.get('key', b'') if _battle.get('key') else _ustr(MATCH_SECRET)
     body = key + struct.pack('<QQ', 1, 1)
-    _send_udp(sock, addr, 2, 111, struct.pack('<H', len(body) + 2) + body)
-    _log('MATCH UDP sent BattleStart (111) to %s' % (addr,))
+    _send_udp(sock, addr, 2, 110, struct.pack('<H', len(body) + 2) + body)
+    _log('MATCH UDP sent BattleStart (110) to %s' % (addr,))
 
 
 def _battle_timer(gen):
@@ -311,7 +311,7 @@ def _battle_timer(gen):
 def _post_join(sock, addr, payload):
     """Messages the 1.0.4 client waits for after JoinMatch_Res (layouts from the decompiled C#):
     PlayerJoin_Res 101, SyncSceneInfo_Res 117, BindPRI 119, PRI data 500, VarSyncGRI 501,
-    JoinMatchFinished 131, then BattleStart 111 when the countdown ends.
+    JoinMatchFinished 130, then BattleStart 110 when the countdown ends.
     Sent reliable (sendopt 2). Structs with a Size field carry their own total length."""
     uid = struct.unpack_from('<Q', payload, 2)[0]
     n = struct.unpack_from('<I', payload, 18)[0]
@@ -343,12 +343,12 @@ def _post_join(sock, addr, payload):
 
     # SyncSceneInfo_Res: Size, PickupDataList (i32 0), SpawnObjectDataList (i32 0)
     # EXPERIMENT v27: sequential orders 0,1,2 then BattleStart 3 (tests whether BattleStart dispatches).
-    _send_udp(sock, addr, 2, 117, struct.pack('<Hii', 10, 0, 0), order=1)
+    _send_udp(sock, addr, 2, 116, struct.pack('<Hii', 10, 0, 0), order=1)
 
     # BindPRI_Res: Size, PRIBindInfoList (i32 count), each PPRIBindInfo = Size u16, RepID u32, EntityType u8, EntityGameID u32
     bind = struct.pack('<H', 11) + struct.pack('<IBI', rep_id, 1, pid)  # EntityType 1 = player
     # v36: BindPRI restored (it was active in v3-v12, when the client sent 1001 and the countdown ticked; off since v27).
-    _send_udp(sock, addr, 2, 119, struct.pack('<Hi', 2 + 4 + len(bind), 1) + bind, order=2)
+    _send_udp(sock, addr, 2, 118, struct.pack('<Hi', 2 + 4 + len(bind), 1) + bind, order=2)
 
     # PRI data (500): RepEntityID u32, then replication pool (u16 byte length; each entry = type u8, id u8, value).
     # Player vars from Smoky's verified list: 0 CUR_HP u16 = 200, 1 MAX_HP u16 = 200, 6 CUR_EP u8 = 100, 7 MAX_EP u8 = 100, 8 STATUS u8 = 0, 10 KILL_COUNT u8 = 0
@@ -365,9 +365,9 @@ def _post_join(sock, addr, payload):
     # _send_udp(sock, addr, 2, 501, struct.pack('<H', 3) + bytes([1, 0, 1]), order=0)  # skipped in v27
 
     # JoinMatchFinished_Res: Size only
-    _send_udp(sock, addr, 2, 131, struct.pack('<H', 2), order=4)
+    _send_udp(sock, addr, 2, 130, struct.pack('<H', 2), order=4)
     _udp_order[0] = 5  # the GRI stream and BattleStart continue from order 5
-    _log('MATCH UDP sent BindPRI, PRI data, GRI (501) and JoinMatchFinished (131) to %s' % (addr,))
+    _log('MATCH UDP sent BindPRI, PRI data, GRI (501) and JoinMatchFinished (130) to %s' % (addr,))
 
     # Battle start when the countdown ends (the client gives up if this never comes)
     # Battle start goes to the newest join only: each join bumps the generation, so stale timers do nothing.
