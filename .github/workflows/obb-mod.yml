@@ -28,9 +28,10 @@ jobs:
       - name: Build modded data file
         run: |
           python3 tools/obbmod/make_obb.py base/Smoky22-single-armeabi-v7a.apk tools/obbmod/lobby_snowBG.png smoky22_lobby.obb
+          python3 tools/obbmod/make_sky.py smoky22_lobby.obb tools/obbmod/sky smoky22_lobby_sky.obb
 
       - name: Attach to Anniversary release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release upload Anniversary smoky22_lobby.obb -R "$GITHUB_REPOSITORY" --clobber
+          gh release upload Anniversary smoky22_lobby_sky.obb -R "$GITHUB_REPOSITORY" --clobber
