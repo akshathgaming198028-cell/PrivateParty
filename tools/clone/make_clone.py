@@ -49,6 +49,19 @@ def patch_manifest(data):
     return bytes(m)
 
 
+def check_arsc(path):
+    import struct
+    z = zipfile.ZipFile(path)
+    info = z.getinfo("resources.arsc")
+    assert info.compress_type == zipfile.ZIP_STORED, "resources.arsc must be stored"
+    with open(path, "rb") as f:
+        f.seek(info.header_offset)
+        hdr = f.read(30)
+        n, m = struct.unpack("<HH", hdr[26:30])
+        data_off = info.header_offset + 30 + n + m
+    assert data_off % 4 == 0, "resources.arsc must be 4-byte aligned"
+
+
 def ensure_key():
     if not os.path.exists(KEY):
         subprocess.run(["keytool", "-genkeypair", "-keystore", KEY, "-storepass", PASS,
@@ -70,7 +83,10 @@ def build(src_path, out_path):
         zi = zipfile.ZipInfo(n, date_time=info.date_time)
         zi.compress_type = info.compress_type
         zi.external_attr = info.external_attr
-        if info.compress_type == zipfile.ZIP_STORED:
+        if n == "resources.arsc":
+            # Android 11+ refuses installs unless resources.arsc is stored and 4-byte aligned
+            zi.compress_type = zipfile.ZIP_STORED
+        if zi.compress_type == zipfile.ZIP_STORED:
             pos = out.fp.tell()
             need = (-(pos + 30 + len(n.encode()))) % 4
             if need:
@@ -89,6 +105,7 @@ def build(src_path, out_path):
                             break
                         dst.write(b)
     out.close()
+    check_arsc(tmp)
     os.replace(tmp, out_path)
     ensure_key()
     subprocess.run(["jarsigner", "-keystore", KEY, "-storepass", PASS, "-keypass", PASS,
