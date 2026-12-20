@@ -56,7 +56,7 @@ def main():
         data = zin.read(name)
         scope = os.environ.get('HOST_SCOPE', 'all')
         if name in TEXT_FILES and os.environ.get('NO_HOST') != '1':
-            if scope == 'all' or (scope == 'meta' and name.endswith('.dat')) or (scope == 'dex' and name.endswith('.dex')):
+            if scope == 'all' or (scope == 'meta' and name.endswith('.dat')) or (scope == 'dex' and name.endswith('.dex')) or (scope == 'dex1' and name == 'classes.dex'):
                 data = data.replace(OLD, NEW)
         if name in DEX_FILES:
             data = fix_dex(data)
