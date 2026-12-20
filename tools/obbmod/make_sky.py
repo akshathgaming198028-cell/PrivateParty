@@ -71,6 +71,7 @@ def build(in_obb, face_dir, out_path):
             if not m:
                 continue
             img = Image.open(os.path.join(face_dir, "139_%s.png" % m.group(1))).convert("RGB")
+            img = img.resize((t.m_Width, t.m_Height), Image.LANCZOS)
             t.image = img
             t.save()
             replaced += 1
