@@ -21,7 +21,7 @@ import zipfile
 import zlib
 
 OLD = b'barbosasmobile'
-NEW = b'pocketff.local'
+NEW = b'pocketff-local'
 TEXT_FILES = ('assets/bin/Data/Managed/Metadata/global-metadata.dat', 'classes.dex', 'classes2.dex')
 DEX_FILES = ('classes.dex', 'classes2.dex', 'classes3.dex')
 KEY = 'perm.jks'
