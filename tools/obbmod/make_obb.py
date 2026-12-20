@@ -14,6 +14,37 @@ import UnityPy
 from PIL import Image
 
 TARGET_TEXTURE = "ShowBG_BG_Hurricane_NMM"
+# The game re-copies its data file from the APK whenever the copy in Android/obb differs in
+# size. The modded file is padded to the original size with a dummy entry the game never reads.
+TARGET_SIZE = 609109641
+PAD_NAME = "zz_size_pad.bin"
+
+
+def pad_build(src_path, src, out_path, pad):
+    """Copy the modded archive to out_path and append a stored dummy entry of `pad` bytes."""
+    inp = zipfile.ZipFile(src_path)
+    out = zipfile.ZipFile(out_path, "w", allowZip64=True)
+    for info in inp.infolist():
+        zi = zipfile.ZipInfo(info.filename, date_time=info.date_time)
+        zi.compress_type = info.compress_type
+        zi.external_attr = info.external_attr
+        with out.open(zi, "w") as dst, inp.open(info) as s:
+            while True:
+                b = s.read(1 << 20)
+                if not b:
+                    break
+                dst.write(b)
+    zi = zipfile.ZipInfo(PAD_NAME, date_time=(2020, 1, 1, 0, 0, 0))
+    zi.compress_type = zipfile.ZIP_STORED
+    with out.open(zi, "w") as dst:
+        remaining = pad
+        block = bytes(1 << 20)
+        while remaining > 0:
+            n = min(remaining, len(block))
+            dst.write(block[:n])
+            remaining -= n
+    out.close()
+    inp.close()
 
 
 def build(apk_path, image_path, out_path):
@@ -46,9 +77,21 @@ def build(apk_path, image_path, out_path):
     out.close()
     assert replaced_in is not None, "lobby texture not found"
 
+    import os
+    pad = 0
+    for _ in range(4):
+        pad_build(out_path, src, out_path + ".tmp", pad)
+        size = os.path.getsize(out_path + ".tmp")
+        if size == TARGET_SIZE:
+            os.replace(out_path + ".tmp", out_path)
+            break
+        pad += TARGET_SIZE - size
+    assert os.path.getsize(out_path) == TARGET_SIZE, "could not match the original size"
+
     # verify: same entries, the texture reloads at the new size, nothing else changed
     chk = zipfile.ZipFile(out_path)
-    assert len(chk.namelist()) == len(src.namelist()), "entry count changed"
+    names = [n for n in chk.namelist() if n != PAD_NAME]
+    assert names == src.namelist(), "entries changed"
     env = UnityPy.load(io.BytesIO(chk.read(replaced_in)))
     ok = False
     for o in env.objects:
