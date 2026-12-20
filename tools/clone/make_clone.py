@@ -77,6 +77,14 @@ def check_arsc(path):
     assert data_off % 4 == 0, "resources.arsc must be 4-byte aligned"
 
 
+def patch_arsc(data):
+    old = OLD.encode("utf-16-le")
+    new = NEW.encode("utf-16-le")
+    assert len(old) == len(new)
+    assert data.count(old) == 1, "expected exactly one package name in resources.arsc"
+    return data.replace(old, new)
+
+
 def patch_dex(data):
     d = data
     for old, new in DEX_RENAMES:
@@ -176,6 +184,10 @@ def build(src_path, out_path):
                 dst.write(html)
             elif re.fullmatch(r"classes\d*\.dex", n):
                 dst.write(patch_dex(src.read(info)))
+            elif n == "resources.arsc":
+                # Unity looks up strings by package name (getIdentifier). The table's package
+                # name must match the new applicationId, or the lookup returns 0 and the app crashes.
+                dst.write(patch_arsc(src.read(info)))
             else:
                 with src.open(info) as s:
                     while True:
