@@ -1,0 +1,36 @@
+name: obb-mod
+
+on:
+  push:
+    branches: [build-apk]
+    paths: ['tools/obbmod/**', '.github/workflows/obb-mod.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download Smoky 2022 base APK
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release download Smokey -R "$GITHUB_REPOSITORY" -p 'Smoky22-single-armeabi-v7a.apk' -D base
+
+      - name: Install Python packages
+        run: pip install --quiet UnityPy pillow
+
+      - name: Build modded data file
+        run: |
+          python3 tools/obbmod/make_obb.py base/Smoky22-single-armeabi-v7a.apk tools/obbmod/lobby_snowBG.png smoky22_lobby.obb
+
+      - name: Attach to Anniversary release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload Anniversary smoky22_lobby.obb -R "$GITHUB_REPOSITORY" --clobber
