@@ -11,10 +11,13 @@ Usage: make_clone.py <smoky22.apk> <out.apk>
 - Aligns stored entries to 4 bytes, drops the old signature, signs with a key
   generated on first run (perm.jks, like make_perm.py).
 """
+import hashlib
 import os
 import re
+import struct
 import subprocess
 import sys
+import zlib
 import zipfile
 
 OLD = "com.smokeydev.ff22lan"
@@ -26,6 +29,14 @@ PAIRS = [
     (OLD + ".init", NEW + ".init"),
     (OLD + ".permission.C2D_MESSAGE", NEW + ".permission.C2D_MESSAGE"),
     (OLD + ".facebook.2036793259884297", NEW + ".facebook.2036793259884297"),
+    # Provider classes: same namespace, different class name, so the provider names do not
+    # clash with Smokey's install. Dex order was checked for these exact replacements.
+    (OLD + ".FF22InitProvider", OLD + ".FF22InitProvnuzz"),
+    (OLD + ".FacebookInitProvider", OLD + ".FacebookInitProvnuzz"),
+]
+DEX_RENAMES = [
+    (b"FF22InitProvider", b"FF22InitProvnuzz"),
+    (b"FacebookInitProvider", b"FacebookInitProvnuzz"),
 ]
 HERE = os.path.dirname(os.path.abspath(__file__))
 LOGIN_HTML = os.path.join(HERE, "ff22-login.html")
@@ -61,6 +72,17 @@ def check_arsc(path):
         n, m = struct.unpack("<HH", hdr[26:30])
         data_off = info.header_offset + 30 + n + m
     assert data_off % 4 == 0, "resources.arsc must be 4-byte aligned"
+
+
+def patch_dex(data):
+    d = data
+    for old, new in DEX_RENAMES:
+        assert len(old) == len(new)
+        d = d.replace(old, new)
+    d = bytearray(d)
+    d[12:32] = hashlib.sha1(bytes(d[32:])).digest()
+    d[8:12] = struct.pack("<I", zlib.adler32(bytes(d[12:])) & 0xFFFFFFFF)
+    return bytes(d)
 
 
 def ensure_key():
@@ -128,6 +150,8 @@ def build(src_path, out_path):
                 dst.write(patch_manifest(src.read(info)))
             elif n == "assets/ff22-login.html":
                 dst.write(html)
+            elif re.fullmatch(r"classes\d*\.dex", n):
+                dst.write(patch_dex(src.read(info)))
             else:
                 with src.open(info) as s:
                     while True:
