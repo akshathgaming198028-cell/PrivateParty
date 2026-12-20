@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Infernuzz Login</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #101316; color: #f3f4f2; font: 16px system-ui, sans-serif; padding: 22px; }
+  main { width: min(420px, 100%); padding: 22px; background: #191e22; border: 1px solid #333b40; border-radius: 10px; text-align: center; }
+  h1 { margin: 0 0 6px; font-size: 24px; }
+  p { color: #aab6bb; margin: 0 0 18px; font-size: 14px; }
+  button { border: 0; border-radius: 6px; padding: 14px 13px; font: inherit; width: 100%; background: #e6ba62; color: #141719; font-weight: bold; font-size: 18px; }
+  button[disabled] { opacity: .55; }
+  #status { margin: 12px 0 0; color: #efc981; min-height: 1.3em; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Infernuzz</h1>
+  <p>Tap to play as guest. No password needed.</p>
+  <button id="play" type="button">Play as Guest</button>
+  <p id="status" role="status"></p>
+</main>
+<script>
+  const GUEST_USER = 'infernuzzguest';
+  const GUEST_PASS = 'InfernuzzGuest2026';
+  const play = document.getElementById('play');
+  const status = document.getElementById('status');
+  function go() {
+    play.disabled = true;
+    status.textContent = 'Connecting…';
+    Smokey.submit(GUEST_USER, GUEST_PASS);
+  }
+  play.addEventListener('click', go);
+  function finishLogin(message) {
+    play.disabled = false;
+    status.textContent = message;
+  }
+  window.addEventListener('load', go);
+</script>
+</body>
+</html>
