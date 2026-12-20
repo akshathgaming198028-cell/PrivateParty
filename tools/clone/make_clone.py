@@ -34,9 +34,12 @@ PAIRS = [
     (OLD + ".FF22InitProvider", OLD + ".FF22InitProvnuzz"),
     (OLD + ".FacebookInitProvider", OLD + ".FacebookInitProvnuzz"),
 ]
+# Only Smokey's own FF22InitProvider class is renamed in the dex. The Facebook SDK's
+# com.facebook.internal.FacebookInitProvider class must keep its name. The
+# com.smokeydev...FacebookInitProvider manifest entry is an authority string, not a class,
+# so it is renamed in the manifest only (see PAIRS).
 DEX_RENAMES = [
     (b"FF22InitProvider", b"FF22InitProvnuzz"),
-    (b"FacebookInitProvider", b"FacebookInitProvnuzz"),
 ]
 HERE = os.path.dirname(os.path.abspath(__file__))
 LOGIN_HTML = os.path.join(HERE, "ff22-login.html")
