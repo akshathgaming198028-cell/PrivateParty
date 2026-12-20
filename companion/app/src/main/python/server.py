@@ -74,6 +74,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
 def start(files_dir):
     global LOG
     LOG = os.path.join(files_dir, 'server.log')
-    srv = http.server.ThreadingHTTPServer(('127.0.0.1', 8088), Handler)
+    try:
+        srv = http.server.ThreadingHTTPServer(('127.0.0.1', 8088), Handler)
+    except OSError as e:
+        _log('PORT 8088 BUSY, another app is using it: ' + str(e))
+        return False
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     _log('server started on 127.0.0.1:8088')
+    return True
