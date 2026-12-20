@@ -54,7 +54,7 @@ def main():
         if name == 'META-INF/MANIFEST.MF':
             continue
         data = zin.read(name)
-        if name in TEXT_FILES:
+        if name in TEXT_FILES and os.environ.get('NO_HOST') != '1':
             data = data.replace(OLD, NEW)
         if name in DEX_FILES:
             data = fix_dex(data)
