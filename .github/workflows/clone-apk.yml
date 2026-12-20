@@ -27,6 +27,12 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Install Android build tools (apksigner)
+        run: |
+          SDKM=$(find "$ANDROID_HOME/cmdline-tools" -path "*bin/sdkmanager" | head -1)
+          yes | "$SDKM" --licenses > /dev/null
+          "$SDKM" "build-tools;34.0.0"
+
       - name: Build infernuzz clone
         run: |
           cd tools/clone

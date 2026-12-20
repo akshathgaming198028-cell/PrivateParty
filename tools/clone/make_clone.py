@@ -122,6 +122,27 @@ def realign(path):
     os.replace(tmp, path)
 
 
+def find_apksigner():
+    root = os.environ.get("ANDROID_HOME", "")
+    hits = []
+    for dirpath, _, files in os.walk(os.path.join(root, "build-tools")) if root else []:
+        if "apksigner" in files:
+            hits.append(os.path.join(dirpath, "apksigner"))
+    return sorted(hits)[-1] if hits else None
+
+
+def sign_v2(path):
+    """Sign with apksigner (v1 + v2). apksigner does not move entries, so alignment survives."""
+    apks = find_apksigner()
+    if not apks:
+        return False
+    subprocess.run([apks, "sign", "--ks", KEY, "--ks-pass", "pass:" + PASS,
+                    "--ks-key-alias", ALIAS, "--key-pass", "pass:" + PASS,
+                    "--v1-signing-enabled", "true", "--v2-signing-enabled", "true", path], check=True)
+    subprocess.run([apks, "verify", "--verbose", path], check=True)
+    return True
+
+
 def build(src_path, out_path):
     src = zipfile.ZipFile(src_path)
     html = open(LOGIN_HTML, "rb").read()
@@ -161,11 +182,16 @@ def build(src_path, out_path):
                         dst.write(b)
     out.close()
     os.replace(tmp, out_path)
+    check_arsc(out_path)
     ensure_key()
-    subprocess.run(["jarsigner", "-keystore", KEY, "-storepass", PASS, "-keypass", PASS,
-                    "-digestalg", "SHA-256", "-sigalg", "SHA256withRSA", out_path, ALIAS], check=True)
-    realign(out_path)
-    subprocess.run(["jarsigner", "-verify", out_path], check=True)
+    if sign_v2(out_path):
+        check_arsc(out_path)
+    else:
+        # fallback: v1 only, then realign because jarsigner drops alignment
+        subprocess.run(["jarsigner", "-keystore", KEY, "-storepass", PASS, "-keypass", PASS,
+                        "-digestalg", "SHA-256", "-sigalg", "SHA256withRSA", out_path, ALIAS], check=True)
+        realign(out_path)
+        subprocess.run(["jarsigner", "-verify", out_path], check=True)
     print("built", out_path, os.path.getsize(out_path))
 
 
