@@ -54,8 +54,10 @@ def main():
         if name == 'META-INF/MANIFEST.MF':
             continue
         data = zin.read(name)
+        scope = os.environ.get('HOST_SCOPE', 'all')
         if name in TEXT_FILES and os.environ.get('NO_HOST') != '1':
-            data = data.replace(OLD, NEW)
+            if scope == 'all' or (scope == 'meta' and name.endswith('.dat')) or (scope == 'dex' and name.endswith('.dex')):
+                data = data.replace(OLD, NEW)
         if name in DEX_FILES:
             data = fix_dex(data)
         zout.writestr(info, data)
