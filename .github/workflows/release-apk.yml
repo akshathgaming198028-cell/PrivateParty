@@ -1,0 +1,38 @@
+name: release-apk
+
+on:
+  push:
+    branches: [build-apk]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download Barbosa base APK from the OGs release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release download OGs -R "$GITHUB_REPOSITORY" -p BarbosaReferenceOG.apk -D base
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Build permanent test APK
+        run: |
+          cd tools/perm
+          python3 make_perm.py "$GITHUB_WORKSPACE/base/BarbosaReferenceOG.apk" "$GITHUB_WORKSPACE/perm_signed.apk"
+
+      - name: Attach to Anniversary release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload Anniversary "$GITHUB_WORKSPACE/perm_signed.apk" -R "$GITHUB_REPOSITORY" --clobber
