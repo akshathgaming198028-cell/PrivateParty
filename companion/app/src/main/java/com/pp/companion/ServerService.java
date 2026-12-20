@@ -21,7 +21,9 @@ public class ServerService extends Service {
     public int onStartCommand(Intent intent, int flags, int startId) {
         if (!started) {
             started = true;
-            Python.getInstance().getModule("server").callAttr("start", getFilesDir().getAbsolutePath());
+            java.io.File dir = getExternalFilesDir(null);
+            if (dir == null) dir = getFilesDir();
+            Python.getInstance().getModule("server").callAttr("start", dir.getAbsolutePath());
         }
         return START_STICKY;
     }
