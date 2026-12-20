@@ -55,8 +55,10 @@ def main():
             continue
         data = zin.read(name)
         scope = os.environ.get('HOST_SCOPE', 'all')
+        if scope == 'sdk' and name == 'classes.dex':
+            data = data.replace(b'https://connect.barbosasmobile.com', b'http://127.0.0.1:8088/' + b' ' * 12)
         if name in TEXT_FILES and os.environ.get('NO_HOST') != '1':
-            if scope == 'all' or (scope == 'meta' and name.endswith('.dat')) or (scope == 'dex' and name.endswith('.dex')) or (scope == 'dex1' and name == 'classes.dex') or (scope == 'meta1' and (name.endswith('.dat') or name == 'classes.dex')):
+            if scope == 'all' or scope == 'sdk' and (name.endswith('.dat') or name == 'classes.dex') or (scope == 'meta' and name.endswith('.dat')) or (scope == 'dex' and name.endswith('.dex')) or (scope == 'dex1' and name == 'classes.dex') or (scope == 'meta1' and (name.endswith('.dat') or name == 'classes.dex')):
                 data = data.replace(OLD, NEW)
         if name in DEX_FILES:
             data = fix_dex(data)

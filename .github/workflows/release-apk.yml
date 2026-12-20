@@ -35,9 +35,10 @@ jobs:
           HOST_SCOPE=dex python3 make_perm.py "$GITHUB_WORKSPACE/base/BarbosaReferenceOG.apk" "$GITHUB_WORKSPACE/perm_dex_only.apk"
           HOST_SCOPE=dex1 python3 make_perm.py "$GITHUB_WORKSPACE/base/BarbosaReferenceOG.apk" "$GITHUB_WORKSPACE/perm_classes1_only.apk"
           HOST_SCOPE=meta1 python3 make_perm.py "$GITHUB_WORKSPACE/base/BarbosaReferenceOG.apk" "$GITHUB_WORKSPACE/perm_meta_classes1.apk"
+          HOST_SCOPE=sdk python3 make_perm.py "$GITHUB_WORKSPACE/base/BarbosaReferenceOG.apk" "$GITHUB_WORKSPACE/perm_guest_sdk.apk"
 
       - name: Attach to Anniversary release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release upload Anniversary "$GITHUB_WORKSPACE/perm_signed.apk" "$GITHUB_WORKSPACE/perm_resign_only.apk" "$GITHUB_WORKSPACE/perm_meta_only.apk" "$GITHUB_WORKSPACE/perm_dex_only.apk" "$GITHUB_WORKSPACE/perm_classes1_only.apk" "$GITHUB_WORKSPACE/perm_meta_classes1.apk" -R "$GITHUB_REPOSITORY" --clobber
+          gh release upload Anniversary "$GITHUB_WORKSPACE/perm_signed.apk" "$GITHUB_WORKSPACE/perm_resign_only.apk" "$GITHUB_WORKSPACE/perm_meta_only.apk" "$GITHUB_WORKSPACE/perm_dex_only.apk" "$GITHUB_WORKSPACE/perm_classes1_only.apk" "$GITHUB_WORKSPACE/perm_meta_classes1.apk" "$GITHUB_WORKSPACE/perm_guest_sdk.apk" -R "$GITHUB_REPOSITORY" --clobber
