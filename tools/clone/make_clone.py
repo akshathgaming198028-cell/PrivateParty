@@ -25,6 +25,7 @@ PAIRS = [
     (OLD + ".firebaseinitprovider", NEW + ".firebaseinitprovider"),
     (OLD + ".init", NEW + ".init"),
     (OLD + ".permission.C2D_MESSAGE", NEW + ".permission.C2D_MESSAGE"),
+    (OLD + ".facebook.2036793259884297", NEW + ".facebook.2036793259884297"),
 ]
 HERE = os.path.dirname(os.path.abspath(__file__))
 LOGIN_HTML = os.path.join(HERE, "ff22-login.html")
