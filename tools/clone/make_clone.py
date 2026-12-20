@@ -69,6 +69,36 @@ def ensure_key():
                         "-validity", "20000", "-dname", "CN=clone"], check=True)
 
 
+def realign(path):
+    """Rewrite the signed APK so stored entries are 4-byte aligned and resources.arsc is stored.
+    jarsigner rewrites the archive and drops alignment, so this runs after signing.
+    Signature files are copied as they are; they cover contents, not offsets."""
+    src = zipfile.ZipFile(path)
+    tmp = path + ".aligned"
+    out = zipfile.ZipFile(tmp, "w", allowZip64=True)
+    for info in src.infolist():
+        n = info.filename
+        zi = zipfile.ZipInfo(n, date_time=info.date_time)
+        zi.external_attr = info.external_attr
+        zi.compress_type = zipfile.ZIP_STORED if n == "resources.arsc" else info.compress_type
+        if zi.compress_type == zipfile.ZIP_STORED:
+            pos = out.fp.tell()
+            need = (-(pos + 30 + len(n.encode()))) % 4
+            if need:
+                L = need if need >= 4 else need + 4
+                zi.extra = b"\xd9\x35" + (L - 4).to_bytes(2, "little") + b"\0" * (L - 4)
+        with out.open(zi, "w") as dst, src.open(info) as s:
+            while True:
+                b = s.read(1 << 20)
+                if not b:
+                    break
+                dst.write(b)
+    out.close()
+    src.close()
+    check_arsc(tmp)
+    os.replace(tmp, path)
+
+
 def build(src_path, out_path):
     src = zipfile.ZipFile(src_path)
     html = open(LOGIN_HTML, "rb").read()
@@ -92,7 +122,7 @@ def build(src_path, out_path):
             if need:
                 L = need if need >= 4 else need + 4
                 zi.extra = b"\xd9\x35" + (L - 4).to_bytes(2, "little") + b"\0" * (L - 4)
-        with out.open(zi, "w", force_zip64=True) as dst:
+        with out.open(zi, "w") as dst:
             if n == "AndroidManifest.xml":
                 dst.write(patch_manifest(src.read(info)))
             elif n == "assets/ff22-login.html":
@@ -105,11 +135,12 @@ def build(src_path, out_path):
                             break
                         dst.write(b)
     out.close()
-    check_arsc(tmp)
     os.replace(tmp, out_path)
     ensure_key()
     subprocess.run(["jarsigner", "-keystore", KEY, "-storepass", PASS, "-keypass", PASS,
                     "-digestalg", "SHA-256", "-sigalg", "SHA256withRSA", out_path, ALIAS], check=True)
+    realign(out_path)
+    subprocess.run(["jarsigner", "-verify", out_path], check=True)
     print("built", out_path, os.path.getsize(out_path))
 
 
