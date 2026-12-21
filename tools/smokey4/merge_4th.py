@@ -52,6 +52,19 @@ for l in ['libnode.so', 'libnodejni.so', 'libmatchserver.so', 'libff22guard.so',
 os.makedirs(os.path.join(base, 'assets'), exist_ok=True)
 shutil.copy(os.path.join(smk, 'assets', 'ff22server.bin'), os.path.join(base, 'assets', 'ff22server.bin'))
 
+# 6. local config (skip version and resource checks, point at the local gateway),
+# written to the external files dir (Unity persistentDataPath) at provider start
+here = os.path.dirname(os.path.abspath(__file__))
+shutil.copy(os.path.join(here, 'localConfig.json'), os.path.join(base, 'assets', 'localConfig.json'))
+shutil.copy(os.path.join(here, 'LocalConfigWriter.smali'), os.path.join(dst, 'LocalConfigWriter.smali'))
+pp = os.path.join(dst, 'FF22InitProvider.smali')
+ps = open(pp).read()
+call = 'invoke-static {v0}, Lcom/smokeydev/ff22lan/ServerBootstrap;->start(Landroid/content/Context;)V'
+assert ps.count(call) == 1, 'provider start call not found'
+ps = ps.replace(call, 'invoke-static {v0}, Lcom/smokeydev/ff22lan/LocalConfigWriter;->write(Landroid/content/Context;)V\n    ' + call)
+open(pp, 'w').write(ps)
+print('local config wired')
+
 # 5. point every Garena SDK host at the local gateway, same as the 2022 build
 # (2022 SDKConstants: every host is http://127.0.0.1:8080/g; ProxyServer serves it)
 import re, glob
