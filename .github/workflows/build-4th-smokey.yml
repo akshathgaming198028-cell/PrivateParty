@@ -2,6 +2,8 @@ name: Build 4th anniversary + Smokey 2022 server
 
 on:
   workflow_dispatch:
+  push:
+    branches: [smokey4-build]
 
 permissions:
   contents: write
