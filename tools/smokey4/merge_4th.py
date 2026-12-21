@@ -52,5 +52,18 @@ for l in ['libnode.so', 'libnodejni.so', 'libmatchserver.so', 'libff22guard.so',
 os.makedirs(os.path.join(base, 'assets'), exist_ok=True)
 shutil.copy(os.path.join(smk, 'assets', 'ff22server.bin'), os.path.join(base, 'assets', 'ff22server.bin'))
 
+# 5. point every Garena SDK host at the local gateway, same as the 2022 build
+# (2022 SDKConstants: every host is http://127.0.0.1:8080/g; ProxyServer serves it)
+import re, glob
+HOST = re.compile(r'https?://[a-z]*\.?(?:garena|garenanow)\.com')
+rewrites = 0
+for f in glob.glob(os.path.join(base, 'smali*', '**', '*.smali'), recursive=True):
+    t = open(f, encoding='utf-8', errors='surrogateescape').read()
+    n = HOST.sub('http://127.0.0.1:8080/g', t)
+    if n != t:
+        rewrites += 1
+        open(f, 'w', encoding='utf-8', errors='surrogateescape').write(n)
+print('host rewrites in', rewrites, 'smali files')
+
 run('java', '-jar', a.apktool, 'b', base, '-o', a.out)
 print('built', a.out)
