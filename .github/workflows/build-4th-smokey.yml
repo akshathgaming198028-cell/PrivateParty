@@ -1,0 +1,63 @@
+name: Build 4th anniversary + Smokey 2022 server
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch sources from releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          SRC="$RUNNER_TEMP/src"; mkdir -p "$SRC"
+          ZID=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/The4" --jq '.assets[] | select(.name|test("4nniversary")) | .id' | head -1)
+          gh api "repos/$GITHUB_REPOSITORY/releases/assets/$ZID" -H "Accept: application/octet-stream" > "$SRC/the4.zip"
+          unzip -j -o "$SRC/the4.zip" '*/Garena Free Fire.apk' -d "$SRC"
+          mv "$SRC/Garena Free Fire.apk" "$SRC/base.apk"
+          SID=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/Smokey" --jq '.assets[] | select(.name=="2022-single-armeabi-v8a.apk") | .id')
+          gh api "repos/$GITHUB_REPOSITORY/releases/assets/$SID" -H "Accept: application/octet-stream" > "$SRC/smokey22.apk"
+          ls -la "$SRC"
+
+      - name: Get apktool
+        run: curl -fsSL -o "$RUNNER_TEMP/apktool.jar" https://github.com/iBotPeaches/Apktool/releases/download/v2.9.3/apktool_2.9.3.jar
+
+      - name: Merge server into the 4th anniversary APK
+        run: |
+          set -e
+          SRC="$RUNNER_TEMP/src"
+          python3 tools/smokey4/merge_4th.py --apktool "$RUNNER_TEMP/apktool.jar" \
+            --base-apk "$SRC/base.apk" --smokey-apk "$SRC/smokey22.apk" \
+            --work "$RUNNER_TEMP/work" --out "$RUNNER_TEMP/merged.apk"
+          echo "OUT=$RUNNER_TEMP/PrivateParty-4th-smokey-server.apk" >> "$GITHUB_ENV"
+
+      - name: Sign with a debug key
+        run: |
+          set -e
+          keytool -genkeypair -keystore "$RUNNER_TEMP/debug.jks" -storepass android -keypass android \
+            -alias debug -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=PrivateParty" -noprompt
+          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | tail -1)
+          ZIPALIGN=$(ls -d "$ANDROID_HOME"/build-tools/*/zipalign | tail -1)
+          "$ZIPALIGN" -f 4 "$RUNNER_TEMP/merged.apk" "$RUNNER_TEMP/merged.aligned.apk"
+          "$APKSIGNER" sign --ks "$RUNNER_TEMP/debug.jks" --ks-pass pass:android --key-pass pass:android \
+            --ks-key-alias debug --out "$OUT" "$RUNNER_TEMP/merged.aligned.apk"
+          ls -la "$OUT"
+
+      - name: Publish to the work release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload work "$OUT" --repo "$GITHUB_REPOSITORY" --clobber
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 4th-smokey-server
+          path: ${{ env.OUT }}
+          retention-days: 14
