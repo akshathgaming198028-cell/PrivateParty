@@ -99,6 +99,20 @@ LOGIN_REPLY = {
 }
 
 
+NAME_FILE = '/sdcard/Download/infernuzz_name.txt'
+DEFAULT_NAME = 'Infernuzz'
+
+
+def _player_name():
+    """Preferred name: first line of Download/infernuzz_name.txt (max 12 characters), else the default."""
+    try:
+        with open(NAME_FILE, encoding='utf-8-sig') as f:
+            name = f.readline().strip()[:12].strip()
+        return name or DEFAULT_NAME
+    except Exception:
+        return DEFAULT_NAME
+
+
 def _reply_body(path):
     import json
     if path.startswith('/Login'):
@@ -114,7 +128,8 @@ def _reply_body(path):
     if path.startswith('/oauth/token/inspect'):
         return json.dumps({'platform': 1, 'open_id': GUEST_OPEN_ID, 'expiry_time': SDK_EXPIRY}).encode('utf-8')
     if path.startswith('/Announcement'):
-        ann = [{'id': 1, 'title': 'Local server', 'brief': 'Offline test server', 'desc': 'Local test build.'}]
+        ann = [{'id': 1, 'title': 'Infernuzz Alpha', 'brief': 'Welcome to Infernuzz Alpha Offline',
+                'desc': 'Welcome to Infernuzz Alpha Offline'}]
         return json.dumps({'code': 0, 'msg': 'ok', 'announcements': ann, 'data': {'announcements': ann}}).encode('utf-8')
     return json.dumps({'code': 0, 'msg': 'ok'}).encode('utf-8')
 
@@ -123,6 +138,7 @@ def _login_body(path):
     """Reply for HTTP_LoginRes. Top-level fields plus code/data, in case the client reads either."""
     import json
     obj = dict(LOGIN_REPLY)
+    obj['nickname'] = _player_name()
     out = dict(obj)
     out['code'] = 0
     out['msg'] = 'ok'
@@ -254,12 +270,12 @@ def crc7(buf):
 _udp_seq = [0]
 
 
-def _send_udp(sock, addr, sendopt, cmd, body, seq=None):
+def _send_udp(sock, addr, sendopt, cmd, body, seq=None, order=0):
     """Build a match UDP packet: key(108) crc7 sendopt seq order cmd len body."""
     if seq is None:
         seq = _udp_seq[0]
         _udp_seq[0] = (_udp_seq[0] + 1) & 0xFFFF
-    rest = bytes([sendopt]) + seq.to_bytes(2, 'little') + (0).to_bytes(2, 'little') \
+    rest = bytes([sendopt]) + seq.to_bytes(2, 'little') + order.to_bytes(2, 'little') \
         + cmd.to_bytes(2, 'little') + len(body).to_bytes(2, 'little') + body
     sock.sendto(bytes([108, crc7(rest)]) + rest, addr)
 
@@ -285,8 +301,10 @@ def _send_battle_start(sock, addr):
     # Use the Key the client sent in its join (its own copy of the match key), not our matchmaking secret.
     key = struct.pack('<I', len(_battle.get('key', b''))) + _battle.get('key', b'') if _battle.get('key') else _ustr(MATCH_SECRET)
     body = key + struct.pack('<QQ', 1, 1)
-    _send_udp(sock, addr, 2, 111, struct.pack('<H', len(body) + 2) + body)
-    _log('MATCH UDP sent BattleStart (111) to %s' % (addr,))
+    # Client accepts a reliable packet only at its next order number. The HELLO reply used 0 and the
+    # post-join messages (also 0) are dropped by the client, so BattleStart is order 1.
+    _send_udp(sock, addr, 2, 110, struct.pack('<H', len(body) + 2) + body, order=1)
+    _log('MATCH UDP sent BattleStart (110, order 1) to %s' % (addr,))
 
 
 def _battle_timer(gen):

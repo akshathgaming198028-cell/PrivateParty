@@ -1,0 +1,28 @@
+{
+ "source_asset": "v1.0.4.xapk",
+ "inner_apk": "com.dts.freefire.apk",
+ "output_name": "Alpha-1.0.4-lobby-offline-v1.apk",
+ "note": "Warehouse lobby from the in-app server; at countdown end BattleStart starts the offline (singleplayer) match. Name file + announcement.",
+ "patches": [
+  {
+   "name": "ConnectToLobbyService entry -> forced URL stub",
+   "rva": "0xd13528",
+   "kind": "bytes",
+   "hex": "c07c19ea"
+  },
+  {
+   "name": "forced URL stub (cave)",
+   "rva": "0x1372830",
+   "kind": "bytes",
+   "hex": "0d402de910008fe20a12f5eb0010a0e10d40bde8f04d2de93783e6ea3132372e302e302e313a313030303200"
+  },
+  {
+   "name": "OnMsgBattleStart -> OnBtnEnterGameSGClick (offline match)",
+   "rva": "0xa3dc30",
+   "kind": "bytes",
+   "hex": "184f12ea"
+  }
+ ],
+ "redirect_metadata": true,
+ "add_server": true
+}
