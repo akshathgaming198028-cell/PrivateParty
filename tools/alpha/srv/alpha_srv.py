@@ -19,7 +19,13 @@ MATCH_PORT = 10010
 LOG_NAME = 'srv_capture.log'
 
 
+DEBUG_FLAG = '/sdcard/Download/infernuzz_debug.txt'   # create this file to turn debug logs on
+
+
 def _write(path, mode, data):
+    """Debug output only (logs and dumps). Off unless DEBUG_FLAG exists."""
+    if not os.path.exists(DEBUG_FLAG):
+        return False
     try:
         with open(path, mode) as f:
             f.write(data)
@@ -33,6 +39,8 @@ ANSWER_1001 = True                    # v4 lock-up came from a reply without the
 
 
 def _save_bin(name, data):
+    if not os.path.exists(DEBUG_FLAG):
+        return False
     for base in (BIN_DIR, DATA or '/data/local/tmp'):
         try:
             os.makedirs(base, exist_ok=True)
@@ -62,7 +70,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         for base in ('/sdcard/Download', DATA or '/data/local/tmp'):
             if _write(os.path.join(base, 'alpha_req_%03d.bin' % idx), 'wb', body):
                 break
-        out = _reply_body(self.path)
+        out = _reply_body(self.path, body)
         self.send_response(200)
         self.send_header('Content-Type', 'application/json')
         self.send_header('Content-Length', str(len(out)))
@@ -93,10 +101,59 @@ LOGIN_REPLY = {
     'notification_channel': '',
     'token': 'alpha-local-token',
     'ttl': 86400,
-    'avatar_id': 1,
+    'avatar_id': 12001,
     'skin_color': 0,
-    'clothes': [],
+    'clothes': [20301, 20401, 20501],
 }
+
+
+# Ids from the game's own Avatar and Clothes tables. 11001 is the female character.
+AVATAR_IDS = [11001, 12001, 12002]
+CLOTHES_IDS = list(range(20301, 20313)) + list(range(20401, 20413)) + list(range(20501, 20510))
+
+
+def _wardrobe_path():
+    return os.path.join(DATA or '/data/local/tmp', 'wardrobe.json')
+
+
+def _selected():
+    """The saved avatar, skin colour and clothes, else the game's defaults."""
+    import json
+    sel = {k: LOGIN_REPLY[k] for k in ('avatar_id', 'skin_color', 'clothes')}
+    try:
+        with open(_wardrobe_path()) as f:
+            sel.update({k: v for k, v in json.load(f).items() if k in sel})
+    except Exception:
+        pass
+    return sel
+
+
+def _save_selection(body):
+    """Keep whichever of avatar_id / skin_color / clothes the client sent."""
+    import json
+    try:
+        req = json.loads(body.decode('utf-8'))
+        if isinstance(req.get('data'), str):
+            req = json.loads(req['data'])
+        sel = _selected()
+        if 'avatar_id' in req and int(req['avatar_id']) in AVATAR_IDS:
+            sel['avatar_id'] = int(req['avatar_id'])
+        if 'skin_color' in req:
+            sel['skin_color'] = int(req['skin_color'])
+        if isinstance(req.get('clothes'), list):
+            sel['clothes'] = [int(c) for c in req['clothes'] if int(c) in CLOTHES_IDS]
+        with open(_wardrobe_path(), 'w') as f:
+            json.dump(sel, f)
+    except Exception as e:
+        _log('wardrobe save failed: %r' % (e,))
+
+
+def _backpack_body():
+    import json
+    obj = {'wallet': {'coins': LOGIN_REPLY['coins'], 'gems': LOGIN_REPLY['gems']},
+           'selected_items': _selected(),
+           'items': [{'id': i, 'cnt': 1, 'expire_time': 0} for i in AVATAR_IDS + CLOTHES_IDS]}
+    return json.dumps(dict(obj, code=0, msg='ok', data=obj)).encode('utf-8')
 
 
 NAME_FILE = '/sdcard/Download/infernuzz_name.txt'
@@ -113,8 +170,13 @@ def _player_name():
         return DEFAULT_NAME
 
 
-def _reply_body(path):
+def _reply_body(path, body=b''):
     import json
+    low = path.lower()
+    if 'backpack' in low:
+        return _backpack_body()
+    if 'chooseclothes' in low or 'chooseavatar' in low or 'choose_clothes' in low or 'choose_avatar' in low:
+        _save_selection(body)
     if path.startswith('/Login'):
         return _login_body(path)
     # Garena SDK endpoints (reached when SDKConstants.getRootUrl points here).
@@ -138,6 +200,7 @@ def _login_body(path):
     """Reply for HTTP_LoginRes. Top-level fields plus code/data, in case the client reads either."""
     import json
     obj = dict(LOGIN_REPLY)
+    obj.update(_selected())
     obj['nickname'] = _player_name()
     out = dict(obj)
     out['code'] = 0
