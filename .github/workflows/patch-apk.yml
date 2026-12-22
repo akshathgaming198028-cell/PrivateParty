@@ -227,6 +227,7 @@ jobs:
         run: gh release upload work "$OUT" --repo "$GITHUB_REPOSITORY" --clobber
 
       - uses: actions/upload-artifact@v4
+        continue-on-error: true  # storage quota; the APK is already on the work release
         with:
           name: patched-apk
           path: ${{ env.OUT }}
