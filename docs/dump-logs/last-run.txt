@@ -1,27 +1,27 @@
 job status: success
 
-run 51249001185 on Wed Dec 23 04:40:13 UTC 2026
+run 51249756215 on Wed Dec 23 04:45:12 UTC 2026
 Cloning into '/home/runner/work/_temp/dumper'...
 /usr/share/dotnet/sdk/11.0.101/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.EolTargetFrameworks.targets(32,5): warning NETSDK1138: The target framework 'net7.0' is out of support and will not receive security updates in the future. Please refer to https://aka.ms/dotnet-core-support for more information about the support policy. [/home/runner/work/_temp/dumper/Il2CppDumper/Il2CppDumper.csproj::TargetFramework=net7.0]
     1 Warning(s)
     0 Error(s)
 
-Time Elapsed 00:00:04.53
+Time Elapsed 00:00:03.21
   % Total    % Received % Xferd  Average Speed  Time    Time    Time   Current
                                  Dload  Upload  Total   Spent   Left   Speed
   0      0   0      0   0      0      0      0                              0  0      0   0      0   0      0      0      0                              0  0      0   0      0   0      0      0      0                              0
-  0      0   0      0   0      0      0      0                              0100 101.8M 100 101.8M   0      0 186.2M      0                              0100 101.8M 100 101.8M   0      0 186.2M      0                              0100 101.8M 100 101.8M   0      0 186.2M      0                              0
--rw-r--r-- 1 runner runner 106844198 Dec 23 04:40 /home/runner/work/_temp/game.apk
+  0      0   0      0   0      0      0      0                              0100 101.8M 100 101.8M   0      0 145.3M      0                              0100 101.8M 100 101.8M   0      0 145.3M      0                              0100 101.8M 100 101.8M   0      0 145.3M      0                              0
+-rw-r--r-- 1 runner runner 106844198 Dec 23 04:45 /home/runner/work/_temp/game.apk
 /home/runner/work/_temp/in/assets/bin/Data/Managed/Metadata:
 total 12132
-drwxr-xr-x 2 runner runner     4096 Dec 23 04:40 .
-drwxr-xr-x 3 runner runner     4096 Dec 23 04:40 ..
+drwxr-xr-x 2 runner runner     4096 Dec 23 04:45 .
+drwxr-xr-x 3 runner runner     4096 Dec 23 04:45 ..
 -rw-r--r-- 1 runner runner 12411204 Aug 13  2019 global-metadata.dat
 
 /home/runner/work/_temp/in/lib/armeabi-v7a:
 total 47180
-drwxr-xr-x 2 runner runner     4096 Dec 23 04:40 .
-drwxr-xr-x 3 runner runner     4096 Dec 23 04:40 ..
+drwxr-xr-x 2 runner runner     4096 Dec 23 04:45 .
+drwxr-xr-x 3 runner runner     4096 Dec 23 04:45 ..
 -rw-r--r-- 1 runner runner 48302516 Aug 13  2019 libil2cpp.so
 Il2cppdumper for Free Fire made by tien0246 form iOSGods
 Initializing metadata...
@@ -37,11 +37,8 @@ CodeRegistration : 0
 MetadataRegistration : 2d0c088
 ERROR: No symbol is detected
 ERROR: Can't use auto mode to process file, try manual mode.
-Input CodeRegistration: Input MetadataRegistration: System.InvalidOperationException: Sequence contains no matching element
-   at System.Linq.ThrowHelper.ThrowNoMatchException()
-   at Il2CppDumper.Elf.MapVATR(UInt64 addr) in /home/runner/work/_temp/dumper/Il2CppDumper/ExecutableFormats/Elf.cs:line 82
-   at Il2CppDumper.Il2Cpp.MapVATR[T](UInt64 addr, UInt64 count) in /home/runner/work/_temp/dumper/Il2CppDumper/Il2Cpp/Il2Cpp.cs:line 255
-   at Il2CppDumper.Il2Cpp.Init(UInt64 codeRegistration, UInt64 metadataRegistration) in /home/runner/work/_temp/dumper/Il2CppDumper/Il2Cpp/Il2Cpp.cs:line 153
+Input CodeRegistration: Input MetadataRegistration: System.IndexOutOfRangeException: Index was outside the bounds of the array.
+   at Il2CppDumper.Il2Cpp.Init(UInt64 codeRegistration, UInt64 metadataRegistration) in /home/runner/work/_temp/dumper/Il2CppDumper/Il2Cpp/Il2Cpp.cs:line 246
    at Il2CppDumper.Program.Init(String il2cppPath, String metadataPath, Metadata& metadata, Il2Cpp& il2Cpp) in /home/runner/work/_temp/dumper/Il2CppDumper/Program.cs:line 237
 ERROR: An error occurred while processing.
 Press any key to exit...
