@@ -1,34 +1,38 @@
 job status: success
 
-run 51245666891 on Wed Dec 23 04:18:31 UTC 2026
+run 51246455655 on Wed Dec 23 04:23:34 UTC 2026
 You can invoke the tool using the following command: ilspycmd
 Tool 'ilspycmd' (version '11.3.0.10298') was successfully installed.
 Il2CppDumper url: https://github.com/Perfare/Il2CppDumper/releases/download/v6.7.46/Il2CppDumper-net6-v6.7.46.zip
 Cpp2IL url: https://github.com/SamboyCoding/Cpp2IL/releases/download/2022.0.7/Cpp2IL-2022.0.7-Linux
 total 25016
--rwxr-xr-x 1 runner runner 25612914 Dec 23 04:18 Cpp2IL
+-rwxr-xr-x 1 runner runner 25612914 Dec 23 04:23 Cpp2IL
   % Total    % Received % Xferd  Average Speed  Time    Time    Time   Current
                                  Dload  Upload  Total   Spent   Left   Speed
   0      0   0      0   0      0      0      0                              0  0      0   0      0   0      0      0      0                              0  0      0   0      0   0      0      0      0                              0
-  0      0   0      0   0      0      0      0                              0100 101.8M 100 101.8M   0      0 128.0M      0                              0100 101.8M 100 101.8M   0      0 128.0M      0                              0100 101.8M 100 101.8M   0      0 128.0M      0                              0
--rw-r--r-- 1 runner runner 106844198 Dec 23 04:18 /home/runner/work/_temp/game.apk
+  0      0   0      0   0      0      0      0                              0100 101.8M 100 101.8M   0      0 188.8M      0                              0100 101.8M 100 101.8M   0      0 188.8M      0                              0100 101.8M 100 101.8M   0      0 188.8M      0                              0
+-rw-r--r-- 1 runner runner 106844198 Dec 23 04:23 /home/runner/work/_temp/game.apk
 total 59312
-drwxr-xr-x 4 runner runner     4096 Dec 23 04:18 .
-drwxr-xr-x 5 runner runner     4096 Dec 23 04:18 ..
-drwxr-xr-x 3 runner runner     4096 Dec 23 04:18 assets
--rw-r--r-- 1 runner runner 12411204 Dec 23 04:18 global-metadata.dat
-drwxr-xr-x 3 runner runner     4096 Dec 23 04:18 lib
--rw-r--r-- 1 runner runner 48302516 Dec 23 04:18 libil2cpp.so
+drwxr-xr-x 4 runner runner     4096 Dec 23 04:23 .
+drwxr-xr-x 5 runner runner     4096 Dec 23 04:23 ..
+drwxr-xr-x 3 runner runner     4096 Dec 23 04:23 assets
+-rw-r--r-- 1 runner runner 12411204 Dec 23 04:23 global-metadata.dat
+drwxr-xr-x 3 runner runner     4096 Dec 23 04:23 lib
+-rw-r--r-- 1 runner runner 48302516 Dec 23 04:23 libil2cpp.so
 ===Cpp2IL by Samboy063===
 A Tool to Reverse Unity's "il2cpp" Build Process.
 
 [38;2;173;216;230m[Info] [Program] [0m[38;2;173;216;230mRunning on Unix
-[0m[38;2;139;0;0m[Fail] [Program] [0m[38;2;139;0;0mExecution Failed: Invalid game-path or exe-name specified. Failed to find one of the following:
-	/home/runner/work/_temp/gamedir/GameAssembly.dll
-	/home/runner/work/_temp/gamedir/libil2cpp.so.exe
-	/home/runner/work/_temp/gamedir/libil2cpp.so_Data/il2cpp_data/Metadata/global-metadata.dat
-
-[0mIl2CppDumper binaries: ['tools/Il2CppDumper/Il2CppDumper.dll', 'tools/Il2CppDumper/Il2CppDumper.exe']
+[0m[38;2;255;255;0m[Warn] [Program] [0m[38;2;255;255;0mUsing force options, I sure hope you know what you're doing!
+[0mUnhandled exception. System.FormatException: Input string was not in a correct format.
+   at System.Number.ThrowOverflowOrFormatException(ParsingStatus , TypeCode )
+   at System.Number.ParseInt32(ReadOnlySpan`1 , NumberStyles , NumberFormatInfo )
+   at System.Int32.Parse(String s)
+   at System.Linq.Enumerable.SelectArrayIterator`2.ToArray()
+   at System.Linq.Enumerable.ToArray[TSource](IEnumerable`1 )
+   at Cpp2IL.Program.GetRuntimeOptionsFromCommandLine(String[] commandLine)
+   at Cpp2IL.Program.Main(String[] args)
+Il2CppDumper binaries: ['tools/Il2CppDumper/Il2CppDumper.dll', 'tools/Il2CppDumper/Il2CppDumper.exe']
 Trying Unity version 2019.4.41f2
 Initializing metadata...
 Metadata Version: 23
