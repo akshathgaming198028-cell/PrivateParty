@@ -2,6 +2,11 @@ name: localurl-build
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "tools/apply_localurl.py"
+      - ".github/workflows/localurl-build.yml"
 
 permissions:
   contents: write
