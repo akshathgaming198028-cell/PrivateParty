@@ -51,9 +51,9 @@ jobs:
           URL=$(gh api repos/SamboyCoding/Cpp2IL/releases/latest --jq '.assets[] | select(.name | test("linux"; "i")) | .browser_download_url' | head -1)
           echo "Cpp2IL url: $URL" | tee -a "$LOG"
           if [ -n "$URL" ]; then
-            mkdir -p tools/Cpp2IL && curl -fsSL "$URL" -o tools/Cpp2IL/Cpp2IL.zip && (cd tools/Cpp2IL && unzip -q -o Cpp2IL.zip || true) && chmod +x tools/Cpp2IL/Cpp2IL 2>/dev/null
+            mkdir -p tools/Cpp2IL && curl -fsSL "$URL" -o tools/Cpp2IL/Cpp2IL && chmod +x tools/Cpp2IL/Cpp2IL
           fi
-          ls -R tools/Cpp2IL 2>/dev/null | head -20 | tee -a "$LOG"
+          ls -l tools/Cpp2IL 2>/dev/null | tee -a "$LOG"
           exit 0
 
       - name: Download base_kill2.apk from the Anniversary release
