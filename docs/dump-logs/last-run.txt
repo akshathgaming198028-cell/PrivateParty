@@ -1,32 +1,17 @@
 job status: success
 
-run 51241500385 on Wed Dec 23 03:51:38 UTC 2026
+run 51243295590 on Wed Dec 23 04:03:25 UTC 2026
 You can invoke the tool using the following command: ilspycmd
 Tool 'ilspycmd' (version '11.3.0.10298') was successfully installed.
 Il2CppDumper url: https://github.com/Perfare/Il2CppDumper/releases/download/v6.7.46/Il2CppDumper-net6-v6.7.46.zip
-tools/Il2CppDumper:
-Il2CppDumper.deps.json
-Il2CppDumper.dll
-Il2CppDumper.exe
-Il2CppDumper.runtimeconfig.json
-Mono.Cecil.Mdb.dll
-Mono.Cecil.Pdb.dll
-Mono.Cecil.Rocks.dll
-Mono.Cecil.dll
-config.json
-ghidra.py
-ghidra_wasm.py
-ghidra_with_struct.py
-ida.py
-ida_py3.py
-ida_with_struct.py
-ida_with_struct_py3.py
-il2cpp_header_to_ghidra.py
+Cpp2IL url: https://github.com/SamboyCoding/Cpp2IL/releases/download/2022.0.7/Cpp2IL-2022.0.7-Linux
+tools/Cpp2IL:
+Cpp2IL.zip
   % Total    % Received % Xferd  Average Speed  Time    Time    Time   Current
                                  Dload  Upload  Total   Spent   Left   Speed
   0      0   0      0   0      0      0      0                              0  0      0   0      0   0      0      0      0                              0  0      0   0      0   0      0      0      0                              0
-  0      0   0      0   0      0      0      0                              0 54 101.8M  54 55.46M   0      0 48.44M      0   00:02   00:01   00:01 55.19M100 101.8M 100 101.8M   0      0 55.33M      0   00:01   00:01         55.19M100 101.8M 100 101.8M   0      0 55.33M      0   00:01   00:01         55.19M100 101.8M 100 101.8M   0      0 55.33M      0   00:01   00:01         55.19M
--rw-r--r-- 1 runner runner 106844198 Dec 23 03:51 /home/runner/work/_temp/game.apk
+  0      0   0      0   0      0      0      0                              0100 101.8M 100 101.8M   0      0 130.3M      0                              0100 101.8M 100 101.8M   0      0 130.2M      0                              0100 101.8M 100 101.8M   0      0 130.2M      0                              0
+-rw-r--r-- 1 runner runner 106844198 Dec 23 04:03 /home/runner/work/_temp/game.apk
 Il2CppDumper binaries: ['tools/Il2CppDumper/Il2CppDumper.dll', 'tools/Il2CppDumper/Il2CppDumper.exe']
 Trying Unity version 2019.4.41f2
 Initializing metadata...
@@ -196,6 +181,34 @@ Press any key to exit...
 Unhandled exception. System.InvalidOperationException: Cannot read keys when either application does not have a console or when console input has been redirected. Try Console.Read.
    at System.ConsolePal.ReadKey(Boolean intercept)
    at Il2CppDumper.Program.Main(String[] args) in C:\projects\il2cppdumper\Il2CppDumper\Program.cs:line 109
-Cpp2IL binaries: []
-Recovered DLLs: []
-No DLLs recovered (Il2CppDumper and Cpp2IL both failed)
+Cpp2IL binaries: ['tools/Cpp2IL/Cpp2IL.zip']
+Traceback (most recent call last):
+  File "/home/runner/work/PrivateParty/PrivateParty/tools/recover_og.py", line 51, in <module>
+    subprocess.run(cmd2 + ["--game-path", game], check=False)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/subprocess.py", line 555, in run
+    with Popen(*popenargs, **kwargs) as process:
+         ~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/subprocess.py", line 1039, in __init__
+    self._execute_child(args, executable, preexec_fn, close_fds,
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                        pass_fds, cwd, env,
+                        ^^^^^^^^^^^^^^^^^^^
+    ...<5 lines>...
+                        gid, gids, uid, umask,
+                        ^^^^^^^^^^^^^^^^^^^^^^
+                        start_new_session, process_group)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/subprocess.py", line 1875, in _execute_child
+    self._posix_spawn(args, executable, env, restore_signals, close_fds,
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                      p2cread, p2cwrite,
+                      ^^^^^^^^^^^^^^^^^^
+                      c2pread, c2pwrite,
+                      ^^^^^^^^^^^^^^^^^^
+                      errread, errwrite)
+                      ^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/subprocess.py", line 1819, in _posix_spawn
+    self.pid = os.posix_spawn(executable, args, env, **kwargs)
+               ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+PermissionError: [Errno 13] Permission denied: 'tools/Cpp2IL/Cpp2IL.zip'
