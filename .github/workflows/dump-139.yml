@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
-      LOG: ${{ runner.temp }}/run.log
+      LOG: /tmp/run.log
     steps:
       - uses: actions/checkout@v4
 
@@ -29,7 +29,9 @@ jobs:
             8.0.x
 
       - name: Install ILSpy CLI
-        run: dotnet tool install -g ilspycmd 2>&1 | tee -a "$LOG" && echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
+        run: |
+          dotnet tool install -g ilspycmd 2>&1 | tee -a "$LOG" || true
+          echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
 
       - name: Fetch Il2CppDumper
         env:
