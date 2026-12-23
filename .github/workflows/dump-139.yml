@@ -7,14 +7,20 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   dump:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    env:
+      LOG: ${{ runner.temp }}/run.log
     steps:
       - uses: actions/checkout@v4
+
+      - name: Start log
+        run: |
+          echo "run ${GITHUB_RUN_ID} on $(date -u)" > "$LOG"
 
       - uses: actions/setup-dotnet@v4
         with:
@@ -23,7 +29,7 @@ jobs:
             8.0.x
 
       - name: Install ILSpy CLI
-        run: dotnet tool install -g ilspycmd && echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
+        run: dotnet tool install -g ilspycmd 2>&1 | tee -a "$LOG" && echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
 
       - name: Fetch Il2CppDumper
         env:
@@ -31,20 +37,37 @@ jobs:
         run: |
           set -e
           URL=$(gh api repos/Perfare/Il2CppDumper/releases/latest --jq '.assets[] | select(.name | test("net.*\\.zip$"; "i")) | .browser_download_url' | head -1)
+          echo "Il2CppDumper url: $URL" | tee -a "$LOG"
           curl -fsSL "$URL" -o il2cppdumper.zip
           mkdir -p tools/Il2CppDumper && unzip -q il2cppdumper.zip -d tools/Il2CppDumper
+          ls -R tools/Il2CppDumper | head -30 | tee -a "$LOG"
 
       - name: Download base_kill2.apk from the Anniversary release
         run: |
           set -e
-          curl -fL --retry 3 -o "$RUNNER_TEMP/game.apk" "https://github.com/akshathgaming198028-cell/PrivateParty/releases/download/Anniversary/base_kill2.apk"
-          ls -la "$RUNNER_TEMP/game.apk"
+          curl -fL --retry 3 -o "$RUNNER_TEMP/game.apk" "https://github.com/akshathgaming198028-cell/PrivateParty/releases/download/Anniversary/base_kill2.apk" 2>&1 | tee -a "$LOG"
+          ls -la "$RUNNER_TEMP/game.apk" | tee -a "$LOG"
 
       - name: Recover C# and method map
-        run: python3 tools/recover_og.py "$RUNNER_TEMP/game.apk" "$RUNNER_TEMP/recovered"
+        run: python3 tools/recover_og.py "$RUNNER_TEMP/game.apk" "$RUNNER_TEMP/recovered" 2>&1 | tee -a "$LOG"
 
-      - uses: actions/upload-artifact@v4
+      - name: Upload dump artifact
+        if: always()
+        uses: actions/upload-artifact@v4
         with:
           name: base-kill2-139-dump
           path: ${{ runner.temp }}/recovered
           retention-days: 30
+          if-no-files-found: warn
+
+      - name: Publish log to the branch
+        if: always()
+        run: |
+          set -e
+          mkdir -p docs/dump-logs
+          { echo "job status: ${{ job.status }}"; echo; tail -c 60000 "$LOG" 2>/dev/null; } > docs/dump-logs/last-run.txt
+          git config user.name "claude-dump-bot"
+          git config user.email "dump-bot@users.noreply.github.com"
+          git add docs/dump-logs/last-run.txt
+          git commit -m "dump log for run ${GITHUB_RUN_ID}" || echo "nothing to commit"
+          git push origin HEAD:claude-139-plan
