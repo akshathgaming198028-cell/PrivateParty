@@ -71,9 +71,9 @@ jobs:
           cp "$RUNNER_TEMP/gamedir/assets/bin/Data/Managed/Metadata/global-metadata.dat" "$RUNNER_TEMP/gamedir/"
           ls -la "$RUNNER_TEMP/gamedir" | tee -a "$LOG"
 
-      - name: Run Cpp2IL on the game folder
+      - name: Run Cpp2IL with forced binary and metadata paths
         run: |
-          tools/Cpp2IL/Cpp2IL --game-path "$RUNNER_TEMP/gamedir" --exe-name libil2cpp.so --output-root "$RUNNER_TEMP/cpp2il-out" --skip-metadata-txts 2>&1 | tee -a "$LOG" || true
+          tools/Cpp2IL/Cpp2IL --game-path "$RUNNER_TEMP/gamedir" --exe-name libil2cpp.so --force-binary-path "$RUNNER_TEMP/gamedir/libil2cpp.so" --force-metadata-path "$RUNNER_TEMP/gamedir/global-metadata.dat" --force-unity-version 2019.4.41f2 --output-root "$RUNNER_TEMP/cpp2il-out" --skip-metadata-txts 2>&1 | tee -a "$LOG" || true
           ls -R "$RUNNER_TEMP/cpp2il-out" 2>/dev/null | head -60 | tee -a "$LOG" || true
 
       - name: Recover C# and method map
