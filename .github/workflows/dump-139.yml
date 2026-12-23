@@ -48,13 +48,13 @@ jobs:
           unzip -o -q "$RUNNER_TEMP/game.apk" 'lib/armeabi-v7a/libil2cpp.so' 'assets/bin/Data/Managed/Metadata/global-metadata.dat' -d "$RUNNER_TEMP/in" 2>&1 | tee -a "$LOG"
           ls -la "$RUNNER_TEMP/in/lib/armeabi-v7a" "$RUNNER_TEMP/in/assets/bin/Data/Managed/Metadata" | tee -a "$LOG"
 
-      - name: Run the dumper
+      - name: Run the dumper (manual registration addresses)
         run: |
           mkdir -p "$RUNNER_TEMP/out"
-          dotnet "$RUNNER_TEMP/dumper-bin/Il2CppDumper.dll" \
+          printf '2d0c050\n2d0c088\n' | dotnet "$RUNNER_TEMP/dumper-bin/Il2CppDumper.dll" \
             "$RUNNER_TEMP/in/lib/armeabi-v7a/libil2cpp.so" \
             "$RUNNER_TEMP/in/assets/bin/Data/Managed/Metadata/global-metadata.dat" \
-            "$RUNNER_TEMP/out" < /dev/null 2>&1 | tee -a "$LOG" || true
+            "$RUNNER_TEMP/out" 2>&1 | tee -a "$LOG" || true
           ls -l "$RUNNER_TEMP/out" 2>&1 | tee -a "$LOG" || true
 
       - name: Upload dump artifact
