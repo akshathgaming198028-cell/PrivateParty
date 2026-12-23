@@ -22,39 +22,18 @@ jobs:
         run: |
           echo "run ${GITHUB_RUN_ID} on $(date -u)" > "$LOG"
 
-      - uses: actions/setup-dotnet@v4
+      - name: Setup .NET 7
+        uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: |
-            6.0.x
-            8.0.x
+          dotnet-version: '7.0.x'
 
-      - name: Install ILSpy CLI
-        run: |
-          dotnet tool install -g ilspycmd 2>&1 | tee -a "$LOG" || true
-          echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
+      - name: Clone the Free Fire dumper fork
+        run: git clone --depth 1 https://github.com/tien0246/il2cppdumper-free-fire "$RUNNER_TEMP/dumper" 2>&1 | tee -a "$LOG"
 
-      - name: Fetch Il2CppDumper
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build the dumper
         run: |
-          set -e
-          URL=$(gh api repos/Perfare/Il2CppDumper/releases/latest --jq '.assets[] | select(.name | test("net.*\\.zip$"; "i")) | .browser_download_url' | head -1)
-          echo "Il2CppDumper url: $URL" | tee -a "$LOG"
-          curl -fsSL "$URL" -o il2cppdumper.zip
-          mkdir -p tools/Il2CppDumper && unzip -q il2cppdumper.zip -d tools/Il2CppDumper
-
-      - name: Fetch Cpp2IL (fallback)
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set +e
-          URL=$(gh api repos/SamboyCoding/Cpp2IL/releases/latest --jq '.assets[] | select(.name | test("linux"; "i")) | .browser_download_url' | head -1)
-          echo "Cpp2IL url: $URL" | tee -a "$LOG"
-          if [ -n "$URL" ]; then
-            mkdir -p tools/Cpp2IL && curl -fsSL "$URL" -o tools/Cpp2IL/Cpp2IL && chmod +x tools/Cpp2IL/Cpp2IL
-          fi
-          ls -l tools/Cpp2IL 2>/dev/null | tee -a "$LOG"
-          exit 0
+          cd "$RUNNER_TEMP/dumper/Il2CppDumper"
+          dotnet build -c Release -f net7.0 -o "$RUNNER_TEMP/dumper-bin" 2>&1 | tail -5 | tee -a "$LOG"
 
       - name: Download base_kill2.apk from the Anniversary release
         run: |
@@ -62,31 +41,28 @@ jobs:
           curl -fL --retry 3 -o "$RUNNER_TEMP/game.apk" "https://github.com/akshathgaming198028-cell/PrivateParty/releases/download/Anniversary/base_kill2.apk" 2>&1 | tee -a "$LOG"
           ls -la "$RUNNER_TEMP/game.apk" | tee -a "$LOG"
 
-      - name: Extract native lib and metadata into a game folder
+      - name: Extract native lib and metadata
         run: |
           set -e
-          mkdir -p "$RUNNER_TEMP/gamedir"
-          unzip -o -q "$RUNNER_TEMP/game.apk" 'lib/armeabi-v7a/libil2cpp.so' 'assets/bin/Data/Managed/Metadata/global-metadata.dat' -d "$RUNNER_TEMP/gamedir"
-          cp "$RUNNER_TEMP/gamedir/lib/armeabi-v7a/libil2cpp.so" "$RUNNER_TEMP/gamedir/"
-          cp "$RUNNER_TEMP/gamedir/assets/bin/Data/Managed/Metadata/global-metadata.dat" "$RUNNER_TEMP/gamedir/"
-          ls -la "$RUNNER_TEMP/gamedir" | tee -a "$LOG"
+          mkdir -p "$RUNNER_TEMP/in"
+          unzip -o -q "$RUNNER_TEMP/game.apk" 'lib/armeabi-v7a/libil2cpp.so' 'assets/bin/Data/Managed/Metadata/global-metadata.dat' -d "$RUNNER_TEMP/in" 2>&1 | tee -a "$LOG"
+          ls -la "$RUNNER_TEMP/in/lib/armeabi-v7a" "$RUNNER_TEMP/in/assets/bin/Data/Managed/Metadata" | tee -a "$LOG"
 
-      - name: Run Cpp2IL with forced binary and metadata paths
+      - name: Run the dumper
         run: |
-          tools/Cpp2IL/Cpp2IL --game-path "$RUNNER_TEMP/gamedir" --exe-name libil2cpp.so --force-binary-path "$RUNNER_TEMP/gamedir/libil2cpp.so" --force-metadata-path "$RUNNER_TEMP/gamedir/global-metadata.dat" --force-unity-version 2019.4.41 --output-root "$RUNNER_TEMP/cpp2il-out" --skip-metadata-txts 2>&1 | tee -a "$LOG" || true
-          ls -R "$RUNNER_TEMP/cpp2il-out" 2>/dev/null | head -60 | tee -a "$LOG" || true
-
-      - name: Recover C# and method map
-        run: python3 tools/recover_og.py "$RUNNER_TEMP/game.apk" "$RUNNER_TEMP/recovered" 2>&1 | tee -a "$LOG" || true
+          mkdir -p "$RUNNER_TEMP/out"
+          dotnet "$RUNNER_TEMP/dumper-bin/Il2CppDumper.dll" \
+            "$RUNNER_TEMP/in/lib/armeabi-v7a/libil2cpp.so" \
+            "$RUNNER_TEMP/in/assets/bin/Data/Managed/Metadata/global-metadata.dat" \
+            "$RUNNER_TEMP/out" < /dev/null 2>&1 | tee -a "$LOG" || true
+          ls -l "$RUNNER_TEMP/out" 2>&1 | tee -a "$LOG" || true
 
       - name: Upload dump artifact
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: base-kill2-139-dump
-          path: |
-            ${{ runner.temp }}/recovered
-            ${{ runner.temp }}/cpp2il-out
+          path: ${{ runner.temp }}/out
           retention-days: 30
           if-no-files-found: warn
 
