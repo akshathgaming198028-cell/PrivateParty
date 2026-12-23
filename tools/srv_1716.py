@@ -2,9 +2,11 @@
 
 Entry point: Java calls Python.getInstance().getModule("alpha_srv").callAttr("start").
 
-DIAGNOSTIC BUILD: logs every request the game makes to
-  /storage/emulated/0/Android/data/com.dts.freefireth/files/srv_requests.log
-Writes localConfig.json (serverUrl, CDNAddr, verAddr) on start.
+DIAGNOSTIC BUILD. Writes /sdcard/Download/srv1716.log (the path the Alpha hybrid's
+logs were written to on this device):
+  "module imported"  -> written when Python loads this file at all
+  every step of start(), every request the game makes
+Writes localConfig.json (serverUrl, CDNAddr, verAddr) into the app data folder.
 Answers on 127.0.0.1:8088: versioninfo (text), ServerStatus, AnnounceData/Announcement, Login.
 """
 import http.server
@@ -18,7 +20,7 @@ PORT = 8088
 VERSION = "1.7.16"
 PKG = "com.dts.freefireth"
 DATA_DIR = "/storage/emulated/0/Android/data/%s/files" % PKG
-LOG_PATH = os.path.join(DATA_DIR, "srv_requests.log")
+LOG_PATH = "/sdcard/Download/srv1716.log"
 BASE = "http://127.0.0.1:%d/" % PORT
 
 LOCAL_CONFIG = {
@@ -62,10 +64,14 @@ def log(line):
         pass
 
 
+log("module imported")
+
+
 class Handler(http.server.BaseHTTPRequestHandler):
     def _answer(self):
         length = int(self.headers.get("Content-Length") or 0)
-        body_in = self.rfile.read(length) if length else b""
+        if length:
+            self.rfile.read(length)
         name = self.path.split("?")[0].strip("/").split("/")[-1]
 
         if name == "versioninfo":
@@ -79,7 +85,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             data = json.dumps(body).encode("utf-8")
             ctype = "application/json"
 
-        log("%s %s in=%d out=%d answered=%s" % (self.command, self.path, len(body_in), len(data), name in ROUTES or name == "versioninfo"))
+        log("%s %s answered=%s" % (self.command, self.path, name in ROUTES or name == "versioninfo"))
 
         self.send_response(200)
         self.send_header("Content-Type", ctype)
@@ -99,7 +105,7 @@ def write_local_config():
         os.makedirs(DATA_DIR, exist_ok=True)
         with open(os.path.join(DATA_DIR, "localConfig.json"), "w") as f:
             json.dump(LOCAL_CONFIG, f)
-        log("localConfig written")
+        log("localConfig written to " + DATA_DIR)
         return True
     except Exception as e:
         log("localConfig failed: %r" % (e,))
@@ -107,6 +113,7 @@ def write_local_config():
 
 
 def start():
+    log("start() called")
     write_local_config()
     try:
         srv = socketserver.ThreadingTCPServer(("127.0.0.1", PORT), Handler)
