@@ -42,7 +42,19 @@ jobs:
           echo "Il2CppDumper url: $URL" | tee -a "$LOG"
           curl -fsSL "$URL" -o il2cppdumper.zip
           mkdir -p tools/Il2CppDumper && unzip -q il2cppdumper.zip -d tools/Il2CppDumper
-          ls -R tools/Il2CppDumper | head -30 | tee -a "$LOG"
+
+      - name: Fetch Cpp2IL (fallback)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set +e
+          URL=$(gh api repos/SamboyCoding/Cpp2IL/releases/latest --jq '.assets[] | select(.name | test("linux"; "i")) | .browser_download_url' | head -1)
+          echo "Cpp2IL url: $URL" | tee -a "$LOG"
+          if [ -n "$URL" ]; then
+            mkdir -p tools/Cpp2IL && curl -fsSL "$URL" -o tools/Cpp2IL/Cpp2IL.zip && (cd tools/Cpp2IL && unzip -q -o Cpp2IL.zip || true) && chmod +x tools/Cpp2IL/Cpp2IL 2>/dev/null
+          fi
+          ls -R tools/Cpp2IL 2>/dev/null | head -20 | tee -a "$LOG"
+          exit 0
 
       - name: Download base_kill2.apk from the Anniversary release
         run: |
