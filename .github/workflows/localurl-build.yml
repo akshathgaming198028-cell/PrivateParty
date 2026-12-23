@@ -7,6 +7,7 @@ on:
     paths:
       - "tools/apply_localurl.py"
       - "tools/build_srv.py"
+      - "tools/apply_skip_download.py"
       - "tools/srv_1716.py"
       - ".github/workflows/localurl-build.yml"
 
@@ -32,9 +33,12 @@ jobs:
       - name: Apply server URL redirect
         run: python3 tools/apply_localurl.py 1.7.16.apk step1.apk
 
+      - name: Skip hot-update download start (decoded branch, Alpha control flow)
+        run: python3 tools/apply_skip_download.py step1.apk step1b.apk
+
       - name: Add SrvBootProvider to manifest (exported=true, as in the Alpha reference)
         run: |
-          apktool d -s -f -o dec step1.apk
+          apktool d -s -f -o dec step1b.apk
           sed -i 's#</application>#<provider android:name="com.dts.freefire.srv.SrvBootProvider" android:authorities="com.dts.freefireth.srv" android:exported="true"/></application>#' dec/AndroidManifest.xml
           grep -c SrvBootProvider dec/AndroidManifest.xml
           apktool b dec -o step2.apk
