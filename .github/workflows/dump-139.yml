@@ -62,15 +62,31 @@ jobs:
           curl -fL --retry 3 -o "$RUNNER_TEMP/game.apk" "https://github.com/akshathgaming198028-cell/PrivateParty/releases/download/Anniversary/base_kill2.apk" 2>&1 | tee -a "$LOG"
           ls -la "$RUNNER_TEMP/game.apk" | tee -a "$LOG"
 
+      - name: Extract native lib and metadata into a game folder
+        run: |
+          set -e
+          mkdir -p "$RUNNER_TEMP/gamedir"
+          unzip -o -q "$RUNNER_TEMP/game.apk" 'lib/armeabi-v7a/libil2cpp.so' 'assets/bin/Data/Managed/Metadata/global-metadata.dat' -d "$RUNNER_TEMP/gamedir"
+          cp "$RUNNER_TEMP/gamedir/lib/armeabi-v7a/libil2cpp.so" "$RUNNER_TEMP/gamedir/"
+          cp "$RUNNER_TEMP/gamedir/assets/bin/Data/Managed/Metadata/global-metadata.dat" "$RUNNER_TEMP/gamedir/"
+          ls -la "$RUNNER_TEMP/gamedir" | tee -a "$LOG"
+
+      - name: Run Cpp2IL on the game folder
+        run: |
+          tools/Cpp2IL/Cpp2IL --game-path "$RUNNER_TEMP/gamedir" --output-to "$RUNNER_TEMP/cpp2il-out" 2>&1 | tee -a "$LOG" || true
+          ls -R "$RUNNER_TEMP/cpp2il-out" 2>/dev/null | head -60 | tee -a "$LOG" || true
+
       - name: Recover C# and method map
-        run: python3 tools/recover_og.py "$RUNNER_TEMP/game.apk" "$RUNNER_TEMP/recovered" 2>&1 | tee -a "$LOG"
+        run: python3 tools/recover_og.py "$RUNNER_TEMP/game.apk" "$RUNNER_TEMP/recovered" 2>&1 | tee -a "$LOG" || true
 
       - name: Upload dump artifact
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: base-kill2-139-dump
-          path: ${{ runner.temp }}/recovered
+          path: |
+            ${{ runner.temp }}/recovered
+            ${{ runner.temp }}/cpp2il-out
           retention-days: 30
           if-no-files-found: warn
 
