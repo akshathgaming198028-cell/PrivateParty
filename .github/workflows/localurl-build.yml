@@ -1,4 +1,4 @@
-name: localurl-build
+name: srv-build
 
 on:
   workflow_dispatch:
@@ -6,7 +6,8 @@ on:
     branches: [main]
     paths:
       - "tools/apply_localurl.py"
-      - "tools/apply_skip_update.py"
+      - "tools/build_srv.py"
+      - "tools/srv_1716.py"
       - ".github/workflows/localurl-build.yml"
 
 permissions:
@@ -18,19 +19,28 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install apksigner
-        run: sudo apt-get update -q && sudo apt-get install -y -q apksigner
+      - name: Install tools
+        run: sudo apt-get update -q && sudo apt-get install -y -q apksigner apktool aapt
 
-      - name: Download base 1.7.16 APK from TapGame release
+      - name: Download base APK and Alpha hybrid
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release download TapGame -p "1.7.16.apk" -R "${{ github.repository }}" --clobber
+        run: |
+          gh release download TapGame -p "1.7.16.apk" -R "${{ github.repository }}" --clobber
+          gh release download work -p "Alpha-1.0.4-lobby-offline-v1.apk" -R "${{ github.repository }}" --clobber
 
       - name: Apply server URL redirect
         run: python3 tools/apply_localurl.py 1.7.16.apk step1.apk
 
-      - name: Apply hot-update bypass
-        run: python3 tools/apply_skip_update.py step1.apk patched.apk
+      - name: Add SrvBootProvider to manifest
+        run: |
+          apktool d -s -f -o dec step1.apk
+          sed -i 's#</application>#<provider android:name="com.dts.freefire.srv.SrvBootProvider" android:authorities="com.dts.freefireth.srv" android:exported="false"/></application>#' dec/AndroidManifest.xml
+          grep -c SrvBootProvider dec/AndroidManifest.xml
+          apktool b dec -o step2.apk
+
+      - name: Transplant in-app server
+        run: python3 tools/build_srv.py step2.apk Alpha-1.0.4-lobby-offline-v1.apk tools/srv_1716.py patched.apk
 
       - name: Sign with debug key
         run: |
@@ -39,10 +49,10 @@ jobs:
             -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           apksigner sign --ks debug.keystore --ks-key-alias androiddebugkey \
             --ks-pass pass:android --key-pass pass:android \
-            --out 1.7.16-test-skipupdate.apk patched.apk
-          apksigner verify 1.7.16-test-skipupdate.apk
+            --out 1.7.16-srv-test.apk patched.apk
+          apksigner verify 1.7.16-srv-test.apk
 
       - name: Upload to TapGame release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload TapGame 1.7.16-test-skipupdate.apk --clobber -R "${{ github.repository }}"
+        run: gh release upload TapGame 1.7.16-srv-test.apk --clobber -R "${{ github.repository }}"
