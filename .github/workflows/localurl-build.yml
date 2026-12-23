@@ -32,10 +32,10 @@ jobs:
       - name: Apply server URL redirect
         run: python3 tools/apply_localurl.py 1.7.16.apk step1.apk
 
-      - name: Add SrvBootProvider to manifest
+      - name: Add SrvBootProvider to manifest (exported=true, as in the Alpha reference)
         run: |
           apktool d -s -f -o dec step1.apk
-          sed -i 's#</application>#<provider android:name="com.dts.freefire.srv.SrvBootProvider" android:authorities="com.dts.freefireth.srv" android:exported="false"/></application>#' dec/AndroidManifest.xml
+          sed -i 's#</application>#<provider android:name="com.dts.freefire.srv.SrvBootProvider" android:authorities="com.dts.freefireth.srv" android:exported="true"/></application>#' dec/AndroidManifest.xml
           grep -c SrvBootProvider dec/AndroidManifest.xml
           apktool b dec -o step2.apk
 
