@@ -9,6 +9,7 @@ on:
       - "tools/build_srv.py"
       - "tools/apply_skip_download.py"
       - "tools/srv_1716.py"
+      - "tools/ci-debug.keystore.b64"
       - ".github/workflows/localurl-build.yml"
 
 permissions:
@@ -46,12 +47,10 @@ jobs:
       - name: Transplant in-app server
         run: python3 tools/build_srv.py step2.apk Alpha-1.0.4-lobby-offline-v1.apk tools/srv_1716.py patched.apk
 
-      - name: Sign with debug key
+      - name: Sign with the fixed debug key (same signature every build, so installs update in place)
         run: |
-          keytool -genkeypair -keystore debug.keystore -storepass android \
-            -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 \
-            -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-          apksigner sign --ks debug.keystore --ks-key-alias androiddebugkey \
+          base64 -d tools/ci-debug.keystore.b64 > ci-debug.keystore
+          apksigner sign --ks ci-debug.keystore --ks-key-alias androiddebugkey \
             --ks-pass pass:android --key-pass pass:android \
             --out 1.7.16-srv-test.apk patched.apk
           apksigner verify 1.7.16-srv-test.apk
