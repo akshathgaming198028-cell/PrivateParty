@@ -5,10 +5,9 @@
 - Flow to reach: login screen (no load circle) -> Guest (offline) -> instant matchmake -> `PVP_WaitingIsland` scene -> walk with main-menu clothes -> countdown -> offline match.
 
 ## Step 1: method map (one manual run)
-- Workflow: `dump-il2cpp`
-- tag: `Anniversary`
-- asset: `base_kill2.apk`
-- inner: (empty, plain APK)
+- Workflow: `Recover C# from original APK` (`recover-og.yml`, on main). The `dump-il2cpp` workflow is only on the `og139-noshell-decoded` branch and can't be dispatched from main.
+- asset_name: `base_kill2.apk` (the workflow searches all releases for the name)
+- Output: OG-decompiled-csharp artifact, plus the Il2CppDumper method map.
 
 ## Step 2: name-based patch spec (after the dump)
 - Resolve targets by method name from the dump, not by address.
