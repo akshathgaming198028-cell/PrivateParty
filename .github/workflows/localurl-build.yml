@@ -1,5 +1,4 @@
 name: srv-build
-
 on:
   workflow_dispatch:
   push:
@@ -11,50 +10,38 @@ on:
       - "tools/srv_1716.py"
       - "tools/ci-debug.keystore.b64"
       - ".github/workflows/localurl-build.yml"
-
 permissions:
   contents: write
-
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
       - name: Install tools
         run: sudo apt-get update -q && sudo apt-get install -y -q apksigner apktool aapt
-
       - name: Download base APK and Alpha hybrid
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release download TapGame -p "1.7.16.apk" -R "${{ github.repository }}" --clobber
           gh release download work -p "Alpha-1.0.4-lobby-offline-v1.apk" -R "${{ github.repository }}" --clobber
-
       - name: Apply server URL redirect
         run: python3 tools/apply_localurl.py 1.7.16.apk step1.apk
-
-      - name: Force hot-update check callback to success path (decoded: TXT_LAUNCHER_ERR_DOWNLOADFAILED source)
+      - name: Force hot-update check callback to success path (decoded from TXT_LAUNCHER_ERR_DOWNLOADFAILED)
         run: python3 tools/apply_force_success.py step1.apk step1b.apk
-
       - name: Add SrvBootProvider to manifest (exported=true, as in the Alpha reference)
         run: |
           apktool d -s -f -o dec step1b.apk
           sed -i 's#</application>#<provider android:name="com.dts.freefire.srv.SrvBootProvider" android:authorities="com.dts.freefireth.srv" android:exported="true"/></application>#' dec/AndroidManifest.xml
           grep -c SrvBootProvider dec/AndroidManifest.xml
           apktool b dec -o step2.apk
-
       - name: Transplant in-app server
         run: python3 tools/build_srv.py step2.apk Alpha-1.0.4-lobby-offline-v1.apk tools/srv_1716.py patched.apk
-
       - name: Sign with the fixed debug key (same signature every build, so installs update in place)
         run: |
           base64 -d tools/ci-debug.keystore.b64 > ci-debug.keystore
-          apksigner sign --ks ci-debug.keystore --ks-key-alias androiddebugkey \
-            --ks-pass pass:android --key-pass pass:android \
-            --out 1.7.16-srv-test.apk patched.apk
+          apksigner sign --ks ci-debug.keystore --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --out 1.7.16-srv-test.apk patched.apk
           apksigner verify 1.7.16-srv-test.apk
-
       - name: Upload to TapGame release
         env:
           GH_TOKEN: ${{ github.token }}
