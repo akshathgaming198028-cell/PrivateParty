@@ -4,8 +4,8 @@
 Usage: python3 apply_localurl.py <in.apk> <out.apk>
 Verified offsets (1.7.16 dump):
   SelectServer call site  0xE4C060  (ldr r6,[r4,#0xc]) -> bl stub
-    NOTE: r0 holds an offset used by the next instruction (ldr r0,[r5,r0] at 0xE4C064),
-    so the stub must preserve r0 (it is pushed and popped).
+    The next instruction (ldr r0,[r5,r0] at 0xE4C064) uses r0, so the stub saves and restores
+    r0 (and r5 keeps the stack 8-byte aligned for the call).
   stub location           0x123FE88 (zero padding between exec and data segments)
   il2cpp_string_new       0xF635D4
 """
@@ -29,11 +29,11 @@ def patch_lib(so):
     so = bytearray(so)
     assert all(b == 0 for b in so[STUB:PAD_END]), "stub area not zero padding"
     words = [
-        0xE92D501F,            # push {r0,r1,r2,r3,r4,r12,lr}   (r0 preserved for the caller)
+        0xE92D503F,            # push {r0,r1,r2,r3,r4,r5,r12,lr}   (r0 kept for the caller)
         0xE28F0008,            # add r0, pc, #8   -> URL
         bl(STUB + 8, STRING_NEW),
         0xE1A06000,            # mov r6, r0       (result = server URL)
-        0xE8BD901F,            # pop {r0,r1,r2,r3,r4,r12,pc}
+        0xE8BD903F,            # pop {r0,r1,r2,r3,r4,r5,r12,pc}
     ]
     stub = b"".join(struct.pack("<I", w) for w in words) + URL
     stub += b"\0" * ((-len(stub)) % 4)
