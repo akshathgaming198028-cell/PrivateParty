@@ -1,11 +1,10 @@
 """Minimal local server for 1.7.16 startup, run in-app via Chaquopy.
 
-Entry point: Java calls Python.getInstance().getModule("alpha_srv").callAttr("start").
+Entry point: Java calls Python.getInstance().getModule("alpha_srv").callAttr("start", <args>).
+start() accepts any arguments (the boot provider passes a context).
 
-DIAGNOSTIC BUILD. Writes /sdcard/Download/srv1716.log (the path the Alpha hybrid's
-logs were written to on this device):
-  "module imported"  -> written when Python loads this file at all
-  every step of start(), every request the game makes
+Logs to /sdcard/Download/srv1716.log:
+  module imported, start() called, each step, each request the game makes.
 Writes localConfig.json (serverUrl, CDNAddr, verAddr) into the app data folder.
 Answers on 127.0.0.1:8088: versioninfo (text), ServerStatus, AnnounceData/Announcement, Login.
 """
@@ -112,8 +111,8 @@ def write_local_config():
         return False
 
 
-def start():
-    log("start() called")
+def start(*args, **kwargs):
+    log("start() called with %d args" % len(args))
     write_local_config()
     try:
         srv = socketserver.ThreadingTCPServer(("127.0.0.1", PORT), Handler)
