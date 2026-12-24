@@ -3,8 +3,12 @@
 
 Usage: python3 build_srv.py <base.apk> <alpha.apk> <srv.py> <out.apk>
   base.apk   : 1.7.16 APK with the manifest already containing the SrvBootProvider <provider>
-  alpha.apk  : Alpha-1.0.4 hybrid, source of classes2/3.dex, Chaquopy assets and libs
+  alpha.apk  : Alpha-1.0.4 hybrid, source of classes2/3.dex, Chaquopy assets, localConfig.json and libs
   srv.py     : replacement server module (exposes start())
+
+Fixes from the uploaded logcat:
+  - localConfig.json was missing from the APK assets (provider logged FileNotFoundException)
+  - libssl_chaquopy.so needs libssl_python.so, and the sqlite/crypto *_python libs too
 """
 import io
 import sys
@@ -17,9 +21,12 @@ CHAQUOPY_LIBS = [
     "libpython3.11.so",
     "libpython3.so",
     "libsqlite3_chaquopy.so",
+    "libsqlite3_python.so",
     "libssl_chaquopy.so",
+    "libssl_python.so",
 ]
 APP_IMY = "assets/chaquopy/app.imy"
+LOCAL_CONFIG = "assets/localConfig.json"
 
 
 def main(base_path, alpha_path, srv_path, out_path):
@@ -29,8 +36,8 @@ def main(base_path, alpha_path, srv_path, out_path):
 
     for dex in ("classes2.dex", "classes3.dex"):
         assert dex not in names, dex + " already in base"
+    assert LOCAL_CONFIG in alpha.namelist(), LOCAL_CONFIG + " missing in alpha apk"
 
-    # app.imy is a zip holding the Python module the boot provider imports.
     imy = io.BytesIO()
     with zipfile.ZipFile(imy, "w", zipfile.ZIP_DEFLATED) as z:
         z.write(srv_path, "alpha_srv.py")
@@ -45,6 +52,8 @@ def main(base_path, alpha_path, srv_path, out_path):
 
     for dex in ("classes2.dex", "classes3.dex"):
         out.writestr(dex, alpha.read(dex), compress_type=zipfile.ZIP_DEFLATED)
+
+    out.writestr(LOCAL_CONFIG, alpha.read(LOCAL_CONFIG), compress_type=zipfile.ZIP_DEFLATED)
 
     for n in alpha.namelist():
         if n.startswith("assets/chaquopy/") and n != APP_IMY and not n.endswith("/"):
