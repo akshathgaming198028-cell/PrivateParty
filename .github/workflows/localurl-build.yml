@@ -7,7 +7,7 @@ on:
     paths:
       - "tools/apply_localurl.py"
       - "tools/build_srv.py"
-      - "tools/apply_skip_download.py"
+      - "tools/apply_force_success.py"
       - "tools/srv_1716.py"
       - "tools/ci-debug.keystore.b64"
       - ".github/workflows/localurl-build.yml"
@@ -34,8 +34,8 @@ jobs:
       - name: Apply server URL redirect
         run: python3 tools/apply_localurl.py 1.7.16.apk step1.apk
 
-      - name: Skip hot-update download start (decoded branch, Alpha control flow)
-        run: python3 tools/apply_skip_download.py step1.apk step1b.apk
+      - name: Force hot-update check callback to success path (decoded: TXT_LAUNCHER_ERR_DOWNLOADFAILED source)
+        run: python3 tools/apply_force_success.py step1.apk step1b.apk
 
       - name: Add SrvBootProvider to manifest (exported=true, as in the Alpha reference)
         run: |
