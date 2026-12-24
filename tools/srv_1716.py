@@ -1,13 +1,4 @@
-"""Minimal local server for 1.7.16 startup, run in-app via Chaquopy.
-
-Entry point: Java calls Python.getInstance().getModule("alpha_srv").callAttr("start", <args>).
-start() accepts any arguments (the boot provider passes a context).
-
-Logs to /sdcard/Download/srv1716.log:
-  module imported, start() called, each step, each request the game makes.
-Writes localConfig.json (serverUrl, CDNAddr, verAddr) into the app data folder.
-Answers on 127.0.0.1:8088: versioninfo (text), ServerStatus, AnnounceData/Announcement, Login.
-"""
+"""Minimal local server for 1.7.16 (generated reply table from the 1.7.16 dump)."""
 import http.server
 import json
 import os
@@ -22,35 +13,29 @@ DATA_DIR = "/storage/emulated/0/Android/data/%s/files" % PKG
 LOG_PATH = "/sdcard/Download/srv1716.log"
 BASE = "http://127.0.0.1:%d/" % PORT
 
-LOCAL_CONFIG = {
-    "serverUrl": BASE,
-    "CDNAddr": BASE + "sbt/ABHotUpdates/",
-    "verAddr": BASE + "live/",
+LOCAL_CONFIG = {"serverUrl": BASE, "CDNAddr": BASE + "sbt/ABHotUpdates/", "verAddr": BASE + "live/"}
+
+REQ_TO_RES = {
+ "GetFriendRequestList": "FriendRequest",
+ "GetAnnouncement": "AnnouceData",
+ "Announcement": "AnnouceData",
+ "AnnounceData": "AnnouceData",
+ "GetFriend": "Friend",
+ "ChooseLoadout": "ChooseClothes"
 }
 
-LOGIN = {
-    "account_id": 1,
-    "account_type": 1,
-    "region": "",
-    "nickname": "Player",
-    "create_at": 0,
-    "level": 1,
-    "exp": 0,
-    "last_logout_at": 0,
-    "coins": 0,
-    "gems": 0,
-    "notification_channel": "",
-    "token": "offline",
-    "ttl": 86400,
-    "avatar_id": 0,
+OVERRIDES = {
+ "Login": {
+  "coins": 9999,
+  "gems": 9999,
+  "token": "offline",
+  "ttl": 86400,
+  "level": 1,
+  "exp": 0
+ }
 }
 
-ROUTES = {
-    "ServerStatus": {"id": 1, "desc": "", "enabled": 1},
-    "AnnounceData": {"announcements": []},
-    "Announcement": {"announcements": []},
-    "Login": LOGIN,
-}
+SCHEMA = json.loads('{"AccountFriend":{"friends":[]},"AnnouceData":{"announcements":[]},"AttendanceSignin":{},"ChooseAvatar":{},"ChooseClothes":{},"FBLink":{},"FBLogin":{},"FBRegister":{},"FaceBookFriend":{},"Friend":{"friends":[]},"FriendRequest":{"infos":[]},"GetAccountMatchStats":{"income":"","match_stats":""},"GetAccountSelectedItems":{"items":{"avatar_id":0,"clothes":[],"loadouts":[],"skin_color":0}},"GetAttendanceList":{"attendance":[]},"GetBackpack":{"items":[],"selected_items":{"avatar_id":0,"clothes":[],"loadouts":[],"skin_color":0},"wallet":{"coins":0,"gems":0}},"GetCBTGiftsAnnouncement":{"has_announcement":false},"GetPlayerStats":{"detailed_stats":"","games_played":0,"kills":0,"mmr":0.0,"wins":0},"GetPresenceByAccountIds":{"presences":[]},"GetRecommendedFriend":{"friends":[]},"GetStore":{"store_items":[]},"Leaderboard":{"topn_daily_leaderboard":[]},"Login":{"account_id":0,"account_type":0,"avatar_id":0,"clothes":[],"coins":0,"create_at":0,"event_log_url":"","exp":0,"gems":0,"last_logout_at":0,"level":0,"nickname":"","notification_channel":"","region":"","region_id_mapping":[],"skin_color":0,"token":"","ttl":0,"voice_server":0},"Logout":{},"OpenTreasureBox":{"awards":{"items":[]},"left_box_num":0},"PlatformGuestBind":{"result":0},"PlatformProfile":{"external_icon":"","external_id":"","external_name":"","external_type":0},"PlatformRegister":{"reason":"","success":false},"Purchase":{"coins":0,"data":{"add_item_list":[],"coins_delta":0,"del_item_list":[],"gems_delta":0,"trans_id":0},"gems":0},"ReadCBTGiftsAnnouncement":{},"Register":{},"SearchFriend":{"infos":[]},"SearchFriendWithID":{},"ServerStatus":{"desc":"","enabled":0,"id":0}}')
 
 _log_lock = threading.Lock()
 
@@ -66,26 +51,30 @@ def log(line):
 log("module imported")
 
 
+def reply_for(name):
+    cls = REQ_TO_RES.get(name, name)
+    body = dict(SCHEMA.get(cls, {}))
+    body.update(OVERRIDES.get(name, {}))
+    body.update(OVERRIDES.get(cls, {}))
+    return body
+
+
 class Handler(http.server.BaseHTTPRequestHandler):
     def _answer(self):
         length = int(self.headers.get("Content-Length") or 0)
         if length:
             self.rfile.read(length)
         name = self.path.split("?")[0].strip("/").split("/")[-1]
-
         if name == "versioninfo":
             data = VERSION.encode("utf-8")
             ctype = "text/plain"
+            known = True
         else:
-            fields = ROUTES.get(name, {})
-            body = dict(fields)
-            body["code"] = 0
-            body["data"] = fields
+            body = reply_for(name)
+            known = name in SCHEMA or name in REQ_TO_RES
             data = json.dumps(body).encode("utf-8")
             ctype = "application/json"
-
-        log("%s %s answered=%s" % (self.command, self.path, name in ROUTES or name == "versioninfo"))
-
+        log("%s %s known=%s" % (self.command, self.path, known))
         self.send_response(200)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(data)))
@@ -105,10 +94,8 @@ def write_local_config():
         with open(os.path.join(DATA_DIR, "localConfig.json"), "w") as f:
             json.dump(LOCAL_CONFIG, f)
         log("localConfig written to " + DATA_DIR)
-        return True
     except Exception as e:
         log("localConfig failed: %r" % (e,))
-        return False
 
 
 def start(*args, **kwargs):
