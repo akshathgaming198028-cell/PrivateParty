@@ -1,4 +1,9 @@
-"""Minimal local server for 1.7.16 (generated reply table from the 1.7.16 dump)."""
+"""Minimal local server for 1.7.16 (generated reply table from the 1.7.16 dump).
+
+Serves the game's HTTP endpoints (schema-driven replies) and the UNet matchmaker
+POST /json/reply (CreateMatch, JoinMatch, ListMatches, DropConnection) on 127.0.0.1:8088.
+The matchmaker points the client at 127.0.0.1:10010 (game server, not built yet).
+"""
 import http.server
 import json
 import os
@@ -37,6 +42,31 @@ OVERRIDES = {
 
 SCHEMA = json.loads('{"AccountFriend":{"friends":[]},"AnnouceData":{"announcements":[]},"AttendanceSignin":{},"ChooseAvatar":{},"ChooseClothes":{},"FBLink":{},"FBLogin":{},"FBRegister":{},"FaceBookFriend":{},"Friend":{"friends":[]},"FriendRequest":{"infos":[]},"GetAccountMatchStats":{"income":"","match_stats":""},"GetAccountSelectedItems":{"items":{"avatar_id":0,"clothes":[],"loadouts":[],"skin_color":0}},"GetAttendanceList":{"attendance":[]},"GetBackpack":{"items":[],"selected_items":{"avatar_id":0,"clothes":[],"loadouts":[],"skin_color":0},"wallet":{"coins":0,"gems":0}},"GetCBTGiftsAnnouncement":{"has_announcement":false},"GetPlayerStats":{"detailed_stats":"","games_played":0,"kills":0,"mmr":0.0,"wins":0},"GetPresenceByAccountIds":{"presences":[]},"GetRecommendedFriend":{"friends":[]},"GetStore":{"store_items":[]},"Leaderboard":{"topn_daily_leaderboard":[]},"Login":{"account_id":0,"account_type":0,"avatar_id":0,"clothes":[],"coins":0,"create_at":0,"event_log_url":"","exp":0,"gems":0,"last_logout_at":0,"level":0,"nickname":"","notification_channel":"","region":"","region_id_mapping":[],"skin_color":0,"token":"","ttl":0,"voice_server":0},"Logout":{},"OpenTreasureBox":{"awards":{"items":[]},"left_box_num":0},"PlatformGuestBind":{"result":0},"PlatformProfile":{"external_icon":"","external_id":"","external_name":"","external_type":0},"PlatformRegister":{"reason":"","success":false},"Purchase":{"coins":0,"data":{"add_item_list":[],"coins_delta":0,"del_item_list":[],"gems_delta":0,"trans_id":0},"gems":0},"ReadCBTGiftsAnnouncement":{},"Register":{},"SearchFriend":{"infos":[]},"SearchFriendWithID":{},"ServerStatus":{"desc":"","enabled":0,"id":0}}')
 
+
+GAME_PORT = 10010
+MATCH_OK = {"success": True, "extendedInfo": "", "networkId": 1, "address": "127.0.0.1",
+            "port": GAME_PORT, "domain": 0, "accessTokenString": "offline", "nodeId": 1,
+            "usingRelay": False}
+
+
+def match_reply(raw):
+    try:
+        req = json.loads(raw.decode("utf-8") or "{}")
+    except Exception:
+        req = {}
+    rt = str(req.get("requestType") or req.get("type") or "")
+    log("matchmaker body: " + str(req)[:300])
+    if rt in ("CreateMatch", "JoinMatch"):
+        body = dict(MATCH_OK)
+    elif rt == "ListMatches":
+        body = {"success": True, "extendedInfo": "", "matches": []}
+    elif rt == "DropConnection":
+        body = {"success": True, "extendedInfo": ""}
+    else:
+        body = {"success": False, "extendedInfo": "", "info": "unknown request " + rt}
+    body["_type"] = rt
+    return body
+
 _log_lock = threading.Lock()
 
 
@@ -62,9 +92,20 @@ def reply_for(name):
 class Handler(http.server.BaseHTTPRequestHandler):
     def _answer(self):
         length = int(self.headers.get("Content-Length") or 0)
-        if length:
-            self.rfile.read(length)
-        name = self.path.split("?")[0].strip("/").split("/")[-1]
+        raw_body = self.rfile.read(length) if length else b""
+        path = self.path.split("?")[0]
+        name = path.strip("/").split("/")[-1]
+        if path.endswith("/json/reply"):
+            body = match_reply(raw_body)
+            log("%s %s matchmaker type=%s" % (self.command, self.path, body.get("_type")))
+            body.pop("_type", None)
+            data = json.dumps(body).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
         if name == "versioninfo":
             data = VERSION.encode("utf-8")
             ctype = "text/plain"
