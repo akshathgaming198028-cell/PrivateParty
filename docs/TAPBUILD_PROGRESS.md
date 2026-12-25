@@ -13,17 +13,25 @@ Offline play for 1.7.16: guest login, lobby, bots, full match. Private, personal
 ## Pipeline (confirmed)
 - Push to `main` triggers `srv-build` (`.github/workflows/localurl-build.yml`). Each run publishes to the release within about 2 minutes. If a run does not publish, push a small change to `tools/srv_1716.py` to re-trigger.
 - Steps: `apply_localurl.py` (server URL redirect) -> `apply_no_version_check.py` -> `apply_matchmaker.py` (port 8088, host 127.0.0.1) -> manifest edit (SrvBootProvider, exported=true) -> `build_srv.py` (Chaquopy runtime, classes2/3.dex, localConfig.json, libs from the Alpha-1.0.4 hybrid in release tag `work`) -> sign with `tools/ci-debug.keystore.b64` (fixed key, SHA-256 `0b81ec07...`, installs update in place).
-- Check a published build with curl on the direct download URL when the GitHub API is rate-limited (the API can be rate-limited from the sandbox).
+- Check a published build with curl on the direct download URL when the GitHub API is rate-limited.
 
-## Status (2026-12-25 05:28 UTC)
+## Status (2026-12-25 05:30 UTC)
 - Game boots, loads, reaches the main menu.
 - In-app HTTP server answers login and all the game's HTTP endpoints with the right reply shapes. Gold and gems show 9999.
-- Matchmaker stage BUILT and published (not yet confirmed on device): UNet matchmaker points at `127.0.0.1:8088` over HTTP; `/json/reply` answers CreateMatch, JoinMatch (both return `127.0.0.1:10010`), ListMatches (empty), DropConnection.
+- Matchmaker stage BUILT and published (tester result pending): UNet matchmaker points at `127.0.0.1:8088` over HTTP; `/json/reply` answers CreateMatch and JoinMatch (both return `127.0.0.1:10010`), ListMatches (empty), DropConnection.
 - NOT working yet: Group, Play, full match. The next failure is expected to be the connection to the game server at `127.0.0.1:10010`, which is not built yet.
-- Current build has no game server (no UDP `10010`).
+
+## Game server protocol (decode in progress)
+- Match messages are UDP messages (`UDPClientMessageBase`, `USER_MESSAGE_ID_START = 100`), serialized with `BinaryWriter`.
+- Each message starts with a `ushort Size` field, then the fields. Strings are written with `WriteString` and read with `ReadString`. Reads track size with `ref ushort readsize`.
+- `C2S_RUDP_JoinMatch_Req`: `Size`, `UserID` (ulong), `RoomID` (ulong), `MatchType` (byte), `ServiceRoomID` (ulong), `Token` (string). Methods: `Serialize`, `UnSerialize`.
+- `S2C_RUDP_JoinMatch_Res`: `Size`, `Reason` (MatchUDPMessageErrorCode), `RoomID` (ulong), `MatchTime` (int), `MatchMode` (byte).
+- Also seen: `S2C_RUDP_PlayerJoin_Res`, `S2C_RUDP_BattleStart_Res`, `S2C_RUDP_SyncSceneInfo_Res`, `S2C_RUDP_MatchEnd_Res`.
+- Still to decode: the message ID for each type (dispatch table), the packet header and the reliable-UDP layer (`RUDP`) handshake, and what the client does with `Reason`.
+- `RobotClient` (`0xD...`, class in the dump) is the built-in stress-test client that connects to `GameServerAddr`. It is a useful reference for the connect sequence.
 
 ## Still missing
-- Game server for the match (`127.0.0.1:10010`): the game's own protocol (`C2S_RUDP_*`, e.g. `C2S_RUDP_JoinMatch_Req`, `C2S_RUDP_StartFire_Req`). Decode in progress.
+- Game server on `127.0.0.1:10010`: packet header, message IDs, reliable layer, join reply, then the first state messages.
 - Store, backpack, clothes, collection, male/female selection, name creation.
 - Item tables are encrypted asset bundles. The password comes from `AssetBundleManager.set_BundleEncryptionKey` (caller `0x875FB4`, passes `DynamicAssetLoader+0x20`). The serialized value is empty, so the runtime source is still unknown.
 
@@ -51,7 +59,7 @@ Offline play for 1.7.16: guest login, lobby, bots, full match. Private, personal
 
 ## Next steps
 1. Tester: press Play once on the new build and send the logcat plus `srv1716.log`. Expected: matchmaker requests logged, then a connection attempt to `127.0.0.1:10010`.
-2. Decode the client's connection to the game server (transport, first packets, the join message and its reply) enough to answer it locally.
+2. Decode the message ID table and the packet header and reliable-UDP handshake (start from `NetworkMessageDispatcher` and `RobotClient`).
 3. Build the local game server on `10010` for the join handshake, then iterate to a full match.
 4. Trace the runtime source of the bundle encryption password, then decrypt the item tables.
 5. Generate store, backpack, clothes, and collection replies from the tables.
@@ -60,4 +68,5 @@ Offline play for 1.7.16: guest login, lobby, bots, full match. Private, personal
 ## Changelog
 - 2026-12-25: schema-driven server live. Tabs get reply shapes; gold and gems show 9999.
 - 2026-12-25 (corrected): Group, Play, and full match are NOT working (tester report). The earlier offline-match note was wrong.
-- 2026-12-25: Play decode: Unity UNet matchmaker is the blocker. Matchmaker stage built and published (port 8088, host 127.0.0.1, `/json/reply` answers). Awaiting tester result.
+- 2026-12-25: Matchmaker stage built and published (port 8088, host 127.0.0.1, `/json/reply` answers). Awaiting tester result.
+- 2026-12-25: Game server join messages decoded (layouts, serialization). Message IDs and packet header still to decode.
