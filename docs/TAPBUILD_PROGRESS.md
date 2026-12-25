@@ -23,16 +23,21 @@ Offline play for 1.7.16: guest login, lobby, bots, full match. Private, personal
 - Current build has HTTP only. No TCP lobby server and no UDP match server.
 
 ## Still missing
-- Group, Play, lobby, matchmaking, full match (needs a lobby and match path; see decode notes below).
+- Group, Play, lobby, matchmaking, full match (see the play decode below).
 - Store, backpack, clothes, collection, male/female selection, name creation.
 - Item tables are encrypted asset bundles. The password comes from `AssetBundleManager.set_BundleEncryptionKey` (caller `0x875FB4`, passes `DynamicAssetLoader+0x20`). The serialized value is empty, so the runtime source is still unknown.
 
+## Play / Group decode (confirmed from the 1.7.16 dump and strings)
+- Matchmaking is Unity's UNet matchmaker (`UnityEngine.Networking.Match`): `CreateMatchRequest`, `JoinMatchRequest`, `ListMatchRequest`, `NetworkManager.StartMatchMaker`. Unity retired that service (`mm.unet.unity3d.com`, `staging-mm.unet.unity3d.com`), so Play and Group fail there.
+- The UI has a matchmaker choice: "Local / Internet / Staging" (`Change MM server`). A local matchmaker is possible if the base address is pointed at our server.
+- Match responses carry: `address`, `port`, `domain`, `networkId`, `accessTokenString`, `nodeId`, `usingRelay`. So a local matchmaker can return `127.0.0.1` plus a port for the local game server.
+- After joining, the game speaks its own protocol (`C2S_RUDP_*`, e.g. `C2S_RUDP_JoinMatch_Req`, `C2S_RUDP_StartFire_Req`). That layer is the big part and needs its own decode. `GameFacade` holds `GameServerAddr`, `GameServerPort`, `GameServerMatchID`, `GameServerToken`, `GameServerSecretKey`.
+
 ## Confirmed facts (code addresses in 1.7.16)
 - Server URL redirect: call site `0xE4C060`, stub `0x123FE88` (zero padding). The stub must preserve `r0` and `r5`.
-- "Download Failed" dialog: `UILauncherController.<CheckVersion>m__0`, error path. Cleared by `NoVersionCheck` (`ResHotUpdaterContext +0x34`, `mov r1,#1` at `0x92C5C4`), the same flag Alpha uses (`skipVersionCheck`).
+- "Download Failed" dialog: `UILauncher<CheckVersion>m__0`, error path. Cleared by `NoVersionCheck` (`ResHotUpdaterContext +0x34`, `mov r1,#1` at `0x92C5C4`), the same flag Alpha uses (`skipVersionCheck`).
 - Local config loader: `GameConfig.ReadUrlFromLocalConfig` (`0xE5232C`). It reads only `serverUrl` and `CDNAddr`.
 - Name creation: `UILoginController.ShowIfFirstLogin` checks byte `[obj+0x104]`. Writer not traced yet.
-- Match path clues: `UIModelMatch.StartMatch` (`0xAEFB50`), `message.C2S_RUDP_JoinMatch_Req` (reliable UDP join request), and `GameFacade` holds `GameServerAddr`, `GameServerPort`, `GameServerMatchID`, `GameServerToken`, `GameServerSecretKey`.
 
 ## Mistakes not to repeat
 - Guessing patches without decoding first. Skip flags, forced callback results, and download-start skips all failed.
@@ -45,13 +50,16 @@ Offline play for 1.7.16: guest login, lobby, bots, full match. Private, personal
 - One change set per build. Validate locally first (disassemble patched bytes, parse YAML, run the server against sample requests).
 
 ## Next steps
-1. Decode the group and play flow: `UIModelMatch.StartMatch` -> matchmaking -> join. Identify the server address and protocol it expects.
-2. Decide between serving the match locally (UDP RUDP, like the Alpha lobby server) and an offline path in the client.
-3. Trace the runtime source of the bundle encryption password, then decrypt the item tables.
-4. Generate store, backpack, clothes, and collection replies from the tables.
-5. Trace the name-creation flag so the first-login name screen appears.
-6. Build once, after local checks.
+1. Find where the matchmaker base address is set (the "Local / Internet / Staging" choice) and what the Local value is.
+2. Get a logcat from pressing Play once, to see which matchmaker URL and request the game sends.
+3. Serve the matchmaker answers from the local HTTP server (create, list, join) with a local address.
+4. Decode the `C2S_RUDP` game protocol enough to run a local game server for a full match.
+5. Trace the runtime source of the bundle encryption password, then decrypt the item tables.
+6. Generate store, backpack, clothes, and collection replies from the tables.
+7. Trace the name-creation flag so the first-login name screen appears.
+8. Build once, after local checks.
 
 ## Changelog
 - 2026-12-25: schema-driven server live. Tabs get reply shapes; gold and gems show 9999.
 - 2026-12-25 (corrected): Group, Play, and full match are NOT working (tester report). The earlier offline-match note was wrong.
+- 2026-12-25: Play decode: Unity UNet matchmaker is the blocker; local matchmaker route identified (not built yet).
