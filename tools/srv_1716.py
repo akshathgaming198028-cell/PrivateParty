@@ -3,7 +3,10 @@
 HTTP on 127.0.0.1:8088: schema-driven replies, UNet matchmaker POST /json/reply.
 Login reply carries notification_channel = 127.0.0.1:10020 (lobby address the client parses).
 TCP lobby on 127.0.0.1:10020: packet = cmd(1) region(1) length(4, big-endian) data.
-  TCP_INIT (1): confirmed with {} ; TCP_HEARTBEAT (2): answered with {}. User commands not yet answered.
+  TCP_INIT (1): confirmed with {}. TCP_HEARTBEAT (2): answered with {}.
+  TCP_MATCHMAKING (3): request {"cmd":1,"data":...} = START -> reply TCP_NtfHolder
+      {"ret":0,"cmd":5,"data":{"server_addr":"127.0.0.1:10010","secret":"00","match_id":1,"prepare_token":"offline"}}.
+  TCP_GROUP (5): request logged (not answered yet).
 """
 import http.server
 import json
@@ -144,6 +147,11 @@ def write_local_config():
 LOBBY_PORT = 10020
 TCP_INIT = 1
 TCP_HEARTBEAT = 2
+TCP_MATCHMAKING = 3
+TCP_GROUP = 5
+MM_START = 1
+MM_MATCHSUSS_NTF = 5
+GAME_ADDR = "127.0.0.1:10010"
 
 
 def _recv_exact(sock, n):
@@ -162,7 +170,7 @@ def _send_packet(sock, cmd, region, data):
 
 
 class LobbyHandler(socketserver.BaseRequestHandler):
-    """TCP lobby handshake: TCP packet = cmd(1) region(1) length(4, big-endian) data."""
+    """TCP lobby: packet = cmd(1) region(1) length(4, big-endian) data."""
 
     def handle(self):
         import struct as _st
@@ -184,7 +192,22 @@ class LobbyHandler(socketserver.BaseRequestHandler):
                     log("lobby init confirmed")
                 elif cmd == TCP_HEARTBEAT:
                     _send_packet(sock, TCP_HEARTBEAT, 0, b"{}")
-                # user commands (group, matchmaking, ...) not answered yet
+                elif cmd == TCP_MATCHMAKING:
+                    text = data.decode("utf-8", "replace")
+                    log("matchmaking request: " + text[:200])
+                    try:
+                        req = json.loads(text)
+                    except Exception:
+                        req = {}
+                    if int(req.get("cmd", -1)) == MM_START:
+                        ntf = {"ret": 0, "cmd": MM_MATCHSUSS_NTF, "data": json.dumps({
+                            "server_addr": GAME_ADDR, "secret": "00", "match_id": 1,
+                            "prepare_token": "offline"})}
+                        _send_packet(sock, TCP_MATCHMAKING, 0, json.dumps(ntf).encode("utf-8"))
+                        log("matchmaking match sent to " + GAME_ADDR)
+                elif cmd in (TCP_GROUP,):
+                    log("group request: " + data.decode("utf-8", "replace")[:200])
+                # other user commands not answered yet
         except Exception as e:
             log("lobby error: %r" % (e,))
         log("lobby closed")
