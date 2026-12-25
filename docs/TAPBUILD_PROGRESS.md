@@ -27,11 +27,12 @@ Offline play for 1.7.16: guest login, lobby, bots, full match. Private, personal
 - Store, backpack, clothes, collection, male/female selection, name creation.
 - Item tables are encrypted asset bundles. The password comes from `AssetBundleManager.set_BundleEncryptionKey` (caller `0x875FB4`, passes `DynamicAssetLoader+0x20`). The serialized value is empty, so the runtime source is still unknown.
 
-## Play / Group decode (confirmed from the 1.7.16 dump and strings)
-- Matchmaking is Unity's UNet matchmaker (`UnityEngine.Networking.Match`): `CreateMatchRequest`, `JoinMatchRequest`, `ListMatchRequest`, `NetworkManager.StartMatchMaker`. Unity retired that service (`mm.unet.unity3d.com`, `staging-mm.unet.unity3d.com`), so Play and Group fail there.
-- The UI has a matchmaker choice: "Local / Internet / Staging" (`Change MM server`). A local matchmaker is possible if the base address is pointed at our server.
-- Match responses carry: `address`, `port`, `domain`, `networkId`, `accessTokenString`, `nodeId`, `usingRelay`. So a local matchmaker can return `127.0.0.1` plus a port for the local game server.
-- After joining, the game speaks its own protocol (`C2S_RUDP_*`, e.g. `C2S_RUDP_JoinMatch_Req`, `C2S_RUDP_StartFire_Req`). That layer is the big part and needs its own decode. `GameFacade` holds `GameServerAddr`, `GameServerPort`, `GameServerMatchID`, `GameServerToken`, `GameServerSecretKey`.
+## Play / Group decode (confirmed from the 1.7.16 dump, strings and disassembly)
+- Matchmaking is Unity's UNet matchmaker. The client sends `POST /json/reply` (a JSON body with the request type: CreateMatch, ListMatches, JoinMatch, DropConnection). Responses carry `success`, `extendedInfo`, and match fields: `address`, `port`, `domain`, `networkId`, `accessTokenString`, `nodeId`, `usingRelay`.
+- Matchmaker host is set in `NetworkManager.ctor` (`0x47EADC`): `m_MatchPort = 443` at `movw r0,#0x1bb` (`0x47EC18`), and `m_MatchHost` is the constant `mm.unet.unity3d.com`.
+- `NetworkManager.StartMatchMaker` (`0x48F780`) calls `SetMatchHost(m_MatchHost, m_MatchPort, https)`, where https = (port == 443). It reads the port at `0x48F85C` and compares with `movw r0,#0x1bb` at `0x48F860`.
+- Plan (not built yet): change the default port to 8088 (so https becomes false, plain HTTP to our server), and swap the host to `127.0.0.1` with an il2cpp string stub at `0x48F864` (same method as the URL redirect stub; the stub must preserve `r0`, `r2`, `r3`).
+- After a join, the client connects to `address:port` over Unity's transport, and then runs the game's own protocol (`C2S_RUDP_*`, e.g. `C2S_RUDP_JoinMatch_Req`). A local game server for that is not built yet. This is the largest remaining piece.
 
 ## Confirmed facts (code addresses in 1.7.16)
 - Server URL redirect: call site `0xE4C060`, stub `0x123FE88` (zero padding). The stub must preserve `r0` and `r5`.
@@ -50,16 +51,15 @@ Offline play for 1.7.16: guest login, lobby, bots, full match. Private, personal
 - One change set per build. Validate locally first (disassemble patched bytes, parse YAML, run the server against sample requests).
 
 ## Next steps
-1. Find where the matchmaker base address is set (the "Local / Internet / Staging" choice) and what the Local value is.
-2. Get a logcat from pressing Play once, to see which matchmaker URL and request the game sends.
-3. Serve the matchmaker answers from the local HTTP server (create, list, join) with a local address.
-4. Decode the `C2S_RUDP` game protocol enough to run a local game server for a full match.
-5. Trace the runtime source of the bundle encryption password, then decrypt the item tables.
-6. Generate store, backpack, clothes, and collection replies from the tables.
-7. Trace the name-creation flag so the first-login name screen appears.
-8. Build once, after local checks.
+1. Matchmaker stage: patch the port and host (plan above), and answer `POST /json/reply` for CreateMatch, ListMatches, JoinMatch with a local address.
+2. Get a logcat from one press of Play to confirm the matchmaker request and what the game does next.
+3. Game server stage: decode the `C2S_RUDP_*` join and first messages enough to run a local match.
+4. Trace the runtime source of the bundle encryption password, then decrypt the item tables.
+5. Generate store, backpack, clothes, and collection replies from the tables.
+6. Trace the name-creation flag so the first-login name screen appears.
+7. Build once, after local checks.
 
 ## Changelog
 - 2026-12-25: schema-driven server live. Tabs get reply shapes; gold and gems show 9999.
 - 2026-12-25 (corrected): Group, Play, and full match are NOT working (tester report). The earlier offline-match note was wrong.
-- 2026-12-25: Play decode: Unity UNet matchmaker is the blocker; local matchmaker route identified (not built yet).
+- 2026-12-25: Play decode: Unity UNet matchmaker is the blocker. Matchmaker host/port/https route identified from disassembly (not built yet).
