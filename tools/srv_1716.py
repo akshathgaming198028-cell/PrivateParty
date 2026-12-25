@@ -1,17 +1,12 @@
 """Minimal local server for 1.7.16 (generated reply table from the 1.7.16 dump).
-
-HTTP on 127.0.0.1:8088: schema-driven replies, UNet matchmaker POST /json/reply.
-Login reply carries notification_channel = 127.0.0.1:10020 (lobby address the client parses).
-TCP lobby on 127.0.0.1:10020: packet = cmd(1) region(1) length(4, big-endian) data.
-  TCP_INIT (1): confirmed with {}. TCP_HEARTBEAT (2): answered with {}.
-  TCP_MATCHMAKING (3): START {"cmd":1} -> success notification (cmd 5) to 127.0.0.1:10010.
-  TCP_GROUP (5): CREATE {"cmd":1} -> success group info with the local player as member.
-  Other group and matchmaking sub-commands are logged, not answered yet.
+UDP 10010: diagnostic listener (logs client datagrams to /sdcard/Download/srv1716_udp.log).
 """
 import http.server
 import json
 import os
+import socket
 import socketserver
+import struct
 import threading
 import time
 
@@ -174,7 +169,7 @@ def _send_packet(sock, cmd, region, data):
 
 
 class LobbyHandler(socketserver.BaseRequestHandler):
-    """TCP lobby: packet = cmd(1) region(1) length(4, big-endian) data."""
+    """TCP lobby handshake: TCP packet = cmd(1) region(1) length(4, big-endian) data."""
 
     def handle(self):
         import struct as _st
@@ -233,6 +228,69 @@ class LobbyServer(socketserver.ThreadingTCPServer):
     daemon_threads = True
 
 
+# ---- UDP diagnostic listener (port 10010): logs client datagrams and checksum match ----
+
+UDP_PORT = 10010
+DIAG_LOG = "/sdcard/Download/srv1716_udp.log"
+CRC_TABLE = [0, 9, 18, 27, 36, 45, 54, 63, 72, 65, 90, 83, 108, 101, 126, 119, 25, 16, 11, 2, 61, 52, 47, 38, 81, 88, 67, 74, 117, 124, 103, 110, 50, 59, 32, 41, 22, 31, 4, 13, 122, 115, 104, 97, 94, 87, 76, 69, 43, 34, 57, 48, 15, 6, 29, 20, 99, 106, 113, 120, 71, 78, 85, 92, 100, 109, 118, 127, 64, 73, 82, 91, 44, 37, 62, 55, 8, 1, 26, 19, 125, 116, 111, 102, 89, 80, 75, 66, 53, 60, 39, 46, 17, 24, 3, 10, 86, 95, 68, 77, 114, 123, 96, 105, 30, 23, 12, 5, 58, 51, 40, 33, 79, 70, 93, 84, 107, 98, 121, 112, 7, 14, 21, 28, 35, 42, 49, 56, 65, 72, 83, 90, 101, 108, 119, 126, 9, 0, 27, 18, 45, 36, 63, 54, 88, 81, 74, 67, 124, 117, 110, 103, 16, 25, 2, 11, 52, 61, 38, 47, 115, 122, 97, 104, 87, 94, 69, 76, 59, 50, 41, 32, 31, 22, 13, 4, 106, 99, 120, 113, 78, 71, 92, 85, 34, 43, 48, 57, 6, 15, 20, 29, 37, 44, 55, 62, 1, 8, 19, 26, 109, 100, 127, 118, 73, 64, 91, 82, 60, 53, 46, 39, 24, 17, 10, 3, 116, 125, 102, 111, 80, 89, 66, 75, 23, 30, 5, 12, 51, 58, 33, 40, 95, 86, 77, 68, 123, 114, 105, 96, 14, 7, 28, 21, 42, 35, 56, 49, 70, 79, 84, 93, 98, 107, 112, 121]
+
+
+def _crc7(crc, v):
+    return CRC_TABLE[((crc << 1) ^ v) & 0xFF]
+
+
+def _crc_packet(send_opt, cmd, seq, order, flags, length, payload):
+    c = _crc7(0, send_opt)
+    c = _crc7(c, cmd & 0xFF); c = _crc7(c, (cmd >> 8) & 0xFF)
+    c = _crc7(c, seq & 0xFF); c = _crc7(c, (seq >> 8) & 0xFF)
+    c = _crc7(c, order & 0xFF); c = _crc7(c, (order >> 8) & 0xFF)
+    c = _crc7(c, flags)
+    c = _crc7(c, length & 0xFF); c = _crc7(c, (length >> 8) & 0xFF)
+    for b in payload:
+        c = _crc7(c, b)
+    return c
+
+
+def _dlog(line):
+    try:
+        with open(DIAG_LOG, "a") as f:
+            f.write(time.strftime("%H:%M:%S") + " " + line + "\n")
+    except Exception:
+        pass
+
+
+def _describe(data, addr):
+    if len(data) < 5:
+        return "short packet len=%d hex=%s" % (len(data), data.hex())
+    msgkey, crc, send_opt = data[0], data[1], data[2]
+    head = "from=%s len=%d msgkey=%d crc=%d sendopt=%d" % (addr, len(data), msgkey, crc, send_opt)
+    if len(data) >= 12:
+        cmd, seq, order = struct.unpack("<HHH", data[3:9])
+        flags = data[9]
+        length, = struct.unpack("<H", data[10:12])
+        payload = data[12:12 + length]
+        calc = _crc_packet(send_opt, cmd, seq, order, flags, length, payload)
+        head += " cmd=%d seq=%d order=%d flags=%d plen=%d crc_ok=%s" % (
+            cmd, seq, order, flags, length, calc == crc)
+    return head + " hex=" + data[:48].hex()
+
+
+def udp_loop():
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.bind(("127.0.0.1", UDP_PORT))
+    _dlog("udp listener on %d" % UDP_PORT)
+    while True:
+        try:
+            data, addr = s.recvfrom(4096)
+            _dlog(_describe(data, addr))
+        except Exception as e:
+            _dlog("udp error %r" % (e,))
+
+
+def start_udp_diag():
+    threading.Thread(target=udp_loop, daemon=True).start()
+
+
 def start(*args, **kwargs):
     log("start() called with %d args" % len(args))
     write_local_config()
@@ -242,7 +300,8 @@ def start(*args, **kwargs):
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         lobby = LobbyServer(("127.0.0.1", LOBBY_PORT), LobbyHandler)
         threading.Thread(target=lobby.serve_forever, daemon=True).start()
-        log("server started on %d, lobby on %d" % (PORT, LOBBY_PORT))
+        start_udp_diag()
+        log("server started on %d, lobby on %d, udp diag on %d" % (PORT, LOBBY_PORT, UDP_PORT))
         return True
     except Exception as e:
         log("start failed: %r" % (e,))
