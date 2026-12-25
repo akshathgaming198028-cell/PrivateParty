@@ -1,5 +1,7 @@
 """Minimal local server for 1.7.16 (generated reply table from the 1.7.16 dump).
-UDP 10010: diagnostic listener (logs client datagrams to /sdcard/Download/srv1716_udp.log).
+HTTP on 8088 (game HTTP + matchmaker). The match connection is HTTP (HttpRequest) to
+127.0.0.1:8088, so the notification points there; unknown paths are logged with known=False.
+UDP 10020 lobby, UDP 10010 diagnostic listener (logs client datagrams).
 """
 import http.server
 import json
@@ -115,7 +117,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             known = name in SCHEMA or name in REQ_TO_RES
             data = json.dumps(body).encode("utf-8")
             ctype = "application/json"
-        log("%s %s known=%s" % (self.command, self.path, known))
+        log("%s %s known=%s body=%s" % (self.command, self.path, known, raw_body[:120]))
         self.send_response(200)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(data)))
@@ -151,13 +153,13 @@ SELF_MEMBER = {"account_id": 1, "nickname": "Player", "region": "", "join_time":
 MM_START = 1
 MM_MATCHSUSS_NTF = 5
 MM_NOTIFY_DELAY = 6.0
-GAME_ADDR = "127.0.0.1:10010"
+MATCH_ADDR = "127.0.0.1:8088"  # the client's match connection is HTTP (HttpRequest), not UDP
 
 
 def _send_later(sock, payload):
     try:
         _send_packet(sock, TCP_MATCHMAKING, 0, payload)
-        log("matchmaking match sent to " + GAME_ADDR)
+        log("matchmaking match sent, match server=" + MATCH_ADDR)
     except Exception as e:
         log("matchmaking send failed: %r" % (e,))
 
@@ -209,11 +211,11 @@ class LobbyHandler(socketserver.BaseRequestHandler):
                         req = {}
                     if int(req.get("cmd", -1)) == MM_START:
                         ntf = {"ret": 0, "cmd": MM_MATCHSUSS_NTF, "data": json.dumps({
-                            "server_addr": GAME_ADDR, "secret": "00", "match_id": 1,
+                            "server_addr": MATCH_ADDR, "secret": "00", "match_id": 1,
                             "prepare_token": "offline"})}
                         payload = json.dumps(ntf).encode("utf-8")
                         threading.Timer(MM_NOTIFY_DELAY, _send_later, args=(sock, payload)).start()
-                        log("matchmaking match scheduled in %.1fs to %s" % (MM_NOTIFY_DELAY, GAME_ADDR))
+                        log("matchmaking match scheduled in %.1fs to %s" % (MM_NOTIFY_DELAY, MATCH_ADDR))
                 elif cmd == TCP_GROUP:
                     text = data.decode("utf-8", "replace")
                     log("group request: " + text[:200])
