@@ -11,28 +11,26 @@ Offline play for 1.7.16: guest login, lobby, bots, full match. Private, personal
 - Build output: `1.7.16-srv-test.apk` on the TapGame release (overwritten each run).
 
 ## Pipeline (confirmed)
-- Push to `main` triggers `srv-build` (`.github/workflows/localurl-build.yml`).
-- Steps: `tools/apply_localurl.py` (server URL redirect) -> `tools/apply_no_version_check.py` -> manifest edit (SrvBootProvider, exported=true) -> `tools/build_srv.py` (Chaquopy runtime, classes2/3.dex, localConfig.json, libs from the Alpha-1.0.4 hybrid in release tag `work`) -> sign with `tools/ci-debug.keystore.b64` (fixed key, SHA-256 `0b81ec07...`, installs update in place).
-- Check a published build with curl on the direct download URL when the GitHub API is rate-limited.
+- Push to `main` triggers `srv-build` (`.github/workflows/localurl-build.yml`). Each run publishes to the release within about 2 minutes. If a run does not publish, push a small change to `tools/srv_1716.py` to re-trigger.
+- Steps: `apply_localurl.py` (server URL redirect) -> `apply_no_version_check.py` -> `apply_matchmaker.py` (port 8088, host 127.0.0.1) -> manifest edit (SrvBootProvider, exported=true) -> `build_srv.py` (Chaquopy runtime, classes2/3.dex, localConfig.json, libs from the Alpha-1.0.4 hybrid in release tag `work`) -> sign with `tools/ci-debug.keystore.b64` (fixed key, SHA-256 `0b81ec07...`, installs update in place).
+- Check a published build with curl on the direct download URL when the GitHub API is rate-limited (the API can be rate-limited from the sandbox).
 
-## Status (corrected 2026-12-25)
+## Status (2026-12-25 05:28 UTC)
 - Game boots, loads, reaches the main menu.
-- Login answered by the in-app HTTP server (`tools/srv_1716.py`).
-- Tabs get reply shapes (every endpoint returns its shape, generated from the 1.7.16 HTTP_*Res classes). Gold and gems show 9999 (login override).
-- NOT working: Group, Play, and full match. The tester confirmed Group and Play fail, so the offline full match is not working either. An earlier note saying it worked was a misreading and is withdrawn.
-- Current build has HTTP only. No TCP lobby server and no UDP match server.
+- In-app HTTP server answers login and all the game's HTTP endpoints with the right reply shapes. Gold and gems show 9999.
+- Matchmaker stage BUILT and published (not yet confirmed on device): UNet matchmaker points at `127.0.0.1:8088` over HTTP; `/json/reply` answers CreateMatch, JoinMatch (both return `127.0.0.1:10010`), ListMatches (empty), DropConnection.
+- NOT working yet: Group, Play, full match. The next failure is expected to be the connection to the game server at `127.0.0.1:10010`, which is not built yet.
+- Current build has no game server (no UDP `10010`).
 
 ## Still missing
-- Group, Play, lobby, matchmaking, full match (see the play decode below).
+- Game server for the match (`127.0.0.1:10010`): the game's own protocol (`C2S_RUDP_*`, e.g. `C2S_RUDP_JoinMatch_Req`, `C2S_RUDP_StartFire_Req`). Decode in progress.
 - Store, backpack, clothes, collection, male/female selection, name creation.
 - Item tables are encrypted asset bundles. The password comes from `AssetBundleManager.set_BundleEncryptionKey` (caller `0x875FB4`, passes `DynamicAssetLoader+0x20`). The serialized value is empty, so the runtime source is still unknown.
 
 ## Play / Group decode (confirmed from the 1.7.16 dump, strings and disassembly)
-- Matchmaking is Unity's UNet matchmaker. The client sends `POST /json/reply` (a JSON body with the request type: CreateMatch, ListMatches, JoinMatch, DropConnection). Responses carry `success`, `extendedInfo`, and match fields: `address`, `port`, `domain`, `networkId`, `accessTokenString`, `nodeId`, `usingRelay`.
-- Matchmaker host is set in `NetworkManager.ctor` (`0x47EADC`): `m_MatchPort = 443` at `movw r0,#0x1bb` (`0x47EC18`), and `m_MatchHost` is the constant `mm.unet.unity3d.com`.
-- `NetworkManager.StartMatchMaker` (`0x48F780`) calls `SetMatchHost(m_MatchHost, m_MatchPort, https)`, where https = (port == 443). It reads the port at `0x48F85C` and compares with `movw r0,#0x1bb` at `0x48F860`.
-- Plan (not built yet): change the default port to 8088 (so https becomes false, plain HTTP to our server), and swap the host to `127.0.0.1` with an il2cpp string stub at `0x48F864` (same method as the URL redirect stub; the stub must preserve `r0`, `r2`, `r3`).
-- After a join, the client connects to `address:port` over Unity's transport, and then runs the game's own protocol (`C2S_RUDP_*`, e.g. `C2S_RUDP_JoinMatch_Req`). A local game server for that is not built yet. This is the largest remaining piece.
+- Matchmaking is Unity's UNet matchmaker. The client sends `POST /json/reply` with a JSON body: `requestType` (CreateMatch, ListMatches, JoinMatch, DropConnection), `name`, `size`, `publicClientAddress`, `privateClientAddress`, `eloScoreForMatch`, `advertise`, `password`, `matchAttributes`. Replies carry `success`, `extendedInfo`, `networkId`, `address`, `port`, `domain`, `accessTokenString`, `nodeId`, `usingRelay`, and `matches`.
+- `NetworkManager.ctor` (`0x47EADC`) sets `m_MatchPort = 443` at `movw r0,#0x1bb` (`0x47EC18`), now `movw r0,#0x1F98` (8088). `StartMatchMaker` (`0x48F780`) uses https = (port == 443), so it is now false.
+- `StartMatchMaker` loads `m_MatchHost` at `0x48F864` (`ldr r1,[r4,#0x68]`), now a `bl` to stub2 at `0x123FEC0`, which returns `"127.0.0.1"` via `il2cpp_string_new` (`0xF635D4`).
 
 ## Confirmed facts (code addresses in 1.7.16)
 - Server URL redirect: call site `0xE4C060`, stub `0x123FE88` (zero padding). The stub must preserve `r0` and `r5`.
@@ -44,22 +42,22 @@ Offline play for 1.7.16: guest login, lobby, bots, full match. Private, personal
 - Guessing patches without decoding first. Skip flags, forced callback results, and download-start skips all failed.
 - Exact-match grep (`grep -cx`) missed the local config string. Use substring search.
 - YAML: no `: ` inside a workflow step name. It silently broke the whole workflow.
-- Patch stubs that clobber a register the next instruction uses (`r0` in SelectServer).
+- Patch stubs that clobber a register the next instruction uses (`r0` in SelectServer). Also check the stack alignment: save an even number of registers.
 - Python `start()` arity: the boot provider passes an argument, so accept `*args`.
 - Claiming a feature works from a log that doesn't show it. Ask the tester to confirm the screen, and check the log for the matching request first.
+- Push order: when several files change, push the workflow first and the server file last, so the final build has everything.
 - Do not merge the APK. Alpha works unmerged.
-- One change set per build. Validate locally first (disassemble patched bytes, parse YAML, run the server against sample requests).
+- One change set per build. Validate locally first (disassemble patched bytes, run the server against sample requests).
 
 ## Next steps
-1. Matchmaker stage: patch the port and host (plan above), and answer `POST /json/reply` for CreateMatch, ListMatches, JoinMatch with a local address.
-2. Get a logcat from one press of Play to confirm the matchmaker request and what the game does next.
-3. Game server stage: decode the `C2S_RUDP_*` join and first messages enough to run a local match.
+1. Tester: press Play once on the new build and send the logcat plus `srv1716.log`. Expected: matchmaker requests logged, then a connection attempt to `127.0.0.1:10010`.
+2. Decode the client's connection to the game server (transport, first packets, the join message and its reply) enough to answer it locally.
+3. Build the local game server on `10010` for the join handshake, then iterate to a full match.
 4. Trace the runtime source of the bundle encryption password, then decrypt the item tables.
 5. Generate store, backpack, clothes, and collection replies from the tables.
 6. Trace the name-creation flag so the first-login name screen appears.
-7. Build once, after local checks.
 
 ## Changelog
 - 2026-12-25: schema-driven server live. Tabs get reply shapes; gold and gems show 9999.
 - 2026-12-25 (corrected): Group, Play, and full match are NOT working (tester report). The earlier offline-match note was wrong.
-- 2026-12-25: Play decode: Unity UNet matchmaker is the blocker. Matchmaker host/port/https route identified from disassembly (not built yet).
+- 2026-12-25: Play decode: Unity UNet matchmaker is the blocker. Matchmaker stage built and published (port 8088, host 127.0.0.1, `/json/reply` answers). Awaiting tester result.
