@@ -1,9 +1,9 @@
 """Minimal local server for 1.7.16 (generated reply table from the 1.7.16 dump).
 
-Serves the game's HTTP endpoints (schema-driven replies) and the UNet matchmaker
-POST /json/reply (CreateMatch, JoinMatch, ListMatches, DropConnection) on 127.0.0.1:8088.
-The matchmaker points the client at 127.0.0.1:10010 (game server, not built yet).
-Build trigger: 2026-12-25 05:27 UTC (re-run after the first server-change build did not publish).
+HTTP on 127.0.0.1:8088: schema-driven replies, UNet matchmaker POST /json/reply.
+Login reply carries notification_channel = 127.0.0.1:10020 (lobby address the client parses).
+TCP lobby on 127.0.0.1:10020: packet = cmd(1) region(1) length(4, big-endian) data.
+  TCP_INIT (1): confirmed with {} ; TCP_HEARTBEAT (2): answered with {}. User commands not yet answered.
 """
 import http.server
 import json
@@ -35,6 +35,7 @@ OVERRIDES = {
   "coins": 9999,
   "gems": 9999,
   "token": "offline",
+  "notification_channel": "127.0.0.1:%d" % 10020,
   "ttl": 86400,
   "level": 1,
   "exp": 0
@@ -140,6 +141,60 @@ def write_local_config():
         log("localConfig failed: %r" % (e,))
 
 
+LOBBY_PORT = 10020
+TCP_INIT = 1
+TCP_HEARTBEAT = 2
+
+
+def _recv_exact(sock, n):
+    buf = b""
+    while len(buf) < n:
+        chunk = sock.recv(n - len(buf))
+        if not chunk:
+            return None
+        buf += chunk
+    return buf
+
+
+def _send_packet(sock, cmd, region, data):
+    import struct as _st
+    sock.sendall(bytes([cmd & 0xFF, region & 0xFF]) + _st.pack(">i", len(data)) + data)
+
+
+class LobbyHandler(socketserver.BaseRequestHandler):
+    """TCP lobby handshake: TCP packet = cmd(1) region(1) length(4, big-endian) data."""
+
+    def handle(self):
+        import struct as _st
+        sock = self.request
+        log("lobby connected from %s" % (self.client_address,))
+        try:
+            while True:
+                head = _recv_exact(sock, 6)
+                if head is None:
+                    break
+                cmd, region = head[0], head[1]
+                length, = _st.unpack(">i", head[2:6])
+                data = _recv_exact(sock, length) if length > 0 else b""
+                if data is None:
+                    break
+                log("lobby packet cmd=%d region=%d len=%d" % (cmd, region, length))
+                if cmd == TCP_INIT:
+                    _send_packet(sock, TCP_INIT, 0, b"{}")
+                    log("lobby init confirmed")
+                elif cmd == TCP_HEARTBEAT:
+                    _send_packet(sock, TCP_HEARTBEAT, 0, b"{}")
+                # user commands (group, matchmaking, ...) not answered yet
+        except Exception as e:
+            log("lobby error: %r" % (e,))
+        log("lobby closed")
+
+
+class LobbyServer(socketserver.ThreadingTCPServer):
+    allow_reuse_address = True
+    daemon_threads = True
+
+
 def start(*args, **kwargs):
     log("start() called with %d args" % len(args))
     write_local_config()
@@ -147,7 +202,9 @@ def start(*args, **kwargs):
         srv = socketserver.ThreadingTCPServer(("127.0.0.1", PORT), Handler)
         srv.allow_reuse_address = True
         threading.Thread(target=srv.serve_forever, daemon=True).start()
-        log("server started on %d" % PORT)
+        lobby = LobbyServer(("127.0.0.1", LOBBY_PORT), LobbyHandler)
+        threading.Thread(target=lobby.serve_forever, daemon=True).start()
+        log("server started on %d, lobby on %d" % (PORT, LOBBY_PORT))
         return True
     except Exception as e:
         log("start failed: %r" % (e,))
