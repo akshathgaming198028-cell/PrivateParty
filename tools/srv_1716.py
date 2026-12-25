@@ -3,6 +3,7 @@
 Serves the game's HTTP endpoints (schema-driven replies) and the UNet matchmaker
 POST /json/reply (CreateMatch, JoinMatch, ListMatches, DropConnection) on 127.0.0.1:8088.
 The matchmaker points the client at 127.0.0.1:10010 (game server, not built yet).
+Build trigger: 2026-12-25 05:27 UTC (re-run after the first server-change build did not publish).
 """
 import http.server
 import json
