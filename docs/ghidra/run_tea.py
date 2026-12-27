@@ -9,7 +9,7 @@ pyghidra.start()
 
 from ghidra.app.decompiler import DecompInterface
 from ghidra.util.task import ConsoleTaskMonitor
-from jarray import zeros
+import jpype
 
 DELTA = 0x9E3779B9
 out = []
@@ -62,10 +62,10 @@ with pyghidra.open_program(lib_path, project_location=proj_dir,
                 if t is None or str(t) in seen:
                     continue
                 seen.add(str(t))
-                buf = zeros(16, "b")
+                buf = jpype.JArray(jpype.JByte)(16)
                 try:
                     mem.getBytes(t, buf)
-                    out.append("data %s: %s" % (t, "".join("%02x" % (x & 0xFF) for x in buf)))
+                    out.append("data %s: %s" % (t, "".join("%02x" % (int(x) & 0xFF) for x in buf)))
                 except Exception:
                     pass
 
