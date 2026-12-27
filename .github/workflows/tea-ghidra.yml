@@ -1,0 +1,73 @@
+name: TEA key search (Ghidra headless)
+
+on:
+  push:
+    branches: [claude-139-plan]
+    paths: ['.github/workflows/tea-ghidra.yml', 'docs/ghidra/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  tea:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      LOG: /tmp/tea-run.log
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Start log
+        run: echo "run ${GITHUB_RUN_ID} on $(date -u)" > "$LOG"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Get Ghidra (latest release)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          URL=$(gh api repos/NationalSecurityAgency/Ghidra/releases/latest --jq '.assets[] | select(.name | test("^ghidra_.*_PUBLIC_.*\\.zip$")) | .browser_download_url' | head -1)
+          echo "Ghidra url: $URL" | tee -a "$LOG"
+          curl -fsSL "$URL" -o "$RUNNER_TEMP/ghidra.zip"
+          unzip -q "$RUNNER_TEMP/ghidra.zip" -d "$RUNNER_TEMP/gh"
+          ls -d "$RUNNER_TEMP"/gh/ghidra_* | tee -a "$LOG"
+
+      - name: Download base_kill2.apk and extract the security libraries
+        run: |
+          set -e
+          curl -fL --retry 3 -o "$RUNNER_TEMP/game.apk" "https://github.com/akshathgaming198028-cell/PrivateParty/releases/download/Anniversary/base_kill2.apk" 2>&1 | tee -a "$LOG"
+          mkdir -p "$RUNNER_TEMP/libs"
+          unzip -o -q "$RUNNER_TEMP/game.apk" 'lib/armeabi-v7a/libtersafe2.so' 'lib/armeabi-v7a/libtpnsSecurity.so' -d "$RUNNER_TEMP/libs"
+          ls -la "$RUNNER_TEMP/libs/lib/armeabi-v7a" | tee -a "$LOG"
+
+      - name: Run Ghidra headless on each library
+        run: |
+          G=$(ls -d "$RUNNER_TEMP"/gh/ghidra_* | head -1)
+          mkdir -p "$RUNNER_TEMP/out"
+          for LIB in libtersafe2.so libtpnsSecurity.so; do
+            "$G/support/analyzeHeadless" "$RUNNER_TEMP/proj" "tea_${LIB%.so}" \
+              -import "$RUNNER_TEMP/libs/lib/armeabi-v7a/$LIB" \
+              -processor "ARM:LE:32:v7" \
+              -scriptPath "$GITHUB_WORKSPACE/docs/ghidra" \
+              -postScript find_tea.py "$RUNNER_TEMP/out/out_${LIB%.so}.txt" \
+              -deleteProject 2>&1 | tail -40 | tee -a "$LOG" || true
+          done
+          ls -la "$RUNNER_TEMP/out" | tee -a "$LOG" || true
+
+      - name: Publish output to the branch
+        if: always()
+        run: |
+          set -e
+          mkdir -p docs/ghidra-out
+          cp "$RUNNER_TEMP"/out/*.txt docs/ghidra-out/ 2>/dev/null || true
+          cp "$LOG" docs/ghidra-out/run-log.txt
+          git config user.name "claude-dump-bot"
+          git config user.email "dump-bot@users.noreply.github.com"
+          git add docs/ghidra-out
+          git commit -m "ghidra TEA output for run ${GITHUB_RUN_ID}" || echo "nothing to commit"
+          git push origin HEAD:claude-139-plan
