@@ -1,5 +1,5 @@
-# PyGhidra driver: find the TEA constant, decompile the functions that use it,
-# and dump the 16 bytes of data each function refers to (possible key material).
+# PyGhidra driver: find the TEA constant in the data (ARM literal pools), find the code that
+# reads it, decompile those functions, and dump the bytes around the constant (key candidates).
 # Usage: python3 run_tea.py <library.so> <output.txt> <project_dir>
 import sys
 import pyghidra
@@ -11,7 +11,7 @@ from ghidra.app.decompiler import DecompInterface
 from ghidra.util.task import ConsoleTaskMonitor
 import jpype
 
-DELTA = 0x9E3779B9
+DELTA_LE = bytes(bytearray([0xB9, 0x79, 0x37, 0x9E]))  # 0x9E3779B9, little-endian
 out = []
 
 with pyghidra.open_program(lib_path, project_location=proj_dir,
@@ -20,30 +20,36 @@ with pyghidra.open_program(lib_path, project_location=proj_dir,
     program = flat.getCurrentProgram()
     mem = program.getMemory()
     listing = program.getListing()
+    refmgr = program.getReferenceManager()
     mon = ConsoleTaskMonitor()
 
-    hits = []
-    for ins in listing.getInstructions(True):
-        for i in range(ins.getNumOperands()):
-            for o in ins.getOpObjects(i):
-                if hasattr(o, "getValue"):
-                    try:
-                        v = o.getValue() & 0xFFFFFFFF
-                    except Exception:
-                        continue
-                    if v == DELTA:
-                        hits.append(ins.getAddress())
-    out.append("delta constant hits: %d" % len(hits))
-    for a in hits:
-        out.append("  hit at %s" % a)
+    # 1) find the constant in initialized memory (literal pool)
+    pool_addrs = []
+    for blk in mem.getBlocks():
+        if not blk.isInitialized():
+            continue
+        size = int(blk.getSize())
+        buf = jpype.JArray(jpype.JByte)(size)
+        mem.getBytes(blk.getStart(), buf)
+        data = bytes(bytearray([(int(x) & 0xFF) for x in buf]))
+        i = data.find(DELTA_LE)
+        while i != -1:
+            pool_addrs.append(blk.getStart().add(i))
+            i = data.find(DELTA_LE, i + 1)
+    out.append("constant found in data at: %d places" % len(pool_addrs))
+    for a in pool_addrs:
+        out.append("  pool %s" % a)
 
+    # 2) find the code that reads those pool addresses
     funcs = {}
-    for a in hits:
-        f = flat.getFunctionContaining(a)
-        if f is not None:
-            funcs[str(f.getEntryPoint())] = f
-    out.append("functions using delta: %d" % len(funcs))
+    for a in pool_addrs:
+        for ref in refmgr.getReferencesTo(a):
+            f = flat.getFunctionContaining(ref.getFromAddress())
+            if f is not None:
+                funcs[str(f.getEntryPoint())] = f
+    out.append("functions reading the constant: %d" % len(funcs))
 
+    # 3) decompile those functions and dump the bytes around each pool entry
     dec = DecompInterface()
     dec.openProgram(program)
     for key in sorted(funcs.keys()):
@@ -55,19 +61,14 @@ with pyghidra.open_program(lib_path, project_location=proj_dir,
             out.append(r.getDecompiledFunction().getC())
         else:
             out.append("decompile failed")
-        seen = set()
-        for ins in listing.getInstructions(f.getBody(), True):
-            for ref in ins.getReferencesFrom():
-                t = ref.getToAddress()
-                if t is None or str(t) in seen:
-                    continue
-                seen.add(str(t))
-                buf = jpype.JArray(jpype.JByte)(16)
-                try:
-                    mem.getBytes(t, buf)
-                    out.append("data %s: %s" % (t, "".join("%02x" % (int(x) & 0xFF) for x in buf)))
-                except Exception:
-                    pass
+
+    for a in pool_addrs:
+        buf = jpype.JArray(jpype.JByte)(48)
+        try:
+            mem.getBytes(a.subtract(16), buf)
+            out.append("bytes around pool %s (-16..+32): %s" % (a, "".join("%02x" % (int(x) & 0xFF) for x in buf)))
+        except Exception:
+            pass
 
 with open(out_path, "w") as fh:
     fh.write("\n".join(out) + "\n")
