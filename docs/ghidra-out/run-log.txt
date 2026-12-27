@@ -1,95 +1,95 @@
-run 52181958630 on Sun Dec 27 22:34:39 UTC 2026
+run 52182540057 on Sun Dec 27 22:39:49 UTC 2026
 Ghidra url: https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_12.2_build/ghidra_12.2_PUBLIC_20261016.zip
 /home/runner/work/_temp/gh/ghidra_12.2_PUBLIC
   % Total    % Received % Xferd  Average Speed  Time    Time    Time   Current
                                  Dload  Upload  Total   Spent   Left   Speed
   0      0   0      0   0      0      0      0                              0  0      0   0      0   0      0      0      0                              0  0      0   0      0   0      0      0      0                              0
-  0      0   0      0   0      0      0      0                              0 23 101.8M  23 24.03M   0      0 19.73M      0   00:05   00:01   00:04 23.01M 50 101.8M  50 51.72M   0      0 23.33M      0   00:04   00:02   00:02 25.31M 90 101.8M  90 92.09M   0      0 27.58M      0   00:03   00:03         29.09M100 101.8M 100 101.8M   0      0 29.39M      0   00:03   00:03         29.09M100 101.8M 100 101.8M   0      0 29.39M      0   00:03   00:03         29.09M100 101.8M 100 101.8M   0      0 29.39M      0   00:03   00:03         29.09M
+  0      0   0      0   0      0      0      0                              0 39 101.8M  39 40.06M   0      0 32.98M      0   00:03   00:01   00:02 38.08M 79 101.8M  79 81.34M   0      0 36.72M      0   00:02   00:02         39.62M100 101.8M 100 101.8M   0      0 36.82M      0   00:02   00:02         39.62M100 101.8M 100 101.8M   0      0 36.82M      0   00:02   00:02         39.62M100 101.8M 100 101.8M   0      0 36.82M      0   00:02   00:02         39.62M
 total 3404
-drwxr-xr-x 2 runner runner    4096 Dec 27 22:34 .
-drwxr-xr-x 3 runner runner    4096 Dec 27 22:34 ..
+drwxr-xr-x 2 runner runner    4096 Dec 27 22:40 .
+drwxr-xr-x 3 runner runner    4096 Dec 27 22:40 ..
 -rw-r--r-- 1 runner runner 3447256 Aug 13  2019 libtersafe2.so
 -rw-r--r-- 1 runner runner   25976 Aug 13  2019 libtpnsSecurity.so
-INFO  Loading user preferences: /home/runner/.config/ghidra/ghidra_12.2_PUBLIC/preferences (Preferences)  
-INFO  Searching for classes... (ClassSearcher)  
-INFO  Class search complete (797 ms) (ClassSearcher)  
-INFO  Initializing SSL Context (DefaultSSLContextInitializer)  
-INFO  Initializing Random Number Generator... (SecureRandomFactory)  
-INFO  Random Number Generator initialization complete: NativePRNGNonBlocking (SecureRandomFactory)  
-INFO  Loaded 112 trusted CA certificate(s) from /etc/ssl/certs/ca-certificates.crt (UnixSystemTrustKeyStoreUtil)  
-INFO  Loaded 112 trusted CA certificates from the OS trust store. (DefaultTrustManagerFactory)  
-INFO  Loaded 112 trusted CA certificates from the Java default trust store. (DefaultTrustManagerFactory)  
-INFO  Starting cache cleanup: /var/tmp/runner-ghidra/fscache2 (FileCacheMaintenanceDaemon)  
-INFO  Finished cache cleanup, estimated storage used: 0 (FileCacheMaintenanceDaemon)  
-INFO  Headless startup complete (4776 ms) (AnalyzeHeadless)  
-INFO  Class searcher loaded 188 extension points (87 false positives) (ClassSearcher)  
-INFO  HEADLESS Script Paths:
-    /home/runner/work/_temp/gh/ghidra_12.2_PUBLIC/Ghidra/Debug/Debugger-rmi-trace/ghidra_scripts
-    /home/runner/work/_temp/gh/ghidra_12.2_PUBLIC/Ghidra/Features/PDB/ghidra_scripts
-    /home/runner/work/_temp/gh/ghidra_12.2_PUBLIC/Ghidra/Processors/8051/ghidra_scripts
-    /home/runner/work/_temp/gh/ghidra_12.2_PUBLIC/Ghidra/Processors/PIC/ghidra_scripts
-    /home/runner/work/_temp/gh/ghidra_12.2_PUBLIC/Ghidra/Features/GnuDemangler/ghidra_scripts
-    /home/runner/work/_temp/gh/ghidra_12.2_PUBLIC/Ghidra/Features/BytePatterns/ghidra_scripts
-    /home/runner/work/_temp/gh/ghidra_12.2_PUBLIC/Ghidra/Features/FileFormats/ghidra_scripts
-    /home/runner/work/_temp/gh/ghidra_12.2_PUBLIC/Ghidra/Features/BSim/ghidra_scripts
-    /home/runner/work/_temp/gh/ghidra_12.2_PUBLIC/Ghidra/Processors/DATA/ghidra_scripts
-    /home/runner/work/_temp/gh/ghidra_12.2_PUBLIC/Ghidra/Features/VersionTracking/ghidra_scripts
-    /home/runner/work/_temp/gh/ghidra_12.2_PUBLIC/Ghidra/Debug/Debugger/ghidra_scripts
-    /home/runner/work/_temp/gh/ghidra_12.2_PUBLIC/Ghidra/Features/DecompilerDependent/ghidra_scripts
-    /home/runner/work/_temp/gh/ghidra_12.2_PUBLIC/Ghidra/Features/SystemEmulation/ghidra_scripts
-    /home/runner/work/_temp/gh/ghidra_12.2_PUBLIC/Ghidra/Features/WildcardAssembler/ghidra_scripts
-    /home/runner/work/_temp/gh/ghidra_12.2_PUBLIC/Ghidra/Features/PyGhidra/ghidra_scripts
-    /home/runner/work/PrivateParty/PrivateParty/docs/ghidra
-    /home/runner/work/_temp/gh/ghidra_12.2_PUBLIC/Ghidra/Processors/Atmel/ghidra_scripts
-    /home/runner/work/_temp/gh/ghidra_12.2_PUBLIC/Ghidra/Processors/JVM/ghidra_scripts
-    /home/runner/work/_temp/gh/ghidra_12.2_PUBLIC/Ghidra/Features/Decompiler/ghidra_scripts
-    /home/runner/work/_temp/gh/ghidra_12.2_PUBLIC/Ghidra/Features/Swift/ghidra_scripts
-    /home/runner/work/_temp/gh/ghidra_12.2_PUBLIC/Ghidra/Features/Base/ghidra_scripts
-    /home/runner/work/_temp/gh/ghidra_12.2_PUBLIC/Ghidra/Features/MicrosoftCodeAnalyzer/ghidra_scripts
-    /home/runner/work/_temp/gh/ghidra_12.2_PUBLIC/Ghidra/Features/FunctionID/ghidra_scripts (HeadlessAnalyzer)  
-INFO  HEADLESS: execution starts (HeadlessAnalyzer)  
-INFO  Creating temporary project: /home/runner/work/_temp/proj/tea_libtersafe2 (HeadlessAnalyzer)  
-ERROR Abort due to error: Directory not found: /home/runner/work/_temp/proj (HeadlessAnalyzer)  
-INFO  Using log config file: jar:file:/home/runner/work/_temp/gh/ghidra_12.2_PUBLIC/Ghidra/Framework/Generic/lib/Generic.jar!/generic.log4j.xml (LoggingInitialization)  
-INFO  Using log file: /home/runner/.config/ghidra/ghidra_12.2_PUBLIC/application.log (LoggingInitialization)  
-INFO  Loading user preferences: /home/runner/.config/ghidra/ghidra_12.2_PUBLIC/preferences (Preferences)  
-INFO  Searching for classes... (ClassSearcher)  
-INFO  Class search complete (810 ms) (ClassSearcher)  
-INFO  Initializing SSL Context (DefaultSSLContextInitializer)  
-INFO  Initializing Random Number Generator... (SecureRandomFactory)  
-INFO  Random Number Generator initialization complete: NativePRNGNonBlocking (SecureRandomFactory)  
-INFO  Loaded 112 trusted CA certificate(s) from /etc/ssl/certs/ca-certificates.crt (UnixSystemTrustKeyStoreUtil)  
-INFO  Loaded 112 trusted CA certificates from the OS trust store. (DefaultTrustManagerFactory)  
-INFO  Loaded 112 trusted CA certificates from the Java default trust store. (DefaultTrustManagerFactory)  
-INFO  Headless startup complete (2651 ms) (AnalyzeHeadless)  
-INFO  Class searcher loaded 188 extension points (87 false positives) (ClassSearcher)  
-INFO  HEADLESS Script Paths:
-    /home/runner/work/_temp/gh/ghidra_12.2_PUBLIC/Ghidra/Debug/Debugger-rmi-trace/ghidra_scripts
-    /home/runner/work/_temp/gh/ghidra_12.2_PUBLIC/Ghidra/Features/PDB/ghidra_scripts
-    /home/runner/work/_temp/gh/ghidra_12.2_PUBLIC/Ghidra/Processors/8051/ghidra_scripts
-    /home/runner/work/_temp/gh/ghidra_12.2_PUBLIC/Ghidra/Processors/PIC/ghidra_scripts
-    /home/runner/work/_temp/gh/ghidra_12.2_PUBLIC/Ghidra/Features/GnuDemangler/ghidra_scripts
-    /home/runner/work/_temp/gh/ghidra_12.2_PUBLIC/Ghidra/Features/BytePatterns/ghidra_scripts
-    /home/runner/work/_temp/gh/ghidra_12.2_PUBLIC/Ghidra/Features/FileFormats/ghidra_scripts
-    /home/runner/work/_temp/gh/ghidra_12.2_PUBLIC/Ghidra/Features/BSim/ghidra_scripts
-    /home/runner/work/_temp/gh/ghidra_12.2_PUBLIC/Ghidra/Processors/DATA/ghidra_scripts
-    /home/runner/work/_temp/gh/ghidra_12.2_PUBLIC/Ghidra/Features/VersionTracking/ghidra_scripts
-    /home/runner/work/_temp/gh/ghidra_12.2_PUBLIC/Ghidra/Debug/Debugger/ghidra_scripts
-    /home/runner/work/_temp/gh/ghidra_12.2_PUBLIC/Ghidra/Features/DecompilerDependent/ghidra_scripts
-    /home/runner/work/_temp/gh/ghidra_12.2_PUBLIC/Ghidra/Features/SystemEmulation/ghidra_scripts
-    /home/runner/work/_temp/gh/ghidra_12.2_PUBLIC/Ghidra/Features/WildcardAssembler/ghidra_scripts
-    /home/runner/work/_temp/gh/ghidra_12.2_PUBLIC/Ghidra/Features/PyGhidra/ghidra_scripts
-    /home/runner/work/PrivateParty/PrivateParty/docs/ghidra
-    /home/runner/work/_temp/gh/ghidra_12.2_PUBLIC/Ghidra/Processors/Atmel/ghidra_scripts
-    /home/runner/work/_temp/gh/ghidra_12.2_PUBLIC/Ghidra/Processors/JVM/ghidra_scripts
-    /home/runner/work/_temp/gh/ghidra_12.2_PUBLIC/Ghidra/Features/Decompiler/ghidra_scripts
-    /home/runner/work/_temp/gh/ghidra_12.2_PUBLIC/Ghidra/Features/Swift/ghidra_scripts
-    /home/runner/work/_temp/gh/ghidra_12.2_PUBLIC/Ghidra/Features/Base/ghidra_scripts
-    /home/runner/work/_temp/gh/ghidra_12.2_PUBLIC/Ghidra/Features/MicrosoftCodeAnalyzer/ghidra_scripts
-    /home/runner/work/_temp/gh/ghidra_12.2_PUBLIC/Ghidra/Features/FunctionID/ghidra_scripts (HeadlessAnalyzer)  
-INFO  HEADLESS: execution starts (HeadlessAnalyzer)  
-INFO  Creating temporary project: /home/runner/work/_temp/proj/tea_libtpnsSecurity (HeadlessAnalyzer)  
-ERROR Abort due to error: Directory not found: /home/runner/work/_temp/proj (HeadlessAnalyzer)  
+    Function ID                                0.013 secs
+    Function Start Pre Search                  0.052 secs
+    Function Start Search                      0.734 secs
+    Function Start Search After Code           1.509 secs
+    Function Start Search After Data           1.530 secs
+    Function Start Search delayed - One Time   0.252 secs
+    Non-Returning Functions - Discovered      11.281 secs
+    Non-Returning Functions - Known            0.005 secs
+    Reference                                  2.265 secs
+    Shared Return Calls                        0.500 secs
+    Source Language Support                    0.004 secs
+    Stack                                     15.600 secs
+    Subroutine References                      2.481 secs
+    Subroutine References - One Time           0.002 secs
+    Variadic Function Signature Override       6.247 secs
+-----------------------------------------------------
+     Total Time   106 secs
+-----------------------------------------------------
+ (AutoAnalysisManager)  
+INFO  REPORT: Analysis succeeded for file: file:///home/runner/work/_temp/libs/lib/armeabi-v7a/libtersafe2.so (HeadlessAnalyzer)  
+INFO  REPORT: Execute script: find_tea.py '/home/runner/work/_temp/out/out_libtersafe2.txt'  (HeadlessAnalyzer)  
+ERROR  (HeadlessAnalyzer)  
+ERROR REPORT SCRIPT ERROR: find_tea.py : Ghidra was not started with PyGhidra. Python is not available (HeadlessAnalyzer) ghidra.app.script.GhidraScriptLoadException: Ghidra was not started with PyGhidra. Python is not available
+	at ghidra.pyghidra.PyGhidraScriptProvider.getScriptInstance(PyGhidraScriptProvider.java:75)
+	at ghidra.app.util.headless.HeadlessAnalyzer.runScriptsList(HeadlessAnalyzer.java:929)
+	at ghidra.app.util.headless.HeadlessAnalyzer.analyzeProgram(HeadlessAnalyzer.java:1107)
+	at ghidra.app.util.headless.HeadlessAnalyzer.processFileWithImport(HeadlessAnalyzer.java:1606)
+	at ghidra.app.util.headless.HeadlessAnalyzer.processWithLoader(HeadlessAnalyzer.java:1770)
+	at ghidra.app.util.headless.HeadlessAnalyzer.processWithImport(HeadlessAnalyzer.java:1705)
+	at ghidra.app.util.headless.HeadlessAnalyzer.processWithImport(HeadlessAnalyzer.java:1795)
+	at ghidra.app.util.headless.HeadlessAnalyzer.processLocal(HeadlessAnalyzer.java:464)
+	at ghidra.app.util.headless.AnalyzeHeadless.launch(AnalyzeHeadless.java:211)
+	at ghidra.GhidraLauncher.launch(GhidraLauncher.java:78)
+	at ghidra.Ghidra.main(Ghidra.java:41)
+ 
+INFO  ANALYZING changes made by post scripts: file:///home/runner/work/_temp/libs/lib/armeabi-v7a/libtersafe2.so (HeadlessAnalyzer)  
+INFO  REPORT: Post-analysis succeeded for file: file:///home/runner/work/_temp/libs/lib/armeabi-v7a/libtersafe2.so (HeadlessAnalyzer)  
+INFO  /libtersafe2.so: file created (runner) (LocalFileSystem)  
+INFO  REPORT: Save succeeded for: /libtersafe2.so (tea_libtersafe2:/libtersafe2.so) (HeadlessAnalyzer)  
+INFO  REPORT: Import succeeded (HeadlessAnalyzer)  
+    External Entry References                  0.000 secs
+    Function ID                                0.021 secs
+    Function Start Pre Search                  0.004 secs
+    Function Start Search                      0.077 secs
+    Function Start Search After Code           0.019 secs
+    Function Start Search After Data           0.044 secs
+    Function Start Search delayed - One Time   0.002 secs
+    Non-Returning Functions - Discovered       0.013 secs
+    Non-Returning Functions - Known            0.005 secs
+    Reference                                  0.083 secs
+    Shared Return Calls                        0.005 secs
+    Source Language Support                    0.002 secs
+    Stack                                      0.175 secs
+    Subroutine References                      0.030 secs
+    Variadic Function Signature Override       2.102 secs
+-----------------------------------------------------
+     Total Time   6 secs
+-----------------------------------------------------
+ (AutoAnalysisManager)  
+INFO  REPORT: Analysis succeeded for file: file:///home/runner/work/_temp/libs/lib/armeabi-v7a/libtpnsSecurity.so (HeadlessAnalyzer)  
+INFO  REPORT: Execute script: find_tea.py '/home/runner/work/_temp/out/out_libtpnsSecurity.txt'  (HeadlessAnalyzer)  
+ERROR  (HeadlessAnalyzer)  
+ERROR REPORT SCRIPT ERROR: find_tea.py : Ghidra was not started with PyGhidra. Python is not available (HeadlessAnalyzer) ghidra.app.script.GhidraScriptLoadException: Ghidra was not started with PyGhidra. Python is not available
+	at ghidra.pyghidra.PyGhidraScriptProvider.getScriptInstance(PyGhidraScriptProvider.java:75)
+	at ghidra.app.util.headless.HeadlessAnalyzer.runScriptsList(HeadlessAnalyzer.java:929)
+	at ghidra.app.util.headless.HeadlessAnalyzer.analyzeProgram(HeadlessAnalyzer.java:1107)
+	at ghidra.app.util.headless.HeadlessAnalyzer.processFileWithImport(HeadlessAnalyzer.java:1606)
+	at ghidra.app.util.headless.HeadlessAnalyzer.processWithLoader(HeadlessAnalyzer.java:1770)
+	at ghidra.app.util.headless.HeadlessAnalyzer.processWithImport(HeadlessAnalyzer.java:1705)
+	at ghidra.app.util.headless.HeadlessAnalyzer.processWithImport(HeadlessAnalyzer.java:1795)
+	at ghidra.app.util.headless.HeadlessAnalyzer.processLocal(HeadlessAnalyzer.java:464)
+	at ghidra.app.util.headless.AnalyzeHeadless.launch(AnalyzeHeadless.java:211)
+	at ghidra.GhidraLauncher.launch(GhidraLauncher.java:78)
+	at ghidra.Ghidra.main(Ghidra.java:41)
+ 
+INFO  ANALYZING changes made by post scripts: file:///home/runner/work/_temp/libs/lib/armeabi-v7a/libtpnsSecurity.so (HeadlessAnalyzer)  
+INFO  REPORT: Post-analysis succeeded for file: file:///home/runner/work/_temp/libs/lib/armeabi-v7a/libtpnsSecurity.so (HeadlessAnalyzer)  
+INFO  /libtpnsSecurity.so: file created (runner) (LocalFileSystem)  
+INFO  REPORT: Save succeeded for: /libtpnsSecurity.so (tea_libtpnsSecurity:/libtpnsSecurity.so) (HeadlessAnalyzer)  
+INFO  REPORT: Import succeeded (HeadlessAnalyzer)  
 total 8
-drwxr-xr-x 2 runner runner 4096 Dec 27 22:34 .
-drwxr-xr-x 7 runner runner 4096 Dec 27 22:34 ..
+drwxr-xr-x 2 runner runner 4096 Dec 27 22:40 .
+drwxr-xr-x 8 runner runner 4096 Dec 27 22:40 ..
