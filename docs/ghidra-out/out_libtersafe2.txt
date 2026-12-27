@@ -1,2 +1,112 @@
-delta constant hits: 0
-functions using delta: 0
+constant found in data at: 2 places
+  pool 000a2dd4
+  pool 00228280
+functions reading the constant: 2
+
+== FUN_000a2d18 at 000a2d18
+
+undefined4 * FUN_000a2d18(undefined4 *param_1,int param_2)
+
+{
+  uint uVar1;
+  int extraout_r1;
+  int iVar2;
+  int iVar3;
+  uint uVar4;
+  uint uVar5;
+  uint uVar6;
+  uint local_38 [8];
+  int local_18;
+  
+  local_18 = **(int **)(DAT_000a2dc8 + 0xa2d24);
+  *param_1 = DAT_000a2dcc;
+  iVar3 = 1;
+  iVar2 = DAT_000a2dd0;
+  do {
+    param_1[iVar3] = iVar2;
+    iVar2 = iVar2 + DAT_000a2dd4;
+    iVar3 = iVar3 + 1;
+  } while (iVar3 != 0x2c);
+  iVar2 = 0;
+  do {
+    local_38[-iVar2] = (uint)*(byte *)(param_2 - iVar2);
+    iVar2 = iVar2 + -1;
+  } while (iVar2 != -8);
+  uVar6 = 0;
+  uVar4 = 0;
+  uVar5 = 0;
+  do {
+    thunk_FUN_002cca14(uVar5,0x2c);
+    uVar4 = uVar6 + uVar4 + param_1[extraout_r1];
+    uVar4 = uVar4 >> 0x1d | uVar4 * 8;
+    uVar1 = local_38[uVar5 & 7];
+    param_1[extraout_r1] = uVar4;
+    uVar1 = uVar4 + uVar6 + uVar1;
+    uVar6 = 0x20 - (uVar4 + uVar6 & 0x1f) & 0x1f;
+    uVar6 = uVar1 >> uVar6 | uVar1 << 0x20 - uVar6;
+    local_38[uVar5 & 7] = uVar6;
+    uVar5 = uVar5 + 1;
+  } while (uVar5 != 0x84);
+  if (**(int **)(DAT_000a2dd8 + 0xa2db4) != local_18) {
+                    /* WARNING: Subroutine does not return */
+    __stack_chk_fail();
+  }
+  return param_1;
+}
+
+
+
+== FUN_002281c4 at 002281c4
+
+undefined4 * FUN_002281c4(undefined4 *param_1,int param_2)
+
+{
+  uint uVar1;
+  int extraout_r1;
+  int iVar2;
+  int iVar3;
+  uint uVar4;
+  uint uVar5;
+  uint uVar6;
+  uint local_38 [8];
+  int local_18;
+  
+  local_18 = **(int **)(DAT_00228274 + 0x2281d0);
+  *param_1 = DAT_00228278;
+  iVar3 = 1;
+  iVar2 = DAT_0022827c;
+  do {
+    param_1[iVar3] = iVar2;
+    iVar2 = iVar2 + DAT_00228280;
+    iVar3 = iVar3 + 1;
+  } while (iVar3 != 0x2c);
+  iVar2 = 0;
+  do {
+    local_38[-iVar2] = (uint)*(byte *)(param_2 - iVar2);
+    iVar2 = iVar2 + -1;
+  } while (iVar2 != -8);
+  uVar6 = 0;
+  uVar4 = 0;
+  uVar5 = 0;
+  do {
+    thunk_FUN_002cca14(uVar5,0x2c);
+    uVar4 = uVar6 + uVar4 + param_1[extraout_r1];
+    uVar4 = uVar4 >> 0x1d | uVar4 * 8;
+    uVar1 = local_38[uVar5 & 7];
+    param_1[extraout_r1] = uVar4;
+    uVar1 = uVar4 + uVar6 + uVar1;
+    uVar6 = 0x20 - (uVar4 + uVar6 & 0x1f) & 0x1f;
+    uVar6 = uVar1 >> uVar6 | uVar1 << 0x20 - uVar6;
+    local_38[uVar5 & 7] = uVar6;
+    uVar5 = uVar5 + 1;
+  } while (uVar5 != 0x84);
+  if (**(int **)(DAT_00228284 + 0x228260) != local_18) {
+                    /* WARNING: Subroutine does not return */
+    __stack_chk_fail();
+  }
+  return param_1;
+}
+
+
+bytes around pool 000a2dd4 (-16..+32): 2df2defca8652a006351e1b71ccb1856b979379e18652a00f0b58ab0089202b408bc01b420bc58682a68111805914a00
+bytes around pool 00228280 (-16..+32): a8f088fafc1012006351e1b71ccb1856b979379e6c101200f0b58ab0089202b408bc01b420bc58682a68111805914a00

@@ -1,4 +1,4 @@
-run 52183762269 on Sun Dec 27 22:50:18 UTC 2026
+run 52184355145 on Sun Dec 27 22:55:32 UTC 2026
 Ghidra url: https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_12.2_build/ghidra_12.2_PUBLIC_20261016.zip
 /home/runner/work/_temp/gh/ghidra_12.2_PUBLIC
   
@@ -8,10 +8,10 @@ pyghidra ok
   % Total    % Received % Xferd  Average Speed  Time    Time    Time   Current
                                  Dload  Upload  Total   Spent   Left   Speed
   0      0   0      0   0      0      0      0                              0  0      0   0      0   0      0      0      0                              0  0      0   0      0   0      0      0      0                              0
-  0      0   0      0   0      0      0      0                              0100 101.8M 100 101.8M   0      0 118.3M      0                              0100 101.8M 100 101.8M   0      0 118.3M      0                              0100 101.8M 100 101.8M   0      0 118.3M      0                              0
+  0      0   0      0   0      0      0      0                              0100 101.8M 100 101.8M   0      0 115.8M      0                              0100 101.8M 100 101.8M   0      0 115.8M      0                              0100 101.8M 100 101.8M   0      0 115.8M      0                              0
 total 3404
-drwxr-xr-x 2 runner runner    4096 Dec 27 22:50 .
-drwxr-xr-x 3 runner runner    4096 Dec 27 22:50 ..
+drwxr-xr-x 2 runner runner    4096 Dec 27 22:55 .
+drwxr-xr-x 3 runner runner    4096 Dec 27 22:55 ..
 -rw-r--r-- 1 runner runner 3447256 Aug 13  2019 libtersafe2.so
 -rw-r--r-- 1 runner runner   25976 Aug 13  2019 libtpnsSecurity.so
     if exposer.class_.isAssignableFrom(self.class_):
@@ -135,7 +135,7 @@ AttributeError: Java slot is null
   with pyghidra.open_program(lib_path, project_location=proj_dir,
 wrote /home/runner/work/_temp/out/out_libtpnsSecurity.txt
 total 16
-drwxr-xr-x 2 runner runner 4096 Dec 27 22:52 .
-drwxr-xr-x 8 runner runner 4096 Dec 27 22:50 ..
--rw-r--r-- 1 runner runner   48 Dec 27 22:52 out_libtersafe2.txt
--rw-r--r-- 1 runner runner   48 Dec 27 22:52 out_libtpnsSecurity.txt
+drwxr-xr-x 2 runner runner 4096 Dec 27 22:58 .
+drwxr-xr-x 8 runner runner 4096 Dec 27 22:55 ..
+-rw-r--r-- 1 runner runner 2810 Dec 27 22:58 out_libtersafe2.txt
+-rw-r--r-- 1 runner runner  222 Dec 27 22:58 out_libtpnsSecurity.txt

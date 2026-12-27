@@ -1,2 +1,4 @@
-delta constant hits: 0
-functions using delta: 0
+constant found in data at: 1 places
+  pool 0001508c
+functions reading the constant: 0
+bytes around pool 0001508c (-16..+32): 50fcff7f68fdff7f4efcff7f01000000b979379e253032780072620025732063616e2774206265206f70656e65646e00
