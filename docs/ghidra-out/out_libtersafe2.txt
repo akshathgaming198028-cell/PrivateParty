@@ -1,0 +1,2 @@
+delta constant hits: 0
+functions using delta: 0

@@ -1,4 +1,4 @@
-run 52183161323 on Sun Dec 27 22:45:14 UTC 2026
+run 52183762269 on Sun Dec 27 22:50:18 UTC 2026
 Ghidra url: https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_12.2_build/ghidra_12.2_PUBLIC_20261016.zip
 /home/runner/work/_temp/gh/ghidra_12.2_PUBLIC
   
@@ -8,12 +8,13 @@ pyghidra ok
   % Total    % Received % Xferd  Average Speed  Time    Time    Time   Current
                                  Dload  Upload  Total   Spent   Left   Speed
   0      0   0      0   0      0      0      0                              0  0      0   0      0   0      0      0      0                              0  0      0   0      0   0      0      0      0                              0
-  0      0   0      0   0      0      0      0                              0100 101.8M 100 101.8M   0      0 149.5M      0                              0100 101.8M 100 101.8M   0      0 149.5M      0                              0100 101.8M 100 101.8M   0      0 149.5M      0                              0
+  0      0   0      0   0      0      0      0                              0100 101.8M 100 101.8M   0      0 118.3M      0                              0100 101.8M 100 101.8M   0      0 118.3M      0                              0100 101.8M 100 101.8M   0      0 118.3M      0                              0
 total 3404
-drwxr-xr-x 2 runner runner    4096 Dec 27 22:45 .
-drwxr-xr-x 3 runner runner    4096 Dec 27 22:45 ..
+drwxr-xr-x 2 runner runner    4096 Dec 27 22:50 .
+drwxr-xr-x 3 runner runner    4096 Dec 27 22:50 ..
 -rw-r--r-- 1 runner runner 3447256 Aug 13  2019 libtersafe2.so
 -rw-r--r-- 1 runner runner   25976 Aug 13  2019 libtpnsSecurity.so
+    if exposer.class_.isAssignableFrom(self.class_):
                                        ^^^^^^^^^^^
 AttributeError: Java slot is null
 Failed to add property customizations for <java class 'ghidra.pyghidra.PyGhidraPlugin'>
@@ -70,10 +71,10 @@ Traceback (most recent call last):
     if exposer.class_.isAssignableFrom(self.class_):
                                        ^^^^^^^^^^^
 AttributeError: Java slot is null
-Traceback (most recent call last):
-  File "/home/runner/work/PrivateParty/PrivateParty/docs/ghidra/run_tea.py", line 12, in <module>
-    from jarray import zeros
-ModuleNotFoundError: No module named 'jarray'
+/home/runner/work/PrivateParty/PrivateParty/docs/ghidra/run_tea.py:17: DeprecationWarning: open_program() is deprecated, use open_project() and program_context() or program_loader() instead.
+  with pyghidra.open_program(lib_path, project_location=proj_dir,
+wrote /home/runner/work/_temp/out/out_libtersafe2.txt
+    if exposer.class_.isAssignableFrom(self.class_):
                                        ^^^^^^^^^^^
 AttributeError: Java slot is null
 Failed to add property customizations for <java class 'ghidra.pyghidra.PyGhidraPlugin'>
@@ -130,10 +131,11 @@ Traceback (most recent call last):
     if exposer.class_.isAssignableFrom(self.class_):
                                        ^^^^^^^^^^^
 AttributeError: Java slot is null
-Traceback (most recent call last):
-  File "/home/runner/work/PrivateParty/PrivateParty/docs/ghidra/run_tea.py", line 12, in <module>
-    from jarray import zeros
-ModuleNotFoundError: No module named 'jarray'
-total 8
-drwxr-xr-x 2 runner runner 4096 Dec 27 22:45 .
-drwxr-xr-x 8 runner runner 4096 Dec 27 22:45 ..
+/home/runner/work/PrivateParty/PrivateParty/docs/ghidra/run_tea.py:17: DeprecationWarning: open_program() is deprecated, use open_project() and program_context() or program_loader() instead.
+  with pyghidra.open_program(lib_path, project_location=proj_dir,
+wrote /home/runner/work/_temp/out/out_libtpnsSecurity.txt
+total 16
+drwxr-xr-x 2 runner runner 4096 Dec 27 22:52 .
+drwxr-xr-x 8 runner runner 4096 Dec 27 22:50 ..
+-rw-r--r-- 1 runner runner   48 Dec 27 22:52 out_libtersafe2.txt
+-rw-r--r-- 1 runner runner   48 Dec 27 22:52 out_libtpnsSecurity.txt
