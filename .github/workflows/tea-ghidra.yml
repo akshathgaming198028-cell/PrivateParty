@@ -48,7 +48,7 @@ jobs:
       - name: Run Ghidra headless on each library
         run: |
           G=$(ls -d "$RUNNER_TEMP"/gh/ghidra_* | head -1)
-          mkdir -p "$RUNNER_TEMP/out"
+          mkdir -p "$RUNNER_TEMP/out" "$RUNNER_TEMP/proj"
           for LIB in libtersafe2.so libtpnsSecurity.so; do
             "$G/support/analyzeHeadless" "$RUNNER_TEMP/proj" "tea_${LIB%.so}" \
               -import "$RUNNER_TEMP/libs/lib/armeabi-v7a/$LIB" \
