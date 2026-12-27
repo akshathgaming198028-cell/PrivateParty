@@ -1,4 +1,4 @@
-name: TEA key search (Ghidra headless)
+name: TEA key search (Ghidra 12 + PyGhidra)
 
 on:
   push:
@@ -24,7 +24,11 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
 
       - name: Get Ghidra (latest release)
         env:
@@ -37,6 +41,16 @@ jobs:
           unzip -q "$RUNNER_TEMP/ghidra.zip" -d "$RUNNER_TEMP/gh"
           ls -d "$RUNNER_TEMP"/gh/ghidra_* | tee -a "$LOG"
 
+      - name: Install PyGhidra
+        env:
+          GHIDRA_INSTALL_DIR: ${{ runner.temp }}/gh
+        run: |
+          set -e
+          G=$(ls -d "$RUNNER_TEMP"/gh/ghidra_* | head -1)
+          echo "GHIDRA_INSTALL_DIR=$G" >> "$GITHUB_ENV"
+          pip install --quiet "$G/Ghidra/Features/PyGhidra/pypkg" 2>&1 | tail -3 | tee -a "$LOG" || pip install --quiet pyghidra 2>&1 | tail -3 | tee -a "$LOG"
+          python3 -c "import pyghidra; print('pyghidra ok')" | tee -a "$LOG"
+
       - name: Download base_kill2.apk and extract the security libraries
         run: |
           set -e
@@ -45,17 +59,14 @@ jobs:
           unzip -o -q "$RUNNER_TEMP/game.apk" 'lib/armeabi-v7a/libtersafe2.so' 'lib/armeabi-v7a/libtpnsSecurity.so' -d "$RUNNER_TEMP/libs"
           ls -la "$RUNNER_TEMP/libs/lib/armeabi-v7a" | tee -a "$LOG"
 
-      - name: Run Ghidra headless on each library
+      - name: Run the TEA search on each library
         run: |
-          G=$(ls -d "$RUNNER_TEMP"/gh/ghidra_* | head -1)
           mkdir -p "$RUNNER_TEMP/out" "$RUNNER_TEMP/proj"
           for LIB in libtersafe2.so libtpnsSecurity.so; do
-            "$G/support/analyzeHeadless" "$RUNNER_TEMP/proj" "tea_${LIB%.so}" \
-              -import "$RUNNER_TEMP/libs/lib/armeabi-v7a/$LIB" \
-              -processor "ARM:LE:32:v7" \
-              -scriptPath "$GITHUB_WORKSPACE/docs/ghidra" \
-              -postScript find_tea.py "$RUNNER_TEMP/out/out_${LIB%.so}.txt" \
-              -deleteProject 2>&1 | tail -40 | tee -a "$LOG" || true
+            python3 "$GITHUB_WORKSPACE/docs/ghidra/run_tea.py" \
+              "$RUNNER_TEMP/libs/lib/armeabi-v7a/$LIB" \
+              "$RUNNER_TEMP/out/out_${LIB%.so}.txt" \
+              "$RUNNER_TEMP/proj" 2>&1 | tail -60 | tee -a "$LOG" || true
           done
           ls -la "$RUNNER_TEMP/out" | tee -a "$LOG" || true
 
