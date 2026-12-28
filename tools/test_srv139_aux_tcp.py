@@ -58,18 +58,18 @@ class AuxiliaryTcpTests(unittest.TestCase):
         self.assertEqual(int.from_bytes(local[0][2:5], "big"), len(local[0]) - 5)
 
     def test_udp_hello_heartbeat_and_match_request_routing(self):
-        hello = b"\\x6c\\x00\\x01\\x01" + b"\\x00" * 24
+        hello = b"\x6c\x00\x01\x01" + b"\x00" * 24
         replies, event = self.srv.process_udp_packet(hello)
         self.assertEqual([len(x) for x in replies], [14, 40])
         self.assertIn("HELLO", event)
 
-        heartbeat = b"\\x6c\\x00\\x00\\x02" + b"\\x00" * 8
+        heartbeat = b"\x6c\x00\x00\x02" + b"\x00" * 8
         replies, event = self.srv.process_udp_packet(heartbeat)
         self.assertEqual(replies, [heartbeat])
         self.assertIn("heartbeat", event)
 
         for size in (780, 868):
-            match_request = b"\\x6c\\x00\\x02\\x64\\x00" + b"\\x00" * (size - 5)
+            match_request = b"\x6c\x00\x02\x64\x00" + b"\x00" * (size - 5)
             replies, event = self.srv.process_udp_packet(match_request)
             self.assertEqual(replies, [])
             self.assertIn("cmd=100", event)
