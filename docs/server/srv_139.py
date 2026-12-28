@@ -1,6 +1,8 @@
 # Local 1.39 server (runs on the phone).
 # HTTP: serves the real Barbosa replies by request path (login data is overridden to the local TCP address).
 # TCP 127.0.0.1:10701: replays the captured lobby conversation in order.
+# TCP 127.0.0.1:10702: local auxiliary hello/keepalive channel.
+# UDP 127.0.0.1:10112: local match hello/heartbeat; encrypted match commands are logged for protocol work.
 # Logging: written to the game's own external folder (no permission needed) and to Download (if allowed).
 # Data comes from replies_data.py, generated at build time.
 import base64, http.server, os, socket, struct, threading, traceback, zlib, json
@@ -109,7 +111,127 @@ BY_PATH['/GetLoginData'] = rewrite_protobuf_string_field(
     base64.b64decode(LOGIN_DATA_B64), 32, '127.0.0.1:10702'
 )
 
+def rewrite_nested_proto_string(data, old_value, new_value, depth=0):
+    """Rewrite an exact nested protobuf string without touching opaque token bytes."""
+    if depth > 8:
+        return data, False
+    out = bytearray()
+    pos = 0
+    changed = False
+    try:
+        while pos < len(data):
+            start = pos
+            tag, pos = _read_varint(data, pos)
+            wire = tag & 7
+            tag_end = pos
+            if wire == 0:
+                _, pos = _read_varint(data, pos)
+                out.extend(data[start:pos])
+            elif wire == 1:
+                pos += 8
+                if pos > len(data):
+                    raise ValueError('truncated protobuf fixed64')
+                out.extend(data[start:pos])
+            elif wire == 2:
+                size, pos = _read_varint(data, pos)
+                payload_start = pos
+                pos += size
+                if pos > len(data):
+                    raise ValueError('truncated protobuf field')
+                payload = data[payload_start:pos]
+                if payload == old_value:
+                    payload = new_value
+                    changed = True
+                else:
+                    nested, nested_changed = rewrite_nested_proto_string(
+                        payload, old_value, new_value, depth + 1
+                    )
+                    if nested_changed:
+                        payload = nested
+                        changed = True
+                out.extend(data[start:tag_end])
+                out.extend(_encode_varint(len(payload)))
+                out.extend(payload)
+            elif wire == 5:
+                pos += 4
+                if pos > len(data):
+                    raise ValueError('truncated protobuf fixed32')
+                out.extend(data[start:pos])
+            else:
+                raise ValueError('unsupported protobuf wire type %d' % wire)
+        return bytes(out), changed
+    except Exception:
+        # Opaque binary/string payloads are not protobuf submessages.
+        return data, False
+
+
+def rewrite_tcp_reply_server_addr(reply_hex):
+    packet = bytes.fromhex(reply_hex)
+    # Captured server notification framing: command, region, 24-bit body length.
+    if len(packet) < 5 or packet[0:2] != b'\\x03\\x00':
+        return reply_hex, False
+    body_length = int.from_bytes(packet[2:5], 'big')
+    if body_length != len(packet) - 5:
+        return reply_hex, False
+    body, changed = rewrite_nested_proto_string(
+        packet[5:], b'129.121.41.138:10112', b'127.0.0.1:10112'
+    )
+    if not changed:
+        return reply_hex, False
+    rebuilt = packet[:2] + len(body).to_bytes(3, 'big') + body
+    return rebuilt.hex(), True
+
+
 CONV = json.loads(zlib.decompress(base64.b64decode(TCP_CONV_B64)).decode())
+_udp_endpoint_rewrites = 0
+for _entry in CONV:
+    _entry['replies'] = [
+        (lambda result: result[0])(
+            rewrite_tcp_reply_server_addr(_reply)
+        )
+        for _reply in _entry.get('replies', [])
+    ]
+    for _reply in _entry.get('replies', []):
+        if b'127.0.0.1:10112' in bytes.fromhex(_reply):
+            _udp_endpoint_rewrites += 1
+log('rewrote %d captured match endpoint reply(s) to local UDP' % _udp_endpoint_rewrites)
+
+
+UDP_ACK = bytes.fromhex('6c65000200000600000000000000')
+UDP_WELCOME = (
+    bytes.fromhex('6c1a01010000000000001c0013000000')
+    + b'mk-c298c81c5e61db0e'
+    + b'\\x00' * 5
+)
+
+
+def process_udp_packet(data):
+    """Handle only the captured 1.39 UDP hello/heartbeat at this stage."""
+    if len(data) == 28 and data[2:4] == b'\\x01\\x01':
+        return [UDP_ACK, UDP_WELCOME], 'UDP HELLO -> ACK + WELCOME'
+    if len(data) == 12:
+        return [data], 'UDP heartbeat -> echo'
+    if len(data) == 14:
+        return [], 'UDP ACK'
+    if len(data) >= 12:
+        cmd = int.from_bytes(data[3:5], 'little')
+        return [], 'UDP cmd=%d packet_len=%d (no match-state reply yet)' % (cmd, len(data))
+    return [], 'UDP short packet len=%d' % len(data)
+
+
+def udp_serve():
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.bind(('127.0.0.1', 10112))
+        log('UDP match service listening 127.0.0.1:10112')
+        while True:
+            data, addr = s.recvfrom(65535)
+            replies, event = process_udp_packet(data)
+            log('%s from %s:%d' % (event, addr[0], addr[1]))
+            for reply in replies:
+                s.sendto(reply, addr)
+    except Exception:
+        log('UDP match server failed: ' + traceback.format_exc())
 
 class H(http.server.BaseHTTPRequestHandler):
     def _reply(self, body, code=200):
@@ -255,4 +377,5 @@ def start(*args, **kwargs):
         srv = None
     threading.Thread(target=tcp_serve, daemon=True).start()
     threading.Thread(target=aux_tcp_serve, daemon=True).start()
+    threading.Thread(target=udp_serve, daemon=True).start()
     return srv
