@@ -80,13 +80,13 @@ jobs:
             --key-pass pass:android \
             --out Barbosa139-match-replay-candidate.apk \
             candidate-aligned.apk
-          apksigner verify --verbose Barbosa139-aux-tcp-candidate.apk
-          sha256sum Barbosa139-aux-tcp-candidate.apk
-          ls -lh Barbosa139-aux-tcp-candidate.apk
+          apksigner verify --verbose Barbosa139-match-replay-candidate.apk
+          sha256sum Barbosa139-match-replay-candidate.apk
+          ls -lh Barbosa139-match-replay-candidate.apk
 
       - uses: actions/upload-artifact@v4
         with:
           name: legendary-barbosa-139-match-replay-candidate
-          path: Barbosa139-aux-tcp-candidate.apk
+          path: Barbosa139-match-replay-candidate.apk
           if-no-files-found: error
           retention-days: 30
