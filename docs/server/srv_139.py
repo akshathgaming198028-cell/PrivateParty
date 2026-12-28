@@ -33,6 +33,9 @@ for key, v in REPLIES.items():
     if path == '/live/ver.php':
         # the APK is 1.39.0; the version reply must match it (the download-error check)
         body = body.replace(b'"1.39.5"', b'"1.39.0"')
+    if path == '/oauth/token/inspect':
+        # the captured token expired; keep the same length and push the expiry far into the future
+        body = body.replace(b'"expiry_time":1798376207', b'"expiry_time":4102444800')
     BY_PATH.setdefault(path, body)
 # the game's server address: point it at this phone's TCP lobby
 BY_PATH['/GetLoginData'] = base64.b64decode(LOGIN_DATA_B64)
