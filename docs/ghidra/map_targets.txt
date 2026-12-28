@@ -1,6 +1,10 @@
-name lines: <label> <name> <hex address>
-B get_offlineScene 0x2033028
-B set_offlineScene 0x2033054
-B StartSoloMatchmaking 0xd8841c
-B OnBtnEnterGameSGClick 0xd88130
-B OnBtnLoginOfflineClick 0xd93738
+name lines: <label> <name> <hex address>  (addresses from the 1.39 IL2CPP export, Research release)
+A UILobbyNewController_OnBtnEnterGameSGClick 0xC56C54
+B UILobbyNewController_StartSoloMatchmaking 0xC57CBC
+C UILobbyNewController_IsSoloSupported 0xC4E680
+D UILoginController_OnBtnLoginOfflineClick 0xC6CD84
+E UILobbyNewController_OnSoloBtnClick 0xC4EB70
+F UILobbyNewController_QuitToSolo 0xC522E0
+G UIModelUser_LoginOffline 0x1579740
+H UIModelManager_LoginOffline 0x1A4B854
+I UDPSession_CreateAndConnectSocket 0x1A36AAC
