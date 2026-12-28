@@ -33,11 +33,16 @@ jobs:
           gh release download work -p "Alpha-1.0.4-lobby-offline-v1.apk" -R "${{ github.repository }}" --clobber
           ls -la BarbosaReferenceOG.apk Alpha-1.0.4-lobby-offline-v1.apk
 
-      - name: Add SrvBootProvider to the manifest (rebuild with the SDK's aapt2)
+      - name: Decode, redirect the login host in the Java code, add the boot provider, rebuild
         id: manifest
         run: |
           set -e
-          apktool d -s -f -o dec BarbosaReferenceOG.apk
+          apktool d -f -o dec BarbosaReferenceOG.apk
+          # the guest/login connection host is hardcoded in the Java dex (not in the config file)
+          grep -rl 'https://connect.barbosasmobile.com' dec/smali* | tee redirected.txt
+          grep -rl 'https://connect.barbosasmobile.com' dec/smali* | xargs -r sed -i 's#https://connect.barbosasmobile.com#http://127.0.0.1:8088#g'
+          echo "redirected files: $(wc -l < redirected.txt)"
+          test -s redirected.txt
           sed -i 's#</application>#<provider android:name="com.dts.freefire.srv.SrvBootProvider" android:authorities="com.dts.freefireth.srv" android:exported="true"/></application>#' dec/AndroidManifest.xml
           grep -c SrvBootProvider dec/AndroidManifest.xml
           AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -1)
@@ -112,7 +117,7 @@ jobs:
             echo "job status: ${{ job.status }}"
             echo "tools: ${{ steps.tools.outcome }}"
             echo "download: ${{ steps.download.outcome }}"
-            echo "manifest (apktool decode + aapt2 rebuild): ${{ steps.manifest.outcome }}"
+            echo "decode + redirect + rebuild: ${{ steps.manifest.outcome }}"
             echo "prep (data module + config): ${{ steps.prep.outcome }}"
             echo "transplant: ${{ steps.transplant.outcome }}"
             echo "sign: ${{ steps.sign.outcome }}"
