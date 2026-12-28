@@ -21,7 +21,7 @@ class AuxiliaryTcpTests(unittest.TestCase):
         fake = types.ModuleType("replies_data")
         fake.DATA = {}
         fake.LOGIN_DATA_B64 = login_b64
-        fake.TCP_CONV_B64 = base64.b64encode(zlib.compress(b"[]")).decode()
+        fake.TCP_CONV_B64 = (ROOT / "docs/server/tcp_conv.b64").read_text().strip()
         sys.modules["replies_data"] = fake
 
         import os
@@ -43,6 +43,37 @@ class AuxiliaryTcpTests(unittest.TestCase):
         self.assertIn(b"127.0.0.1:10701", body)
         self.assertIn(b"127.0.0.1:10702", body)
         self.assertNotIn(b"129.121.41.138:10702", body)
+
+
+    def test_matchmaking_reply_routes_udp_endpoint_to_localhost(self):
+        replies = [
+            bytes.fromhex(packet)
+            for entry in self.srv.CONV
+            for packet in entry.get("replies", [])
+        ]
+        local = [packet for packet in replies if b"127.0.0.1:10112" in packet]
+        external = [packet for packet in replies if b"129.121.41.138:10112" in packet]
+        self.assertEqual(len(local), 1)
+        self.assertEqual(external, [])
+        self.assertEqual(int.from_bytes(local[0][2:5], "big"), len(local[0]) - 5)
+
+    def test_udp_hello_heartbeat_and_match_request_routing(self):
+        hello = b"\\x6c\\x00\\x01\\x01" + b"\\x00" * 24
+        replies, event = self.srv.process_udp_packet(hello)
+        self.assertEqual([len(x) for x in replies], [14, 40])
+        self.assertIn("HELLO", event)
+
+        heartbeat = b"\\x6c\\x00\\x00\\x02" + b"\\x00" * 8
+        replies, event = self.srv.process_udp_packet(heartbeat)
+        self.assertEqual(replies, [heartbeat])
+        self.assertIn("heartbeat", event)
+
+        for size in (780, 868):
+            match_request = b"\\x6c\\x00\\x02\\x64\\x00" + b"\\x00" * (size - 5)
+            replies, event = self.srv.process_udp_packet(match_request)
+            self.assertEqual(replies, [])
+            self.assertIn("cmd=100", event)
+            self.assertIn("no match-state reply", event)
 
     def test_observed_10702_hello_notify_and_keepalive(self):
         hello = b"\x01\x01" + (553).to_bytes(4, "big") + b"A" * 553
