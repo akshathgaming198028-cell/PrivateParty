@@ -57,23 +57,61 @@ class AuxiliaryTcpTests(unittest.TestCase):
         self.assertEqual(external, [])
         self.assertEqual(int.from_bytes(local[0][2:5], "big"), len(local[0]) - 5)
 
-    def test_udp_hello_heartbeat_and_match_request_routing(self):
-        hello = b"\x6c\x00\x01\x01" + b"\x00" * 24
+    def test_udp_crypto_packet_builders_and_captured_join_response(self):
+        captured_ack = bytes.fromhex("6c65000200000600000000000000")
+        captured_welcome = bytes.fromhex(
+            "6c1a01010000000000001c0013000000"
+            "6d6b2d63323938633831633565363164623065"
+            "0000000000"
+        )
+        self.assertEqual(self.srv.UDP_ACK, captured_ack)
+        self.assertEqual(self.srv.UDP_WELCOME, captured_welcome)
+        self.assertEqual(
+            self.srv.crc7(captured_welcome[2:]), captured_welcome[1]
+        )
+
+        captured_join_response = bytes.fromhex(
+            "6c2b026400010000000160001303e7093c103e4b1267062703cdd26f180c2460"
+            "008bc6bd1036008422465e74edce1c1747fa040a88021823d9058289a233b46c"
+            "068ae1a55697d0c67cdc91907b8897a181ad2779659fa6d5af7c04960fbaac"
+            "72bfb98aac7833a3c116ea4dd7"
+        )
+        parsed = self.srv.parse_udp_packet(captured_join_response)
+        self.assertEqual(parsed["cmd"], 100)
+        self.assertEqual(len(parsed["payload"]), 81)
+        self.assertEqual(parsed["payload"][:4], b"\x00" * 4)
+
+        sample = b"PrivateParty 1.39 TEA round-trip test"
+        encrypted = self.srv.tea_encrypt(sample, self.srv.UDP_SECRET)
+        self.assertEqual(
+            self.srv.tea_decrypt(encrypted, self.srv.UDP_SECRET), sample
+        )
+
+    def test_udp_hello_heartbeat_and_both_join_request_sizes(self):
+        hello = self.srv.build_udp_packet(
+            1, 1, b"\x00" * 16, sequence_id=0, order_id=0, flags=0
+        )
         replies, event = self.srv.process_udp_packet(hello)
-        self.assertEqual([len(x) for x in replies], [14, 40])
+        self.assertEqual(replies, [self.srv.UDP_ACK, self.srv.UDP_WELCOME])
         self.assertIn("HELLO", event)
 
-        heartbeat = b"\x6c\x00\x00\x02" + b"\x00" * 8
+        heartbeat = self.srv.build_udp_packet(0, 2, b"PING")
         replies, event = self.srv.process_udp_packet(heartbeat)
         self.assertEqual(replies, [heartbeat])
         self.assertIn("heartbeat", event)
 
-        for size in (780, 868):
-            match_request = b"\x6c\x00\x02\x64\x00" + b"\x00" * (size - 5)
-            replies, event = self.srv.process_udp_packet(match_request)
+        for plain_size, packet_size in ((755, 780), (844, 868)):
+            encrypted = self.srv.tea_encrypt(
+                b"X" * plain_size, self.srv.UDP_SECRET
+            )
+            request = self.srv.build_udp_packet(
+                2, 100, encrypted, sequence_id=1, order_id=0, flags=1
+            )
+            self.assertEqual(len(request), packet_size)
+            replies, event = self.srv.process_udp_packet(request)
             self.assertEqual(replies, [])
             self.assertIn("cmd=100", event)
-            self.assertIn("no match-state reply", event)
+            self.assertIn("decrypted_len=%d" % plain_size, event)
 
     def test_observed_10702_hello_notify_and_keepalive(self):
         hello = b"\x01\x01" + (553).to_bytes(4, "big") + b"A" * 553
