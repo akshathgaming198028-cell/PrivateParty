@@ -1,0 +1,6 @@
+name lines: <label> <name> <hex address>
+B get_offlineScene 0x2033028
+B set_offlineScene 0x2033054
+B StartSoloMatchmaking 0xd8841c
+B OnBtnEnterGameSGClick 0xd88130
+B OnBtnLoginOfflineClick 0xd93738
