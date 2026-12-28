@@ -1,8 +1,8 @@
-run 52379841117 on Mon Dec 28 20:36:04 UTC 2026
+run 52384331309 on Mon Dec 28 21:05:37 UTC 2026
 job status: success
 tools: success
 download: success
-manifest (apktool decode + aapt2 rebuild): success
+decode + redirect + rebuild: success
 prep (data module + config): success
 transplant: success
 sign: success
