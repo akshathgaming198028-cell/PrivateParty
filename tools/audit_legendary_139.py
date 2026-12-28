@@ -39,6 +39,7 @@ def ignored(path: str) -> bool:
     return (
         path in IGNORED_BASE_PATHS
         or path.startswith("META-INF/")
+        or path.startswith("res/")  # aapt2 resource-table rebuild renames compiled resource entries
         or path in {"classes4.dex", "classes5.dex", "assets/localConfig.json",
                     "assets/chaquopy/app.imy"}
         or path.startswith("assets/chaquopy/")
