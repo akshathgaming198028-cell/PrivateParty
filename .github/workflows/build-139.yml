@@ -1,0 +1,80 @@
+name: Build 1.39 offline (Barbosa + local server + config)
+
+on:
+  push:
+    branches: [claude-139-plan]
+    paths:
+      - ".github/workflows/build-139.yml"
+      - "docs/server/**"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install tools
+        run: sudo apt-get update -q && sudo apt-get install -y -q apksigner apktool aapt
+
+      - name: Download the Barbosa base and the Chaquopy hybrid
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          gh release download OGs -p "BarbosaReferenceOG.apk" -R "${{ github.repository }}" --clobber
+          gh release download work -p "Alpha-1.0.4-lobby-offline-v1.apk" -R "${{ github.repository }}" --clobber
+          ls -la BarbosaReferenceOG.apk Alpha-1.0.4-lobby-offline-v1.apk
+
+      - name: Add SrvBootProvider to the manifest
+        run: |
+          set -e
+          apktool d -s -f -o dec BarbosaReferenceOG.apk
+          sed -i 's#</application>#<provider android:name="com.dts.freefire.srv.SrvBootProvider" android:authorities="com.dts.freefireth.srv" android:exported="true"/></application>#' dec/AndroidManifest.xml
+          grep -c SrvBootProvider dec/AndroidManifest.xml
+          apktool b dec -o step2.apk
+
+      - name: Generate the reply data module and the game config
+        run: |
+          set -e
+          python3 -c "import json; open('replies_data.py','w').write('DATA = ' + open('docs/server/replies.json').read())"
+          cat > localConfig.json <<'JSON'
+          {
+            "skipVersionCheck": true,
+            "skipResourceDownload": true,
+            "legacyGuest": true,
+            "debugSkipRoomCheck": true,
+            "testIAPBundleAllPurchasable": true,
+            "serverUrl": "http://127.0.0.1:8088/",
+            "CDNAddr": "http://127.0.0.1:8088/sbt/ABHotUpdates/",
+            "verAddr": "http://127.0.0.1:8088/live/",
+            "BillboardDesc": ""
+          }
+          JSON
+          python3 -c "import json; json.load(open('localConfig.json')); print('config ok')"
+
+      - name: Transplant the server, config and Chaquopy runtime
+        run: |
+          set -e
+          python3 docs/server/build_139.py step2.apk Alpha-1.0.4-lobby-offline-v1.apk docs/server/srv_139.py localConfig.json patched139.apk replies_data.py
+
+      - name: Sign with the fixed debug key
+        run: |
+          set -e
+          base64 -d tools/ci-debug.keystore.b64 > ci-debug.keystore
+          apksigner sign --ks ci-debug.keystore --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --out Barbosa139-srv.apk patched139.apk
+          apksigner verify Barbosa139-srv.apk
+          ls -la Barbosa139-srv.apk
+
+      - name: Publish to the build139 release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          gh release view build139 -R "${{ github.repository }}" >/dev/null 2>&1 || gh release create build139 -R "${{ github.repository }}" --title "1.39 offline build" --notes "Barbosa 1.39 + local server + config" --target claude-139-plan
+          gh release upload build139 Barbosa139-srv.apk --clobber -R "${{ github.repository }}"
+          echo "https://github.com/${{ github.repository }}/releases/download/build139/Barbosa139-srv.apk"
