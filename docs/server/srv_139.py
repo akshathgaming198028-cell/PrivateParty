@@ -2,8 +2,8 @@
 # HTTP: serves the real Barbosa replies by request path (login data is overridden to the local TCP address).
 # TCP 127.0.0.1:10701: replays the captured lobby conversation in order.
 # Logging: written to the game's own external folder (no permission needed) and to Download (if allowed).
-# Data comes from replies_data.py, generated at build time.
-import base64, http.server, os, socket, struct, threading, traceback, zlib, json
+# Binding: reuses the port and retries, in case a previous server process still holds it.
+import base64, http.server, json, os, socket, struct, threading, time, traceback, zlib
 
 from replies_data import DATA as REPLIES, LOGIN_DATA_B64, TCP_CONV_B64
 
@@ -66,6 +66,21 @@ class H(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
+class ReusingServer(http.server.ThreadingHTTPServer):
+    allow_reuse_address = True
+    daemon_threads = True
+
+def bind_with_retry(make, what, tries=20):
+    last = None
+    for i in range(tries):
+        try:
+            return make()
+        except OSError as e:
+            last = e
+            log('%s bind attempt %d failed: %s' % (what, i + 1, e))
+            time.sleep(0.5)
+    raise last
+
 def tcp_conn(conn):
     buf = b''
     idx = 0
@@ -98,12 +113,16 @@ def tcp_conn(conn):
     finally:
         conn.close()
 
+def make_tcp():
+    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    s.bind(('127.0.0.1', 10701))
+    s.listen(5)
+    return s
+
 def tcp_serve():
     try:
-        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        s.bind(('127.0.0.1', 10701))
-        s.listen(5)
+        s = bind_with_retry(make_tcp, 'TCP')
         log('TCP listening 127.0.0.1:10701')
         while True:
             c, _ = s.accept()
@@ -113,12 +132,12 @@ def tcp_serve():
 
 def start(*args, **kwargs):
     log('start() called, args=%d' % len(args))
+    srv = None
     try:
-        srv = http.server.ThreadingHTTPServer(('127.0.0.1', 8088), H)
+        srv = bind_with_retry(lambda: ReusingServer(('127.0.0.1', 8088), H), 'HTTP')
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         log('HTTP listening 127.0.0.1:8088')
     except Exception:
         log('HTTP server failed: ' + traceback.format_exc())
-        srv = None
     threading.Thread(target=tcp_serve, daemon=True).start()
     return srv
