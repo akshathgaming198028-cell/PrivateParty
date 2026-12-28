@@ -623,6 +623,67 @@ def udp_serve():
         log('UDP match server failed: ' + traceback.format_exc())
 
 
+def process_aux_tcp_buffer(buf):
+    """Process the observed 1.39 auxiliary TCP framing on port 10702."""
+    replies = []
+    while buf:
+        # Captured keepalive: client sends 02 01; server answers with 02.
+        if len(buf) >= 2 and buf[:2] == b'\x02\x01':
+            buf = buf[2:]
+            replies.append(b'\x02')
+            continue
+        if len(buf) < 6:
+            break
+        cmd = buf[0]
+        region = buf[1]
+        length = int.from_bytes(buf[2:6], 'big')
+        if length > 1024 * 1024:
+            raise ValueError('auxiliary TCP frame length out of range: %d' % length)
+        if len(buf) < 6 + length:
+            break
+        buf = buf[6 + length:]
+        # Captured initial client hello (cmd 1, region 1, length 553)
+        # receives a six-byte empty ACK. Other observed command-18 frames
+        # receive no immediate response in the reference capture.
+        if cmd == 1 and region == 1:
+            replies.append(b'\x02\x01\x00\x00\x00\x00')
+        else:
+            log('AUX TCP frame cmd=%d region=%d len=%d (no reply)' %
+                (cmd, region, length))
+    return replies, buf
+
+
+def aux_tcp_conn(conn):
+    buf = b''
+    try:
+        while True:
+            data = conn.recv(65536)
+            if not data:
+                break
+            buf += data
+            replies, buf = process_aux_tcp_buffer(buf)
+            for reply in replies:
+                conn.sendall(reply)
+    except Exception as e:
+        log('AUX TCP error %s' % e)
+    finally:
+        conn.close()
+
+
+def aux_tcp_serve():
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        s.bind(('127.0.0.1', 10702))
+        s.listen(5)
+        log('AUX TCP listening 127.0.0.1:10702')
+        while True:
+            c, _ = s.accept()
+            threading.Thread(target=aux_tcp_conn, args=(c,), daemon=True).start()
+    except Exception:
+        log('AUX TCP server failed: ' + traceback.format_exc())
+
+
 def start(*args, **kwargs):
     log('start() called, args=%d' % len(args))
     try:
