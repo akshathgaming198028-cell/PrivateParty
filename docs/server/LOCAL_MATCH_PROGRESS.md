@@ -2,59 +2,92 @@
 
 ## Foundation and build method
 
-- The incremental candidate starts from the existing `Barbosa139-srv.apk` release asset.
-- It replaces only `assets/chaquopy/app.imy` with the updated embedded server module, preserves the rest of the APK entries, removes stale JAR signatures, then zipaligns and re-signs.
-- It does not rebuild the client from the naked `BarbosaReferenceOG.apk`.
-- The candidate APK passed the Python regression tests and APK v1/v2/v3 signature verification. It has not yet been device-tested.
+- The incremental candidate starts from the existing Barbosa139-srv.apk release asset.
+- It replaces only assets/chaquopy/app.imy with the updated embedded server module and generated UDP capture data, preserves the rest of the APK entries, removes stale JAR signatures, then zipaligns and re-signs.
+- It does not rebuild the client from the naked BarbosaReferenceOG.apk.
+- The candidate passes the Python regression tests and APK signature verification. The latest match-replay candidate is awaiting device validation.
 
 ## Native architecture coverage
 
-The extracted native payload from the integrated candidate contains `armeabi-v7a` and `x86` IL2CPP libraries, plus metadata version 23. No `arm64-v8a` IL2CPP library is present in this base. The Xiaomi Pad 6 can run the 32-bit ARM build; the 64-bit-only Galaxy M56 cannot run this APK as currently packaged. M56 support therefore needs a separate compatible 64-bit client/native port or another verified Barbosa 1.39 build with arm64 support. This is a device-compatibility gate, separate from restoring match gameplay.
+The integrated Barbosa base contains armeabi-v7a and x86 IL2CPP libraries, plus metadata version 23. No arm64-v8a IL2CPP library is present in this base. The Xiaomi Pad 6 can run the 32-bit ARM build; the 64-bit-only Galaxy M56 cannot run this APK as currently packaged. M56 support therefore needs a separate compatible 64-bit Barbosa client/native port or another verified Barbosa 1.39 build with arm64 support. This is a device-compatibility gate, separate from restoring match gameplay.
 
-## Captured 1.39 endpoints now routed locally
+## Captured 1.39 endpoints routed locally
 
 | Service | Local endpoint | Evidence / behavior |
 | --- | --- | --- |
-| HTTP API | `127.0.0.1:8088` | Existing embedded HTTP responder |
-| Lobby TCP | `127.0.0.1:10701` | Existing captured lobby conversation |
-| Auxiliary TCP | `127.0.0.1:10702` | Captured initial hello ACK and short keepalive ACK |
-| Match UDP | `127.0.0.1:10112` | Captured HELLO/ACK/WELCOME and heartbeat echo |
+| HTTP API | 127.0.0.1:8088 | Existing embedded HTTP responder |
+| Lobby TCP | 127.0.0.1:10701 | Captured lobby conversation |
+| Auxiliary TCP | 127.0.0.1:10702 | Captured initial hello ACK and short keepalive ACK |
+| Match UDP | 127.0.0.1:10112 | Local HELLO/WELCOME, encrypted match traffic and replay |
 
-The captured login reply already pointed its first TCP endpoint at `127.0.0.1:10701`. Its second TCP endpoint was `129.121.41.138:10702`; the embedded responder now rewrites protobuf field 32 to `127.0.0.1:10702`.
+The login reply's second TCP endpoint is rewritten from 129.121.41.138:10702 to 127.0.0.1:10702.
 
-The captured matchmaking-success TCP reply contained `129.121.41.138:10112` inside a nested protobuf message. The responder now rewrites that exact string to `127.0.0.1:10112`, adjusts nested protobuf lengths and the 24-bit TCP frame length, then replays the corrected response.
+The matchmaking-success TCP reply contains 129.121.41.138:10112 inside a nested protobuf message. The responder rewrites that exact string to 127.0.0.1:10112, adjusts nested protobuf lengths and the captured frame length, then replays the corrected response.
 
-## Current UDP behavior — deliberately incomplete
+## Verified 1.39 UDP protocol
 
-The embedded UDP listener currently:
-- answers the observed 28-byte HELLO with the captured 14-byte ACK and 40-byte WELCOME;
-- echoes the observed 12-byte heartbeat;
-- accepts/logs the 14-byte ACK shape;
-- logs encrypted command-100 requests without logging their payload.
+The protocol primitives are now checked against the actual 1.39 captures:
 
-The 1.39 capture contains command-100 requests of both 780 and 868 bytes. The old PC responder only triggered its stream for the 780-byte form, so it missed the other observed variant. The new embedded listener recognises and logs both, but does not yet send match-state responses.
+- CRC7 uses polynomial 0x09, MSB-first, over packet bytes beginning at offset 2. The implementation matches the observed CRC byte across the captured UDP packets.
+- Encrypted payloads use the modified Tencent/QQ TEA construction: 16 rounds, little-endian key/block words, CBC chaining, the low-three-bit padding count, two salt bytes and seven trailing zero bytes.
+- The 16-byte TEA key is extracted from MatchmakingSussNtf.secret.
+- A captured 780-byte client cmd=100 request decrypts to 755 bytes. The captured 868-byte request decrypts to 844 bytes.
+- The captured 108-byte server cmd=100 response decrypts to an 81-byte payload whose first four bytes are the successful zero result.
+- Send options 1, 2 and 5 use the 12-byte header; send options 0 and 4 use the 8-byte header.
+- The six-byte ACK payload is a little-endian 16-bit sequence base plus a 32-bit acknowledgement bitmap. The interpretation was checked against the captured reliable-packet sequence and client ACK progression.
 
-This is **not yet a playable match server**. Match-state serialization/encryption and reliable packet handling remain unfinished.
+These are observed 1.39 behaviors, not assumptions copied blindly from the 1.70 reference.
 
-## Waiting-island / player-spawn investigation
+## Waiting-island and battle connection lifecycle
 
-The 1.39 export identifies a useful client path:
+The 1.39 capture named SENT 1.39 waitin island and modes fix.pcap records two distinct UDP sessions:
 
-- `MatchGameClient`: owns `m_UDPSession`, receive buffers and `HandleRecvPacket()`.
-- `MatchGame.OnSyncReplicationData()`: replication update path.
-- `MatchGame.RegisterRepEntity()`: replicated entity registration.
-- `MatchGame.GetCameraControllerManager()`: camera-controller access.
-- `PlayerData`: includes player identity, team, nickname, last position, last forward vector and the runtime `player` reference.
-- `RoomPlayerInfo`: lobby/profile fields such as account ID, nickname, ready state, banner and role; this alone is not proof of a spawned match entity.
+1. Waiting-island session: HELLO/WELCOME, then a 780-byte encrypted cmd=100 request.
+2. The server sends the local player join record (cmd=101), join-finished (cmd=130), entity binding (cmd=118), PRI/GRI replication (cmd=500/501) and movement/state traffic. The local player's PRI record has current and maximum HP set to 200.
+3. The server sends cmd=110 BattleStart at approximately 44.4 seconds.
+4. The client opens a second UDP connection and performs another HELLO/WELCOME.
+5. The second connection sends an 868-byte encrypted cmd=100 request and receives the battle-stage stream.
 
-The old Frida traces do not show hooks on `MatchGameClient.HandleRecvPacket`, `MatchGame.OnSyncReplicationData` or `MatchGame.RegisterRepEntity`. Therefore they do not establish that match replication reached the entity-registration stage. The 1420-byte player-related buffer is evidence of player data, not proof that a Unity player entity was created or that the camera attached.
+The captured waiting stream contains 4,584 server packets over approximately 44.4 seconds. The battle stream contains 5,058 server packets over approximately 53.4 seconds.
 
-## Next implementation gates
+This explains a major limitation in the old Python responder: it only triggered on the 780-byte request and did not handle the second 868-byte battle connection. It also lacked reliable sequence/ACK retransmission handling. The capture contains the player-spawn and replication messages, so the old missing-character symptom cannot be explained by an absence of captured player data alone. Correct delivery and client-side entity/camera processing still require device validation.
 
-1. Reconstruct the 1.39 UDP session-key/encryption and packet-header behavior from the captured protocol and native/runtime evidence.
-2. Implement reliable ACK/order handling rather than blind static packet replay.
-3. Handle both observed command-100 request variants and produce valid 1.39 match-state responses.
-4. Trace the replication path through entity registration, local player creation, camera attachment and movement.
-5. Only then validate waiting-island countdown and transition into the full match.
+## Current embedded match implementation
 
-The old waiting-island failure remains a regression test, not the project scope. The overall target remains the full offline game restoration across the agreed modes and maps.
+The embedded UDP server now:
+
+- validates 1.39 CRC7 and decrypts incoming TEA-protected packets;
+- extracts the match secret from the captured MatchmakingSussNtf;
+- sends the captured first-connection and second-connection WELCOME packets;
+- loads a generated, compressed capture module from app.imy;
+- replays the captured waiting-island stream for the 780-byte request and battle stream for the 868-byte request;
+- tracks reliable sequence IDs from client ACK bitmaps and retransmits unacknowledged reliable packets.
+
+The CI workflow downloads PCAPdroid.zip from the Research release, extracts the two streams, embeds the generated udp_capture_data.py module into the existing Barbosa APK, then signs the candidate. The capture data is generated during CI rather than committed as a large source file.
+
+This is a first captured BR match-replay implementation, not yet a dynamic multi-mode match server. It still needs on-device verification for local player creation, camera attachment, movement controls, countdown and full-match transition. Other players' movement and match events are currently replayed from the captured session.
+
+## Additional mode evidence
+
+The Research PCAPs contain mode-specific MatchmakingSussNtf values:
+
+| Capture | Map ID | Game mode | Match mode | Coverage |
+| --- | ---: | ---: | ---: | --- |
+| SENT 1.39 waitin island and modes fix.pcap | 1 | 1 | 1 | Waiting + battle sessions |
+| br phuss.pcap | 1 | 1 | 1 | Waiting + battle sessions |
+| clash squad.pcap | 1 | 15 | 1 | Waiting + battle sessions |
+| cs phuss.pcap / myeh booyah cs.pcap | 1 | 15 | 15 | Ongoing match traffic |
+| zbi.pcap | 6 | 101 | 1 | Battle-stage session |
+
+The same 16-byte TEA secret was observed across these captures. This gives us usable mode metadata and further stream references. The current generated module still embeds only the SENT BR waiting/battle pair; CS and Zombie stream selection and mode-specific TCP matchmaking responses are the next implementation phase. Ranked BR and the second BR map still need their own verified mode/map captures or a validated dynamic implementation.
+
+## Remaining implementation gates
+
+1. Device-test the current BR match-replay APK on the Xiaomi Pad 6.
+2. Confirm the local player entity is created, the camera attaches, movement controls work, and the waiting countdown reaches BattleStart.
+3. Confirm the second 868-byte session loads the full match rather than stalling.
+4. Add mode-aware TCP MatchmakingSussNtf selection and embed the captured Clash Squad and Zombie streams.
+5. Add/verify Ranked and the Azores/Purgatory map path.
+6. Replace captured movement/event replay with dynamic offline match simulation where needed.
+
+The old waiting-island failure remains a regression test, not the project scope. The overall target remains the full offline game restoration on the Barbosa build: preserve working systems, modify what is necessary, integrate local services, and restore playable modes/maps without rebuilding the original client from scratch.
