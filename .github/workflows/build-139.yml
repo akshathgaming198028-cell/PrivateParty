@@ -19,9 +19,11 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Install tools
+        id: tools
         run: sudo apt-get update -q && sudo apt-get install -y -q apksigner apktool aapt
 
       - name: Download the Barbosa base and the Chaquopy hybrid
+        id: download
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -31,6 +33,7 @@ jobs:
           ls -la BarbosaReferenceOG.apk Alpha-1.0.4-lobby-offline-v1.apk
 
       - name: Add SrvBootProvider to the manifest
+        id: manifest
         run: |
           set -e
           apktool d -s -f -o dec BarbosaReferenceOG.apk
@@ -39,6 +42,7 @@ jobs:
           apktool b dec -o step2.apk
 
       - name: Generate the reply data module and the game config
+        id: prep
         run: |
           set -e
           python3 -c "import json; open('replies_data.py','w').write('DATA = ' + open('docs/server/replies.json').read())"
@@ -58,11 +62,13 @@ jobs:
           python3 -c "import json; json.load(open('localConfig.json')); print('config ok')"
 
       - name: Transplant the server, config and Chaquopy runtime
+        id: transplant
         run: |
           set -e
           python3 docs/server/build_139.py step2.apk Alpha-1.0.4-lobby-offline-v1.apk docs/server/srv_139.py localConfig.json patched139.apk replies_data.py
 
       - name: Sign with the fixed debug key
+        id: sign
         run: |
           set -e
           base64 -d tools/ci-debug.keystore.b64 > ci-debug.keystore
@@ -71,6 +77,7 @@ jobs:
           ls -la Barbosa139-srv.apk
 
       - name: Publish to the build139 release
+        id: publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -78,3 +85,25 @@ jobs:
           gh release view build139 -R "${{ github.repository }}" >/dev/null 2>&1 || gh release create build139 -R "${{ github.repository }}" --title "1.39 offline build" --notes "Barbosa 1.39 + local server + config" --target claude-139-plan
           gh release upload build139 Barbosa139-srv.apk --clobber -R "${{ github.repository }}"
           echo "https://github.com/${{ github.repository }}/releases/download/build139/Barbosa139-srv.apk"
+
+      - name: Publish the build status to the branch
+        if: always()
+        run: |
+          set -e
+          mkdir -p docs/build-logs
+          {
+            echo "run ${GITHUB_RUN_ID} on $(date -u)"
+            echo "job status: ${{ job.status }}"
+            echo "tools: ${{ steps.tools.outcome }}"
+            echo "download: ${{ steps.download.outcome }}"
+            echo "manifest (apktool decode + rebuild): ${{ steps.manifest.outcome }}"
+            echo "prep (replies module + config): ${{ steps.prep.outcome }}"
+            echo "transplant: ${{ steps.transplant.outcome }}"
+            echo "sign: ${{ steps.sign.outcome }}"
+            echo "publish: ${{ steps.publish.outcome }}"
+          } > docs/build-logs/build139-status.txt
+          git config user.name "claude-dump-bot"
+          git config user.email "dump-bot@users.noreply.github.com"
+          git add docs/build-logs/build139-status.txt
+          git commit -m "build139 status for run ${GITHUB_RUN_ID}" || echo "nothing to commit"
+          git push origin HEAD:claude-139-plan
