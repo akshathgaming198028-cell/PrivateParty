@@ -1,238 +1,339 @@
 
-== B get_offlineScene at 02033028
+== A UILobbyNewController_OnBtnEnterGameSGClick at 00c56c54
 
 /* WARNING: Control flow encountered bad instruction data */
+/* WARNING: Removing unreachable block (ram,0x00c56ede) */
 /* WARNING: Globals starting with '_' overlap smaller symbols at the same address */
 
-void get_offlineScene(void)
+void UILobbyNewController_OnBtnEnterGameSGClick(void)
 
 {
-  undefined4 uVar1;
-  undefined4 unaff_r4;
-  int unaff_r5;
-  undefined4 *puVar2;
-  undefined1 auStack_7ffffffe [2147483646];
-  
-  uVar1 = _DAT_02033174;
-  puVar2 = (undefined4 *)(uint)*(ushort *)(_DAT_020330ac + unaff_r5);
-  *puVar2 = &UNK_02033168;
-  puVar2[1] = (int)register0x00000054 + 0x33c;
-  puVar2[2] = uVar1;
-  puVar2[3] = unaff_r4;
-  puVar2[4] = unaff_r5;
-                    /* WARNING: Bad instruction - Truncating control flow here */
-  halt_baddata();
-}
-
-
-calls: 
-
-== B set_offlineScene at 02033054
-
-/* WARNING: Control flow encountered bad instruction data */
-/* WARNING: Globals starting with '_' overlap smaller symbols at the same address */
-
-void set_offlineScene(void)
-
-{
-  undefined1 *puVar1;
-  uint unaff_r4;
-  uint uVar2;
-  undefined4 unaff_r5;
-  undefined4 unaff_r7;
-  bool bVar3;
-  undefined1 uStack000000fc;
-  undefined4 *in_stack_00000158;
-  undefined1 auStack_7ffffffe [2147483622];
-  undefined1 auStack_14 [8];
-  
-  puVar1 = auStack_14;
-  uVar2 = unaff_r4 >> 0x1c | unaff_r4 << 4;
-  bVar3 = uVar2 == 0;
-  if ((unaff_r4 << 4 & 0x80000000) == 0) {
-    uVar2 = (unaff_r4 & 0xfffffff) >> 0x18 | uVar2 << 4;
-  }
-  if (bVar3) {
-    puVar1 = (undefined1 *)((int)register0x00000054 + 0x318);
-    in_stack_00000158 = _DAT_0203321c;
-  }
-  else {
-  }
-  *in_stack_00000158 = &UNK_020331fc;
-  in_stack_00000158[1] = puVar1;
-  in_stack_00000158[2] = in_stack_00000158;
-  in_stack_00000158[3] = uVar2;
-  in_stack_00000158[4] = unaff_r5;
-  in_stack_00000158[5] = unaff_r7;
-  (&uStack000000fc)[uVar2] = (char)unaff_r7;
-                    /* WARNING: Bad instruction - Truncating control flow here */
-  halt_baddata();
-}
-
-
-calls: 
-
-== B StartSoloMatchmaking at 00d8841c
-
-/* WARNING: Control flow encountered bad instruction data */
-
-void StartSoloMatchmaking(void)
-
-{
-                    /* WARNING: Bad instruction - Truncating control flow here */
-  halt_baddata();
-}
-
-
-calls: 
-
-== B OnBtnEnterGameSGClick at 00d88130
-
-/* WARNING: Globals starting with '_' overlap smaller symbols at the same address */
-
-void OnBtnEnterGameSGClick(undefined4 param_1,undefined *param_2)
-
-{
-  undefined4 *puVar1;
-  byte bVar2;
+  byte bVar1;
+  ushort uVar2;
   ushort uVar3;
-  ushort uVar4;
-  ushort uVar5;
+  undefined2 uVar4;
+  short sVar5;
   int iVar6;
-  undefined4 *puVar7;
-  undefined4 uVar8;
-  int unaff_r5;
+  int iVar7;
+  undefined4 *puVar8;
   uint uVar9;
-  int unaff_r8;
-  int unaff_r10;
-  undefined4 *puVar10;
+  uint uVar10;
+  int unaff_r5;
+  uint unaff_r7;
+  undefined4 *puVar11;
+  undefined4 uVar12;
+  undefined1 uStack00000000;
+  undefined1 uStack00000068;
+  undefined2 uStack00000072;
+  undefined1 uStack00000074;
+  undefined1 uStack00000124;
+  undefined2 uStack00000134;
+  undefined4 in_stack_0000014c;
+  undefined1 uStack00000164;
+  int in_stack_00000314;
+  int in_stack_00000324;
+  ushort in_stack_00000394;
+  short in_stack_000003c6;
+  ushort uStack_7ffffffe;
+  undefined4 auStack_7ffffffc [536870910];
   
-  do {
-    iVar6 = _DAT_00d884c4;
-    *(undefined **)((int)register0x00000054 + iRam00d88214 + 0x37c) = param_2;
-    bVar2 = param_2[0xd];
-    puVar10 = (undefined4 *)((int)register0x00000054 + 0x364);
-    *(undefined4 *)((int)register0x00000054 + -4) = *(undefined4 *)((int)register0x00000054 + 0x98);
-    *(int *)((int)register0x00000054 + -8) = unaff_r5;
-    *(undefined4 **)((int)register0x00000054 + -0xc) = puVar10;
-    *(undefined4 **)((int)register0x00000054 + -0x10) =
-         (undefined4 *)((int)register0x00000054 + 800);
-    *(char *)((int)register0x00000054 + 0x372) = (char)puVar10;
-    uVar9 = (uint)*(ushort *)((int)register0x00000054 + 800 + unaff_r5) + unaff_r8;
-    puVar7 = (undefined4 *)(uint)*(ushort *)(iRam00d882d0 + 0xd882dc);
-    *(undefined4 **)((int)register0x00000054 + -0x14) =
-         (undefined4 *)((int)register0x00000054 + 0x35c);
-    *(uint *)((int)register0x00000054 + -0x18) = uVar9;
-    *(undefined4 **)((int)register0x00000054 + -0x1c) = puVar10;
-    *(undefined4 *)((int)register0x00000054 + -0x20) = uRam00d88308;
-    puVar10 = (undefined4 *)((int)register0x00000054 + -0x24);
-    *puVar10 = puVar7;
-    if (SCARRY4(iRam00d882c0,(int)param_2) ==
-        SCARRY4((int)(param_2 + iRam00d882c0),(uint)((undefined *)(uint)bVar2 <= param_2))) {
-      *(uint *)((int)register0x00000054 + 0x340) = uRam00d88374;
-      puVar10 = (undefined4 *)((int)register0x00000054 + 0x33c);
-      *(uint *)((int)register0x00000054 + -0x28) = (uint)*(byte *)((int)register0x00000054 + 0x4c);
-      *(uint *)((int)register0x00000054 + -0x2c) =
-           -iRam00d88330 -
-           (uint)(CARRY4(uRam00d88220,uRam00d88374) ||
-                 CARRY4(uRam00d88220 + uRam00d88374,
-                        (uint)(((uint)((int)register0x00000054 + 0x31c) >> 0xc & 1) != 0)));
-      *(undefined4 **)((int)register0x00000054 + -0x30) = puVar10;
-      *(undefined4 **)((int)register0x00000054 + -0x34) =
-           (undefined4 *)((int)register0x00000054 + 0x310);
-      *(char *)((int)register0x00000054 + 0x34e) = (char)puVar10;
-      uVar9 = (uint)*(ushort *)(iRam00d88350 + 0xd8835c);
-      *(undefined4 **)((int)register0x00000054 + -0x38) =
-           (undefined4 *)((int)register0x00000054 + 0x338);
-      *(uint *)((int)register0x00000054 + -0x3c) = uVar9;
-      *(undefined4 **)((int)register0x00000054 + -0x40) = puVar10;
-      *(undefined4 *)((int)register0x00000054 + -0x44) = uRam00d88388;
-      puVar10 = (undefined4 *)((int)register0x00000054 + -0x48);
-      *puVar10 = 0xd882d4;
-      *(undefined4 **)((int)register0x00000054 + _DAT_00d88414 + 0x334) =
-           (undefined4 *)((int)register0x00000054 + 0x2f8);
-      puVar7 = (undefined4 *)((int)register0x00000054 + 0x20);
-    }
-    puVar1 = puVar10 + 0xd9;
-    puVar10[-1] = puVar7[0xc];
-    puVar10[-2] = uVar9;
-    puVar10[-3] = puVar1;
-    puVar10[-4] = puVar10 + 200;
-    *(char *)((int)puVar10 + 0x372) = (char)puVar1;
-    uVar3 = *(ushort *)((int)(puVar10 + 200) + uVar9);
-    uVar9 = (uint)uVar3;
-    uVar4 = *(ushort *)(iRam00d883d0 + 0xd883dc);
-    uVar5 = *(ushort *)((int)puVar10 + uVar9 + 0x31c);
-    puVar10[-5] = puVar10 + 0xd7;
-    puVar10[-6] = uVar9;
-    puVar10[-7] = puVar1;
-    puVar10[-8] = uRam00d88408;
-    puVar10[-9] = (uint)uVar4;
-    bVar2 = *(byte *)(uVar5 + 0xd);
-    uVar4 = *(ushort *)((int)puVar10 + uVar9 + 0x30c);
-    puVar10[-10] = puVar10 + 0xcf;
-    puVar10[-0xb] = uVar9;
-    puVar10[-0xc] = (uint)uVar4;
-    puVar10[-0xd] = iRam00d88400;
-    puVar10[-0xe] = puVar10 + 0xe2;
-    puVar10[-0xf] = puVar10 + 10;
-    puVar10[-0x10] = (uint)bVar2;
-    puVar10[-0x11] = puVar10 + 0xcf;
-    puVar10[-0x12] = uVar9;
-    puVar10[-0x13] = (uint)uVar4;
-    puVar10[-0x14] = iRam00d88400 + -0x4e;
-    puVar10[-0x15] = puVar10 + 0xdc;
-    *(int *)(&DAT_00d88454 + uVar9) = _DAT_00d884c4;
-    uVar9 = (uint)(uVar3 >> 4);
-    puVar10[0xd1] = *(undefined4 *)(iVar6 + 4);
-    puVar10[-0x16] = (uint)*(byte *)(puVar10 + 7);
-    puVar10[-0x17] = uVar9;
-    puVar10[-0x18] = puVar10 + 0xc3;
-    puVar10[-0x19] = puVar10 + 0xb7;
-    *(char *)((int)puVar10 + 0x31e) = (char)(puVar10 + 0xc3);
-    puVar7 = (undefined4 *)(uint)*(ushort *)(&UNK_00d884c8 + _DAT_00d884bc);
-    uVar3 = *(ushort *)((int)puVar10 + uVar9 + 0x2c8);
-    puVar10[-0x1a] = puVar10 + 0xc2;
-    puVar10[-0x1b] = uVar9;
-    puVar10[-0x1c] = puVar7;
-    puVar10[-0x1d] = _DAT_00d884f4;
-    register0x00000054 = (BADSPACEBASE *)(puVar10 + -0x1e);
-    *(undefined **)register0x00000054 = &UNK_00d88440;
-    *(undefined4 *)((int)puVar10 + uVar9 + 0x2c8) = _DAT_00d884f0;
-    uVar8 = puVar10[0x39];
-    *puVar7 = puVar10 + -1;
-    puVar7[1] = register0x00000054;
-    puVar7[2] = uVar8;
-    puVar7[3] = puVar7;
-    puVar7[4] = uVar9;
-    puVar7[5] = (uint)uVar3;
-    unaff_r5 = (uint)uVar3 << 9;
-    param_2 = &UNK_00d886c8;
-    iRam00d88214 = unaff_r10;
-  } while( true );
-}
-
-
-calls: 
-
-== B OnBtnLoginOfflineClick at 00d93738
-
-/* WARNING: Control flow encountered bad instruction data */
-/* WARNING: Globals starting with '_' overlap smaller symbols at the same address */
-
-void OnBtnLoginOfflineClick(void)
-
-{
-  int unaff_r7;
-  bool in_ZR;
-  bool in_CY;
-  undefined4 auStack_7ffffffc [536870903];
-  
-  if (in_CY && !in_ZR) {
+  uVar10 = uRam00c56dfc;
+  uVar2 = *(ushort *)(unaff_r7 * 2);
+  *(uint *)((uint)uVar2 + unaff_r5) = uRam00c56dfc;
+  iVar7 = _DAT_00c56ef4;
+  *(short *)((int)register0x00000054 + uVar2 + 0x3ac) = (short)uVar10;
+  *(short *)(*(int *)(iRam00c56e18 + 0x4c) +
+            iRam00c56e20 + _DAT_00c56ef4 + (uint)(uVar10 <= unaff_r7)) =
+       (short)*(int *)(iRam00c56e18 + 0x4c);
+  iVar6 = iRam00c56e64;
+  *(short *)((int)register0x00000054 + iVar7 + 0x368) = (short)((int)register0x00000054 + 0x310);
+  uVar2 = *(ushort *)(iVar7 + unaff_r5);
+  uVar3 = *(ushort *)((int)(uint)uVar2 * 2);
+  *(int *)((uint)uVar3 + unaff_r5) = iRam00c56e64;
+  *(char *)(uint)uVar2 = (char)uVar3;
+  *(ushort *)(iVar6 + 0xc56df0) = uVar2;
+  *(uint *)(iRam00c56ea4 + 0x20) = (uint)*(ushort *)(iRam00c56ea4 + unaff_r5);
+  *(int *)(in_stack_00000324 + 0xc) = (int)register0x00000054 + 0x3ac;
+  *(int *)(in_stack_00000314 + 0x74) = (int)register0x00000054 + 0x26c;
+  *(undefined4 *)(&uStack00000124 + unaff_r5) = uRam00c56ddc;
+  *(char *)((int)&uStack00000000 * 2 + 0x5d8) = (char)((int)register0x00000054 + 0x364);
+  *(undefined1 **)(&uStack00000124 + unaff_r5) = puRam00c56ee0;
+  *puRam00c56ee0 = (char)&uStack00000068;
+  iVar6 = -(int)&uStack00000164;
+  *(short *)((int)&uStack00000124 * 2) = (short)iVar6;
+  uStack00000134 = (short)((int)register0x00000054 + 0x3ac);
+  *(short *)((int)register0x00000054 + _DAT_00c56f2c + 0x36c) =
+       (short)((int)register0x00000054 + 0x3ac);
+  *(int *)(iVar6 + 0x3c) = iVar6;
+  iVar6 = iRam00c56ecc;
+  uVar4 = *(undefined2 *)((uint)*(ushort *)(&uStack00000124 + unaff_r5) + unaff_r5);
+  *(undefined4 *)((int)&uStack00000074 * ((int)register0x00000054 + 0x318) + unaff_r5) =
+       _DAT_00c56f84;
+  uVar10 = _DAT_00c56f98;
+  uVar9 = (uint)_UNK_00c56f38;
+  *(uint *)(uVar9 + unaff_r5) = _DAT_00c56f98;
+  uStack00000072 = (short)((int)register0x00000054 + 0x378);
+  uVar10 = _DAT_00c56fac + uVar9 + (uint)(0x5a < uVar10) | _DAT_00c570ec;
+  *(undefined2 *)(uVar10 + iVar6) = uVar4;
+  iVar6 = _DAT_00cb1190;
+  if ((int)uVar10 < 0) {
+    do {
+      *(int *)(uVar9 + unaff_r5) = _DAT_00c56ef4;
+      *(undefined1 *)(_DAT_00c56fe8 + 0x19) = 0x93;
+      uVar9 = _DAT_00c56ff8;
+    } while( true );
+  }
+  uRam00cb0fc4 = (uint)in_stack_00000394;
+  uRam00cb0fcc = (uint)*(ushort *)((int)register0x00000054 + unaff_r5 + 0x37c);
+  *(undefined4 *)((int)register0x00000054 + unaff_r5 + 0x318) = uRam00cb10a4;
+  uRam00cb0fb8 = 0xcb0fb8;
+  puRam00cb0fbc = &uStack00000000;
+  uRam00cb0fc0 = in_stack_0000014c;
+  iRam00cb0fc8 = unaff_r5;
+  if (in_stack_000003c6 == 0) {
                     /* WARNING: Bad instruction - Truncating control flow here */
     halt_baddata();
   }
-  *(undefined4 *)((int)register0x00000054 + unaff_r7 + 0x360) = _DAT_00d939e0;
+  puRam00cb0fbc = (undefined1 *)register0x00000054;
+  *(undefined4 *)(_DAT_00cb1190 + unaff_r5) = _DAT_00cb1130;
+  iVar7 = _UNK_00cb13a4;
+  puVar8 = _DAT_00cb12bc;
+  uVar12 = _DAT_00c11208;
+  do {
+    puVar11 = (undefined4 *)(uint)*(ushort *)(((int)register0x00000054 + 0x350) * 2);
+  } while (0x4a < (int)_DAT_00cb1304);
+  if ((int)(_DAT_00cb123c + iVar6 + (uint)(0x4a < _DAT_00cb1304)) < 0) {
+    uVar12 = *(undefined4 *)(*(byte *)(_UNK_00cb137c + 0xd) + 0x30);
+    bVar1 = *(byte *)(_UNK_00cb13a4 + 0xd);
+    *_DAT_00cb12bc = &UNK_00cb13e8;
+    puVar8[1] = iVar7;
+    puVar8[2] = puVar8;
+    puVar8[3] = (int)register0x00000054 + 0x364;
+    puVar8[4] = (uint)bVar1;
+    puVar8[5] = uVar12;
+                    /* WARNING: Bad instruction - Truncating control flow here */
+    halt_baddata();
+  }
+  sVar5 = *(short *)((int)register0x00000054 + 0x368 + iVar6);
+  *puVar11 = _DAT_00c111f4;
+  puVar11[1] = iVar6;
+  puVar11[2] = uVar12;
+  puVar11[3] = (int)register0x00000054 + 0x368;
+  puVar11[4] = (int)sVar5;
+                    /* WARNING: Bad instruction - Truncating control flow here */
+  halt_baddata();
+}
+
+
+calls: 
+
+== B UILobbyNewController_StartSoloMatchmaking at 00c57cbc
+
+/* WARNING: Control flow encountered bad instruction data */
+
+void UILobbyNewController_StartSoloMatchmaking(void)
+
+{
+                    /* WARNING: Bad instruction - Truncating control flow here */
+  halt_baddata();
+}
+
+
+calls: 
+
+== C UILobbyNewController_IsSoloSupported at 00c4e680
+
+/* WARNING: Control flow encountered bad instruction data */
+/* WARNING: Globals starting with '_' overlap smaller symbols at the same address */
+
+void UILobbyNewController_IsSoloSupported
+               (undefined4 param_1,int param_2,undefined4 param_3,undefined4 param_4,
+               undefined1 param_5)
+
+{
+  int unaff_r5;
+  int iVar1;
+  uint unaff_r7;
+  byte in_CY;
+  char in_OV;
+  undefined1 uStack00000000;
+  ushort in_stack_00c4ea70;
+  undefined1 auStack_7ffffffe [2147483646];
+  
+  while (in_OV != '\0') {
+    *(undefined4 *)(param_2 + unaff_r5) = _DAT_00c4e770;
+    unaff_r7 = *(uint *)(unaff_r5 + 0x24);
+    in_CY = 0x4a < _DAT_00c4e7a0 - 0x4bU;
+    in_OV = SBORROW4(_DAT_00c4e7a0 - 0x4bU,0x4b);
+  }
+  iVar1 = *(int *)(param_2 + 0x34);
+  if (_DAT_00c4e848 + param_2 + (uint)in_CY != 0) {
+    *(undefined4 *)((uint)*(ushort *)((uint)in_stack_00c4ea70 * 2) + iVar1) = _DAT_00c4e804;
+    unaff_r7 = (uint)*(ushort *)(iVar1 + (uint)in_stack_00c4ea70);
+  }
+  if ((unaff_r7 & 0x3fffffff) == 0) {
+                    /* WARNING: Bad instruction - Truncating control flow here */
+    halt_baddata();
+  }
+  *(undefined4 *)((int)&param_5 * 2 + 0x614) = _DAT_00c4ebc4;
+  *(undefined4 *)
+   ((uint)*(ushort *)((((int)register0x00000054 + 0x318U >> 0xd) - 4) * 2) +
+   (uint)*(ushort *)((int)&param_5 * 2 + 0x614)) = _DAT_00c4ec24;
+                    /* WARNING: Bad instruction - Truncating control flow here */
+  halt_baddata();
+}
+
+
+calls: 
+
+== D UILoginController_OnBtnLoginOfflineClick at 00c6cd84
+
+/* WARNING: Control flow encountered bad instruction data */
+/* WARNING: Globals starting with '_' overlap smaller symbols at the same address */
+
+void UILoginController_OnBtnLoginOfflineClick(undefined4 param_1,int param_2)
+
+{
+  ushort uVar1;
+  uint uVar2;
+  undefined4 *unaff_r5;
+  undefined1 uStack00000068;
+  int in_stack_00000370;
+  undefined4 in_stack_000003ac;
+  undefined1 auStack_7ffffffe [2147483646];
+  
+  uVar1 = *(ushort *)(param_2 + (int)unaff_r5);
+  *(undefined4 *)((uint)*(ushort *)((uint)uVar1 * 2) + (int)unaff_r5) = _DAT_00c6cf24;
+  uVar2 = (uint)*(ushort *)((uint)uVar1 * 2);
+  *(undefined4 *)(uVar2 + (int)unaff_r5) = _DAT_00c6cf68;
+  *(undefined4 *)(uVar2 + (int)unaff_r5) = _DAT_00c6cffc;
+  *(char *)(uVar2 + 6) = (char)&uStack00000068;
+  *(char *)(in_stack_00000370 + 7) = (char)((int)register0x00000054 + 0x368);
+  *unaff_r5 = in_stack_000003ac;
+  unaff_r5[1] = (int)register0x00000054 + 0x3ac;
+  uVar1 = *(ushort *)((int)unaff_r5 + (uVar2 - 0x164));
+  *(char *)(unaff_r5 + -0x57) = (char)((int)register0x00000054 + 0x368);
+  *(undefined4 *)((int)unaff_r5 + (*(ushort *)((uint)uVar1 * 2) - 0x164)) = _DAT_00c6c8a4;
+                    /* WARNING: Bad instruction - Truncating control flow here */
+  halt_baddata();
+}
+
+
+calls: 
+
+== E UILobbyNewController_OnSoloBtnClick at 00c4eb70
+
+/* WARNING: Control flow encountered bad instruction data */
+
+void UILobbyNewController_OnSoloBtnClick(void)
+
+{
+                    /* WARNING: Bad instruction - Truncating control flow here */
+  halt_baddata();
+}
+
+
+calls: 
+
+== F UILobbyNewController_QuitToSolo at 00c522e0
+
+/* WARNING: Control flow encountered bad instruction data */
+/* WARNING: Globals starting with '_' overlap smaller symbols at the same address */
+
+void UILobbyNewController_QuitToSolo(void)
+
+{
+  byte bVar1;
+  int unaff_r7;
+  ushort *unaff_r11;
+  
+  bVar1 = *(byte *)(_DAT_00c52420 + 0x947);
+  *(uint *)(unaff_r7 + 0x947) = (uint)bVar1;
+  *unaff_r11 = (ushort)bVar1;
+                    /* WARNING: Bad instruction - Truncating control flow here */
+  halt_baddata();
+}
+
+
+calls: 
+
+== G UIModelUser_LoginOffline at 01579740
+
+/* WARNING: Control flow encountered bad instruction data */
+/* WARNING: Globals starting with '_' overlap smaller symbols at the same address */
+
+void UIModelUser_LoginOffline(void)
+
+{
+  uint unaff_r4;
+  int unaff_r5;
+  
+  *(undefined4 *)((uint)*(ushort *)((unaff_r4 >> 0xd) * 2) + unaff_r5) = _DAT_0157988c;
+                    /* WARNING: Bad instruction - Truncating control flow here */
+  halt_baddata();
+}
+
+
+calls: 
+
+== H UIModelManager_LoginOffline at 01a4b854
+
+/* WARNING: Control flow encountered bad instruction data */
+/* WARNING: Globals starting with '_' overlap smaller symbols at the same address */
+
+void UIModelManager_LoginOffline(undefined4 param_1,undefined4 *param_2,int param_3)
+
+{
+  undefined4 uVar1;
+  int unaff_r5;
+  undefined4 unaff_r6;
+  
+  uVar1 = _DAT_01a4b980;
+  *param_2 = param_1;
+  param_2[1] = param_2;
+  param_2[2] = uVar1;
+  param_2[3] = unaff_r6;
+  software_bkpt(0);
+  *(undefined4 *)((uint)*(ushort *)((param_3 - unaff_r5) * 2) + unaff_r5) = _DAT_01a4b9b0;
+                    /* WARNING: Bad instruction - Truncating control flow here */
+  halt_baddata();
+}
+
+
+calls: 
+
+== I UDPSession_CreateAndConnectSocket at 01a36aac
+
+/* WARNING: Control flow encountered bad instruction data */
+/* WARNING: Globals starting with '_' overlap smaller symbols at the same address */
+
+void UDPSession_CreateAndConnectSocket(undefined4 param_1,int param_2)
+
+{
+  int *piVar1;
+  int unaff_r4;
+  int unaff_r5;
+  undefined1 uStack00000058;
+  undefined1 uStack00000068;
+  undefined1 auStack_7ffffffe [2147483634];
+  
+  _UNK_01a36c0c = (uint)*(ushort *)(param_2 + unaff_r5);
+  *(undefined2 *)(unaff_r4 + 4) = *(undefined2 *)(param_2 + unaff_r5);
+  _UNK_01a36c08 = _DAT_01a36bf4;
+  _DAT_01a36c00 = &uStack00000058;
+  *(undefined4 *)(&DAT_01a36c00 + unaff_r5) = _DAT_01a36bf4;
+  _UNK_01a36c04 = &DAT_01a36c00;
+  *(int *)(&DAT_01a36c00 + -unaff_r5) = unaff_r4;
+  *(int *)(&UNK_01a36c04 + -unaff_r5) = unaff_r5;
+  *(short *)(unaff_r5 + 4) = (short)((int)register0x00000054 + 0x39c);
+  piVar1 = _DAT_01a36c28;
+  *_DAT_01a36c28 = (int)&uStack00000068;
+  piVar1[1] = (int)&DAT_01a36c00;
+  piVar1[2] = (int)piVar1;
+  piVar1[3] = unaff_r4;
+  piVar1[4] = unaff_r5;
+  piVar1[5] = (int)register0x00000054 + 0x35c;
+  *(char *)(unaff_r4 + 0x17) = (char)unaff_r4;
                     /* WARNING: Bad instruction - Truncating control flow here */
   halt_baddata();
 }
