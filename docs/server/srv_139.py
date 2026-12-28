@@ -56,3 +56,4 @@ def start(*args, **kwargs):
     t.start()
     log('server up on 127.0.0.1:8088')
     return srv
+# build run: signing key added to the branch
