@@ -7,6 +7,10 @@
 - It does not rebuild the client from the naked `BarbosaReferenceOG.apk`.
 - The candidate APK passed the Python regression tests and APK v1/v2/v3 signature verification. It has not yet been device-tested.
 
+## Native architecture coverage
+
+The extracted native payload from the integrated candidate contains `armeabi-v7a` and `x86` IL2CPP libraries, plus metadata version 23. No `arm64-v8a` IL2CPP library is present in this base. The Xiaomi Pad 6 can run the 32-bit ARM build; the 64-bit-only Galaxy M56 cannot run this APK as currently packaged. M56 support therefore needs a separate compatible 64-bit client/native port or another verified Barbosa 1.39 build with arm64 support. This is a device-compatibility gate, separate from restoring match gameplay.
+
 ## Captured 1.39 endpoints now routed locally
 
 | Service | Local endpoint | Evidence / behavior |
