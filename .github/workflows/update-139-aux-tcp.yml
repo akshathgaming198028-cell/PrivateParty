@@ -1,4 +1,4 @@
-name: Build incremental Legendary 1.39 auxiliary TCP candidate
+name: Build incremental Legendary 1.39 local match candidate
 
 on:
   push:
@@ -71,7 +71,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: legendary-barbosa-139-aux-tcp-candidate
+          name: legendary-barbosa-139-local-match-candidate
           path: Barbosa139-aux-tcp-candidate.apk
           if-no-files-found: error
           retention-days: 30
