@@ -1,9 +1,10 @@
 # Local 1.39 server (runs on the phone).
 # HTTP: serves the real Barbosa replies by request path (login data is overridden to the local TCP address).
+# JSON endpoints (version check, token inspect, guest grant) are served as application/json, as the real server does.
+# Expired tokens in the captured replies get their expiry pushed into the future (same length, so nothing else shifts).
 # TCP 127.0.0.1:10701: replays the captured lobby conversation in order.
 # Logging: written to the game's own external folder (no permission needed) and to Download (if allowed).
-# Binding: reuses the port and retries, in case a previous server process still holds it.
-import base64, http.server, json, os, socket, struct, threading, time, traceback, zlib
+import base64, http.server, json, os, re, socket, struct, threading, time, traceback, zlib
 
 from replies_data import DATA as REPLIES, LOGIN_DATA_B64, TCP_CONV_B64
 
@@ -26,6 +27,31 @@ def log(msg):
 
 log('srv139 module loaded')
 
+JSON_CT = 'application/json; charset=utf-8'
+CONTENT_TYPE = {
+    '/live/ver.php': JSON_CT,
+    '/oauth/token/inspect': JSON_CT,
+    '/oauth/guest/token/grant': JSON_CT,
+}
+
+def fix_jwt_exp(body):
+    """push the expiry of the token inside a reply into the future, keeping the length identical"""
+    m = re.search(rb'eyJ[A-Za-z0-9_\-]+\.([A-Za-z0-9_\-]+)\.', body)
+    if not m:
+        return body
+    seg = m.group(1)
+    try:
+        payload = base64.urlsafe_b64decode(seg + b'=' * (-len(seg) % 4))
+    except Exception:
+        return body
+    new = re.sub(rb'"exp":\d{10}', b'"exp":4102444800', payload)
+    if new == payload:
+        return body
+    enc = base64.urlsafe_b64encode(new).rstrip(b'=')
+    if len(enc) != len(seg):
+        return body
+    return body[:m.start(1)] + enc + body[m.end(1):]
+
 BY_PATH = {}
 for key, v in REPLIES.items():
     path = key.split(' ', 1)[1]
@@ -34,8 +60,9 @@ for key, v in REPLIES.items():
         # the APK is 1.39.0; the version reply must match it (the download-error check)
         body = body.replace(b'"1.39.5"', b'"1.39.0"')
     if path == '/oauth/token/inspect':
-        # the captured token expired; keep the same length and push the expiry far into the future
         body = body.replace(b'"expiry_time":1798376207', b'"expiry_time":4102444800')
+    if path == '/MajorLogin':
+        body = fix_jwt_exp(body)
     BY_PATH.setdefault(path, body)
 # the game's server address: point it at this phone's TCP lobby
 BY_PATH['/GetLoginData'] = base64.b64decode(LOGIN_DATA_B64)
@@ -43,9 +70,9 @@ BY_PATH['/GetLoginData'] = base64.b64decode(LOGIN_DATA_B64)
 CONV = json.loads(zlib.decompress(base64.b64decode(TCP_CONV_B64)).decode())
 
 class H(http.server.BaseHTTPRequestHandler):
-    def _reply(self, body, code=200):
+    def _reply(self, body, code=200, ctype='application/octet-stream'):
         self.send_response(code)
-        self.send_header('Content-Type', 'application/octet-stream')
+        self.send_header('Content-Type', ctype)
         self.send_header('Content-Length', str(len(body)))
         self.end_headers()
         if body:
@@ -62,7 +89,7 @@ class H(http.server.BaseHTTPRequestHandler):
             self._reply(b'')
         else:
             log('HTTP OK %s %s (%d bytes)' % (self.command, path, len(body)))
-            self._reply(body)
+            self._reply(body, ctype=CONTENT_TYPE.get(path, 'application/octet-stream'))
 
     do_GET = _handle
     do_POST = _handle
