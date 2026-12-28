@@ -1,16 +1,17 @@
 # Local 1.39 reply server (runs on the phone). Serves the real Barbosa replies by request path.
-# Replies come from replies.json (captured 200 responses). Unknown paths are logged and get 200 empty.
-import json, http.server, threading, base64, os, sys
+# Replies come from replies_data.DATA (generated from docs/server/replies.json at build time).
+# Unknown paths are logged and get 200 empty.
+import http.server, threading, base64
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-LOG = os.environ.get('SRV_LOG', '/sdcard/Download/srv139.log')
-REPLIES = json.load(open(os.path.join(HERE, 'replies.json')))
+from replies_data import DATA as REPLIES
+
+LOG = '/sdcard/Download/srv139.log'
 BY_PATH = {}
 for key, v in REPLIES.items():
     path = key.split(' ', 1)[1]
     body = base64.b64decode(v['b64'])
     if path == '/live/ver.php':
-        # the APK is 1.39.0; the server reply must match it (the download-error check)
+        # the APK is 1.39.0; the version reply must match it (the download-error check)
         body = body.replace(b'"1.39.5"', b'"1.39.0"')
     BY_PATH.setdefault(path, body)
 
@@ -48,13 +49,10 @@ class H(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
-def start():
+def start(*args, **kwargs):
+    # the boot provider passes an argument; accept anything
     srv = http.server.ThreadingHTTPServer(('127.0.0.1', 8088), H)
     t = threading.Thread(target=srv.serve_forever, daemon=True)
     t.start()
     log('server up on 127.0.0.1:8088')
     return srv
-
-if __name__ == '__main__':
-    start()
-    threading.Event().wait()
