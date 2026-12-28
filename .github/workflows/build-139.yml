@@ -32,14 +32,18 @@ jobs:
           gh release download work -p "Alpha-1.0.4-lobby-offline-v1.apk" -R "${{ github.repository }}" --clobber
           ls -la BarbosaReferenceOG.apk Alpha-1.0.4-lobby-offline-v1.apk
 
-      - name: Add SrvBootProvider to the manifest
+      - name: Add SrvBootProvider to the manifest (rebuild with the SDK's aapt2)
         id: manifest
         run: |
           set -e
           apktool d -s -f -o dec BarbosaReferenceOG.apk
           sed -i 's#</application>#<provider android:name="com.dts.freefire.srv.SrvBootProvider" android:authorities="com.dts.freefireth.srv" android:exported="true"/></application>#' dec/AndroidManifest.xml
           grep -c SrvBootProvider dec/AndroidManifest.xml
-          apktool b dec -o step2.apk
+          AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -1)
+          echo "aapt2: $AAPT2"
+          test -n "$AAPT2"
+          "$AAPT2" version
+          apktool b dec --use-aapt2 -o step2.apk
 
       - name: Generate the reply data module and the game config
         id: prep
@@ -96,7 +100,7 @@ jobs:
             echo "job status: ${{ job.status }}"
             echo "tools: ${{ steps.tools.outcome }}"
             echo "download: ${{ steps.download.outcome }}"
-            echo "manifest (apktool decode + rebuild): ${{ steps.manifest.outcome }}"
+            echo "manifest (apktool decode + aapt2 rebuild): ${{ steps.manifest.outcome }}"
             echo "prep (replies module + config): ${{ steps.prep.outcome }}"
             echo "transplant: ${{ steps.transplant.outcome }}"
             echo "sign: ${{ steps.sign.outcome }}"
