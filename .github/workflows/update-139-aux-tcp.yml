@@ -1,0 +1,77 @@
+name: Build incremental Legendary 1.39 auxiliary TCP candidate
+
+on:
+  push:
+    branches:
+      - feature/legendary-139-aux-tcp
+    paths:
+      - ".github/workflows/update-139-aux-tcp.yml"
+      - "docs/server/srv_139.py"
+      - "tools/update_embedded_server.py"
+      - "tools/test_srv139_aux_tcp.py"
+      - "tools/test_update_embedded_server.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install APK signing tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q apksigner zipalign
+
+      - name: Syntax and protocol regression tests
+        run: |
+          set -euo pipefail
+          python3 -m py_compile docs/server/srv_139.py tools/update_embedded_server.py
+          python3 tools/test_srv139_aux_tcp.py
+          python3 tools/test_update_embedded_server.py
+
+      - name: Download the existing integrated Barbosa build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir -p input
+          gh release download build139 --pattern "Barbosa139-srv.apk" --dir input --repo "$GH_REPO"
+          ls -lh input/Barbosa139-srv.apk
+
+      - name: Incrementally replace only the embedded server module
+        run: |
+          set -euo pipefail
+          python3 tools/update_embedded_server.py \
+            --base input/Barbosa139-srv.apk \
+            --server docs/server/srv_139.py \
+            --output candidate-unsigned.apk
+          sha256sum input/Barbosa139-srv.apk candidate-unsigned.apk
+
+      - name: Align and sign candidate APK
+        run: |
+          set -euo pipefail
+          zipalign -f 4 candidate-unsigned.apk candidate-aligned.apk
+          base64 -d tools/ci-debug.keystore.b64 > ci-debug.keystore
+          apksigner sign \
+            --ks ci-debug.keystore \
+            --ks-key-alias androiddebugkey \
+            --ks-pass pass:android \
+            --key-pass pass:android \
+            --out Barbosa139-aux-tcp-candidate.apk \
+            candidate-aligned.apk
+          apksigner verify --verbose Barbosa139-aux-tcp-candidate.apk
+          sha256sum Barbosa139-aux-tcp-candidate.apk
+          ls -lh Barbosa139-aux-tcp-candidate.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: legendary-barbosa-139-aux-tcp-candidate
+          path: Barbosa139-aux-tcp-candidate.apk
+          if-no-files-found: error
+          retention-days: 30
