@@ -168,7 +168,7 @@ def rewrite_nested_proto_string(data, old_value, new_value, depth=0):
 def rewrite_tcp_reply_server_addr(reply_hex):
     packet = bytes.fromhex(reply_hex)
     # Captured server notification framing: command, region, 24-bit body length.
-    if len(packet) < 5 or packet[0:2] != b'\\x03\\x00':
+    if len(packet) < 5 or packet[0:2] != b'\x03\x00':
         return reply_hex, False
     body_length = int.from_bytes(packet[2:5], 'big')
     if body_length != len(packet) - 5:
@@ -201,13 +201,13 @@ UDP_ACK = bytes.fromhex('6c65000200000600000000000000')
 UDP_WELCOME = (
     bytes.fromhex('6c1a01010000000000001c0013000000')
     + b'mk-c298c81c5e61db0e'
-    + b'\\x00' * 5
+    + b'\x00' * 5
 )
 
 
 def process_udp_packet(data):
     """Handle only the captured 1.39 UDP hello/heartbeat at this stage."""
-    if len(data) == 28 and data[2:4] == b'\\x01\\x01':
+    if len(data) == 28 and data[2:4] == b'\x01\x01':
         return [UDP_ACK, UDP_WELCOME], 'UDP HELLO -> ACK + WELCOME'
     if len(data) == 12:
         return [data], 'UDP heartbeat -> echo'
