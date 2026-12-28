@@ -1,19 +1,30 @@
 # Local 1.39 server (runs on the phone).
 # HTTP: serves the real Barbosa replies by request path (login data is overridden to the local TCP address).
-# TCP 127.0.0.1:10701: replays the captured lobby conversation in order (request -> the server frames that followed it).
+# TCP 127.0.0.1:10701: replays the captured lobby conversation in order.
+# Logging: written to the game's own external folder (no permission needed) and to Download (if allowed).
 # Data comes from replies_data.py, generated at build time.
-import base64, http.server, socket, struct, threading, zlib
+import base64, http.server, os, socket, struct, threading, traceback, zlib, json
 
 from replies_data import DATA as REPLIES, LOGIN_DATA_B64, TCP_CONV_B64
 
-LOG = '/sdcard/Download/srv139.log'
+LOG_PATHS = [
+    '/sdcard/Android/data/com.dts.freefireth/files/srv139.log',
+    '/sdcard/Download/srv139.log',
+]
 
 def log(msg):
-    try:
-        with open(LOG, 'a') as f:
-            f.write(msg + '\n')
-    except Exception:
-        pass
+    line = msg + '\n'
+    for p in LOG_PATHS:
+        try:
+            d = os.path.dirname(p)
+            if not os.path.isdir(d):
+                os.makedirs(d)
+            with open(p, 'a') as f:
+                f.write(line)
+        except Exception:
+            pass
+
+log('srv139 module loaded')
 
 BY_PATH = {}
 for key, v in REPLIES.items():
@@ -26,7 +37,7 @@ for key, v in REPLIES.items():
 # the game's server address: point it at this phone's TCP lobby
 BY_PATH['/GetLoginData'] = base64.b64decode(LOGIN_DATA_B64)
 
-CONV = __import__('json').loads(zlib.decompress(base64.b64decode(TCP_CONV_B64)).decode())
+CONV = json.loads(zlib.decompress(base64.b64decode(TCP_CONV_B64)).decode())
 
 class H(http.server.BaseHTTPRequestHandler):
     def _reply(self, body, code=200):
@@ -88,19 +99,26 @@ def tcp_conn(conn):
         conn.close()
 
 def tcp_serve():
-    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    s.bind(('127.0.0.1', 10701))
-    s.listen(5)
-    log('TCP listening 127.0.0.1:10701')
-    while True:
-        c, _ = s.accept()
-        threading.Thread(target=tcp_conn, args=(c,), daemon=True).start()
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        s.bind(('127.0.0.1', 10701))
+        s.listen(5)
+        log('TCP listening 127.0.0.1:10701')
+        while True:
+            c, _ = s.accept()
+            threading.Thread(target=tcp_conn, args=(c,), daemon=True).start()
+    except Exception:
+        log('TCP server failed: ' + traceback.format_exc())
 
 def start(*args, **kwargs):
-    # the boot provider passes an argument; accept anything
-    srv = http.server.ThreadingHTTPServer(('127.0.0.1', 8088), H)
-    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    log('start() called, args=%d' % len(args))
+    try:
+        srv = http.server.ThreadingHTTPServer(('127.0.0.1', 8088), H)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        log('HTTP listening 127.0.0.1:8088')
+    except Exception:
+        log('HTTP server failed: ' + traceback.format_exc())
+        srv = None
     threading.Thread(target=tcp_serve, daemon=True).start()
-    log('server up: HTTP 127.0.0.1:8088, TCP 127.0.0.1:10701')
     return srv
