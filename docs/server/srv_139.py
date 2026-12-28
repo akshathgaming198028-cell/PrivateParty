@@ -5,7 +5,7 @@
 # UDP 127.0.0.1:10112: local match hello/heartbeat; encrypted match commands are logged for protocol work.
 # Logging: written to the game's own external folder (no permission needed) and to Download (if allowed).
 # Data comes from replies_data.py, generated at build time.
-import base64, http.server, os, socket, struct, threading, traceback, zlib, json
+import base64, http.server, os, socket, struct, threading, time, traceback, zlib, json
 
 from replies_data import DATA as REPLIES, LOGIN_DATA_B64, TCP_CONV_B64
 
@@ -410,151 +410,217 @@ def process_udp_packet(data):
     return [], 'UDP cmd=%d plaintext_len=%d' % (cmd, len(packet['payload']))
 
 
+def decode_capture_stream(encoded, expected_count=None):
+    raw = zlib.decompress(base64.b64decode(encoded))
+    stream = []
+    pos = 0
+    while pos < len(raw):
+        if pos + 6 > len(raw):
+            raise ValueError('truncated UDP stream record')
+        delta_ms, packet_len = struct.unpack_from('<IH', raw, pos)
+        pos += 6
+        packet = raw[pos:pos + packet_len]
+        if len(packet) != packet_len:
+            raise ValueError('truncated UDP stream packet')
+        pos += packet_len
+        stream.append((delta_ms, packet))
+    if expected_count is not None and len(stream) != expected_count:
+        raise ValueError('UDP stream count mismatch')
+    return stream
+
+
+try:
+    from udp_capture_data import (
+        WAIT_WELCOME_HEX, BATTLE_WELCOME_HEX,
+        WAIT_STREAM_B64, BATTLE_STREAM_B64,
+        WAIT_STREAM_COUNT, BATTLE_STREAM_COUNT,
+    )
+    UDP_WAIT_WELCOME = bytes.fromhex(WAIT_WELCOME_HEX)
+    UDP_BATTLE_WELCOME = bytes.fromhex(BATTLE_WELCOME_HEX)
+    UDP_WAIT_STREAM = decode_capture_stream(WAIT_STREAM_B64, WAIT_STREAM_COUNT)
+    UDP_BATTLE_STREAM = decode_capture_stream(BATTLE_STREAM_B64, BATTLE_STREAM_COUNT)
+    log('loaded captured UDP streams: waiting=%d packets, battle=%d packets' % (
+        len(UDP_WAIT_STREAM), len(UDP_BATTLE_STREAM)
+    ))
+except Exception as _udp_capture_error:
+    UDP_WAIT_WELCOME = UDP_WELCOME
+    UDP_BATTLE_WELCOME = UDP_WELCOME
+    UDP_WAIT_STREAM = []
+    UDP_BATTLE_STREAM = []
+    log('captured UDP streams unavailable: %s' % _udp_capture_error)
+
+
+def _udp_replay_header(packet):
+    if len(packet) < 12 or packet[2] not in (2, 5):
+        return None
+    return {
+        'send_option': packet[2],
+        'cmd': int.from_bytes(packet[3:5], 'little'),
+        'sequence_id': int.from_bytes(packet[5:7], 'little'),
+    }
+
+
+def _mark_udp_acks(session, payload):
+    if len(payload) != 6:
+        return 0
+    ack_base = int.from_bytes(payload[0:2], 'little')
+    ack_mask = int.from_bytes(payload[2:6], 'little')
+    removed = 0
+    with session['lock']:
+        for sequence_id in list(session['pending']):
+            delta = (sequence_id - ack_base) & 0xffff
+            if delta < 32 and ((ack_mask >> delta) & 1):
+                del session['pending'][sequence_id]
+                removed += 1
+    return removed
+
+
+def _replay_udp_stream(sock, addr, session, stream, label):
+    start_time = time.monotonic()
+    sent = 0
+    try:
+        for delta_ms, packet in stream:
+            if session.get('stop'):
+                break
+            delay = (delta_ms / 1000.0) - (time.monotonic() - start_time)
+            if delay > 0:
+                time.sleep(delay)
+            info = _udp_replay_header(packet)
+            if info is not None:
+                with session['lock']:
+                    session['pending'][info['sequence_id']] = {
+                        'packet': packet,
+                        'last_sent': time.monotonic(),
+                        'attempts': 0,
+                    }
+            sock.sendto(packet, addr)
+            sent += 1
+        log('UDP %s replay finished: sent=%d' % (label, sent))
+    except Exception:
+        log('UDP %s replay failed: ' % label + traceback.format_exc())
+    finally:
+        session['stream_done'] = True
+
+
+def _resend_udp_pending(sock, session, now):
+    resent = 0
+    with session['lock']:
+        for sequence_id, item in list(session['pending'].items()):
+            if now - item['last_sent'] < 0.25:
+                continue
+            if item['attempts'] >= 3:
+                del session['pending'][sequence_id]
+                continue
+            sock.sendto(item['packet'], session['addr'])
+            item['last_sent'] = now
+            item['attempts'] += 1
+            resent += 1
+    return resent
+
+
 def udp_serve():
     try:
-        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        s.bind(('127.0.0.1', 10112))
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        sock.settimeout(0.05)
+        sock.bind(('127.0.0.1', 10112))
         log('UDP match service listening 127.0.0.1:10112')
+        sessions = {}
+        hello_counts = {}
         while True:
-            data, addr = s.recvfrom(65535)
-            replies, event = process_udp_packet(data)
-            log('%s from %s:%d' % (event, addr[0], addr[1]))
-            for reply in replies:
-                s.sendto(reply, addr)
+            data = None
+            addr = None
+            try:
+                data, addr = sock.recvfrom(65535)
+            except socket.timeout:
+                pass
+            except Exception as exc:
+                log('UDP receive error: %s' % exc)
+
+            if data is not None and addr is not None:
+                try:
+                    packet = parse_udp_packet(data)
+                    cmd = packet['cmd']
+                    payload = packet['payload']
+                    if cmd == 1 and packet['send_option'] == 1:
+                        session = sessions.get(addr)
+                        if session is None:
+                            stage = min(hello_counts.get(addr[0], 0), 1)
+                            hello_counts[addr[0]] = hello_counts.get(addr[0], 0) + 1
+                            welcome = UDP_WAIT_WELCOME if stage == 0 else UDP_BATTLE_WELCOME
+                            session = {
+                                'addr': addr,
+                                'stage': stage,
+                                'welcome': welcome,
+                                'started': False,
+                                'stream_done': False,
+                                'stop': False,
+                                'pending': {},
+                                'lock': threading.Lock(),
+                            }
+                            sessions[addr] = session
+                        sock.sendto(UDP_ACK, addr)
+                        sock.sendto(session['welcome'], addr)
+                        log('UDP HELLO from %s:%d -> session stage %d' % (
+                            addr[0], addr[1], session['stage']
+                        ))
+                    elif cmd == 2:
+                        session = sessions.get(addr)
+                        if len(payload) == 6:
+                            removed = _mark_udp_acks(session, payload) if session else 0
+                            if removed:
+                                log('UDP ACK cleared %d reliable packet(s)' % removed)
+                        elif len(payload) == 4:
+                            sock.sendto(data, addr)
+                    elif cmd == 100:
+                        session = sessions.get(addr)
+                        if session is None:
+                            stage = 0 if len(data) == 780 else 1
+                            session = {
+                                'addr': addr,
+                                'stage': stage,
+                                'welcome': UDP_WAIT_WELCOME if stage == 0 else UDP_BATTLE_WELCOME,
+                                'started': False,
+                                'stream_done': False,
+                                'stop': False,
+                                'pending': {},
+                                'lock': threading.Lock(),
+                            }
+                            sessions[addr] = session
+                        has_token = b'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9' in payload
+                        log('UDP cmd=100 decrypted_len=%d token_present=%s packet_len=%d' % (
+                            len(payload), has_token, len(data)
+                        ))
+                        if not session['started']:
+                            if len(data) == 780:
+                                stream, label = UDP_WAIT_STREAM, 'waiting-island'
+                            elif len(data) == 868:
+                                stream, label = UDP_BATTLE_STREAM, 'battle'
+                            elif session['stage'] == 0:
+                                stream, label = UDP_WAIT_STREAM, 'waiting-island'
+                            else:
+                                stream, label = UDP_BATTLE_STREAM, 'battle'
+                            if stream:
+                                session['started'] = True
+                                threading.Thread(
+                                    target=_replay_udp_stream,
+                                    args=(sock, addr, session, stream, label),
+                                    daemon=True,
+                                ).start()
+                                log('UDP started %s replay: %d packets' % (label, len(stream)))
+                            else:
+                                log('UDP %s replay data is not embedded' % label)
+                    else:
+                        log('UDP client cmd=%d plaintext_len=%d' % (
+                            cmd, len(payload)
+                        ))
+                except Exception as exc:
+                    log('UDP packet rejected: %s' % exc)
+
+            now = time.monotonic()
+            for session in list(sessions.values()):
+                _resend_udp_pending(sock, session, now)
     except Exception:
         log('UDP match server failed: ' + traceback.format_exc())
-
-class H(http.server.BaseHTTPRequestHandler):
-    def _reply(self, body, code=200):
-        self.send_response(code)
-        self.send_header('Content-Type', 'application/octet-stream')
-        self.send_header('Content-Length', str(len(body)))
-        self.end_headers()
-        if body:
-            self.wfile.write(body)
-
-    def _handle(self):
-        path = self.path.split('?', 1)[0]
-        length = int(self.headers.get('Content-Length') or 0)
-        if length:
-            self.rfile.read(length)
-        body = BY_PATH.get(path)
-        if body is None:
-            log('HTTP UNKNOWN %s %s' % (self.command, path))
-            self._reply(b'')
-        else:
-            log('HTTP OK %s %s (%d bytes)' % (self.command, path, len(body)))
-            self._reply(body)
-
-    do_GET = _handle
-    do_POST = _handle
-    def log_message(self, *a):
-        pass
-
-def tcp_conn(conn):
-    buf = b''
-    idx = 0
-    try:
-        while True:
-            data = conn.recv(65536)
-            if not data:
-                break
-            buf += data
-            while buf:
-                if buf[0] == 2:
-                    buf = buf[2:]
-                    continue
-                if len(buf) < 6:
-                    break
-                ln = struct.unpack('>I', buf[2:6])[0]
-                if len(buf) < 6 + ln:
-                    break
-                frame = buf[:6 + ln]
-                buf = buf[6 + ln:]
-                if idx < len(CONV):
-                    log('TCP in cmd=%d -> replay #%d (%d frames)' % (frame[0], idx, len(CONV[idx]['replies'])))
-                    for h in CONV[idx]['replies']:
-                        conn.sendall(bytes.fromhex(h))
-                    idx += 1
-                else:
-                    log('TCP in cmd=%d -> no more replay' % frame[0])
-    except Exception as e:
-        log('TCP error %s' % e)
-    finally:
-        conn.close()
-
-def tcp_serve():
-    try:
-        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        s.bind(('127.0.0.1', 10701))
-        s.listen(5)
-        log('TCP listening 127.0.0.1:10701')
-        while True:
-            c, _ = s.accept()
-            threading.Thread(target=tcp_conn, args=(c,), daemon=True).start()
-    except Exception:
-        log('TCP server failed: ' + traceback.format_exc())
-
-def process_aux_tcp_buffer(buf):
-    """Process the observed 1.39 auxiliary TCP framing on port 10702."""
-    replies = []
-    while buf:
-        # Captured keepalive: client sends 02 01; server answers with 02.
-        if len(buf) >= 2 and buf[:2] == b'\x02\x01':
-            buf = buf[2:]
-            replies.append(b'\x02')
-            continue
-        if len(buf) < 6:
-            break
-        cmd = buf[0]
-        region = buf[1]
-        length = int.from_bytes(buf[2:6], 'big')
-        if length > 1024 * 1024:
-            raise ValueError('auxiliary TCP frame length out of range: %d' % length)
-        if len(buf) < 6 + length:
-            break
-        buf = buf[6 + length:]
-        # Captured initial client hello (cmd 1, region 1, length 553)
-        # receives a six-byte empty ACK. Other observed command-18 frames
-        # receive no immediate response in the reference capture.
-        if cmd == 1 and region == 1:
-            replies.append(b'\x02\x01\x00\x00\x00\x00')
-        else:
-            log('AUX TCP frame cmd=%d region=%d len=%d (no reply)' %
-                (cmd, region, length))
-    return replies, buf
-
-
-def aux_tcp_conn(conn):
-    buf = b''
-    try:
-        while True:
-            data = conn.recv(65536)
-            if not data:
-                break
-            buf += data
-            replies, buf = process_aux_tcp_buffer(buf)
-            for reply in replies:
-                conn.sendall(reply)
-    except Exception as e:
-        log('AUX TCP error %s' % e)
-    finally:
-        conn.close()
-
-
-def aux_tcp_serve():
-    try:
-        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        s.bind(('127.0.0.1', 10702))
-        s.listen(5)
-        log('AUX TCP listening 127.0.0.1:10702')
-        while True:
-            c, _ = s.accept()
-            threading.Thread(target=aux_tcp_conn, args=(c,), daemon=True).start()
-    except Exception:
-        log('AUX TCP server failed: ' + traceback.format_exc())
 
 
 def start(*args, **kwargs):
