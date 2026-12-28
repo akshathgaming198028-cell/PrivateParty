@@ -1,0 +1,40 @@
+name: Import Research Release Assets
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/import-research-assets.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download Research release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          mkdir -p research-assets
+          gh release download Research --repo "$GH_REPO" --dir research-assets
+          cd research-assets
+          sha256sum * > SHA256SUMS.txt
+          {
+            echo "Release tag: Research"
+            echo "Repository: $GH_REPO"
+            echo "Downloaded at: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo
+            echo "Files:"
+            find . -maxdepth 1 -type f -printf '%f (%s bytes)\\n' | sort
+          } > MANIFEST.txt
+      - name: Upload collected assets for inspection
+        uses: actions/upload-artifact@v4
+        with:
+          name: privateparty-research-assets
+          path: research-assets/
+          if-no-files-found: error
+          retention-days: 14
