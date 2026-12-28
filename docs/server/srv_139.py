@@ -197,26 +197,217 @@ for _entry in CONV:
 log('rewrote %d captured match endpoint reply(s) to local UDP' % _udp_endpoint_rewrites)
 
 
-UDP_ACK = bytes.fromhex('6c65000200000600000000000000')
-UDP_WELCOME = (
-    bytes.fromhex('6c1a01010000000000001c0013000000')
-    + b'mk-c298c81c5e61db0e'
-    + b'\x00' * 5
+def parse_proto_fields(data):
+    fields = []
+    pos = 0
+    while pos < len(data):
+        tag, pos = _read_varint(data, pos)
+        field = tag >> 3
+        wire = tag & 7
+        if wire == 0:
+            value, pos = _read_varint(data, pos)
+        elif wire == 1:
+            value = data[pos:pos + 8]
+            pos += 8
+        elif wire == 2:
+            size, pos = _read_varint(data, pos)
+            value = data[pos:pos + size]
+            pos += size
+        elif wire == 5:
+            value = data[pos:pos + 4]
+            pos += 4
+        else:
+            raise ValueError('unsupported protobuf wire type %d' % wire)
+        if pos > len(data):
+            raise ValueError('truncated protobuf message')
+        fields.append((field, wire, value))
+    return fields
+
+
+def extract_udp_secret_from_conversation():
+    for entry in CONV:
+        for reply_hex in entry.get('replies', []):
+            packet = bytes.fromhex(reply_hex)
+            if len(packet) < 5 or packet[:2] != b'\x03\x00':
+                continue
+            body_len = int.from_bytes(packet[2:5], 'big')
+            if body_len != len(packet) - 5:
+                continue
+            try:
+                outer = parse_proto_fields(packet[5:])
+                nested = next(value for field, wire, value in outer
+                              if field == 5 and wire == 2)
+                inner = parse_proto_fields(nested)
+                secret_text = next(value for field, wire, value in inner
+                                   if field == 3 and wire == 2)
+                secret = bytes.fromhex(secret_text.decode('ascii'))
+                if len(secret) == 16:
+                    return secret
+            except Exception:
+                continue
+    raise RuntimeError('MatchmakingSussNtf secret not found in captured TCP conversation')
+
+
+UDP_SECRET = extract_udp_secret_from_conversation()
+
+
+def tea_encrypt_block(block, key):
+    v0, v1 = struct.unpack('<2I', block)
+    k0, k1, k2, k3 = struct.unpack('<4I', key)
+    total = 0
+    mask = 0xffffffff
+    delta = 0x9e3779b9
+    for _ in range(16):
+        total = (total + delta) & mask
+        v0 = (v0 + ((((v1 << 4) + k0) & mask) ^ ((v1 + total) & mask) ^ ((v1 >> 5) + k1))) & mask
+        v1 = (v1 + ((((v0 << 4) + k2) & mask) ^ ((v0 + total) & mask) ^ ((v0 >> 5) + k3))) & mask
+    return struct.pack('<2I', v0, v1)
+
+
+def tea_decrypt_block(block, key):
+    v0, v1 = struct.unpack('<2I', block)
+    k0, k1, k2, k3 = struct.unpack('<4I', key)
+    mask = 0xffffffff
+    delta = 0x9e3779b9
+    total = (delta * 16) & mask
+    for _ in range(16):
+        v1 = (v1 - ((((v0 << 4) + k2) & mask) ^ ((v0 + total) & mask) ^ ((v0 >> 5) + k3))) & mask
+        v0 = (v0 - ((((v1 << 4) + k0) & mask) ^ ((v1 + total) & mask) ^ ((v1 >> 5) + k1))) & mask
+        total = (total - delta) & mask
+    return struct.pack('<2I', v0, v1)
+
+
+def tea_decrypt(ciphertext, key):
+    if len(key) != 16 or not ciphertext or len(ciphertext) % 8:
+        raise ValueError('invalid TEA key or ciphertext length')
+    output = bytearray()
+    previous_cipher = b'\x00' * 8
+    previous_intermediate = b'\x00' * 8
+    for offset in range(0, len(ciphertext), 8):
+        cipher_block = ciphertext[offset:offset + 8]
+        mixed = bytes(a ^ b for a, b in zip(cipher_block, previous_intermediate))
+        intermediate = tea_decrypt_block(mixed, key)
+        plain_block = bytes(a ^ b for a, b in zip(intermediate, previous_cipher))
+        output.extend(plain_block)
+        previous_cipher = cipher_block
+        previous_intermediate = intermediate
+    if len(output) < 10 or output[-7:] != b'\x00' * 7:
+        raise ValueError('invalid Tencent TEA padding')
+    padding = (output[0] & 7) + 2
+    return bytes(output[padding + 1:-7])
+
+
+def tea_encrypt(plaintext, key):
+    if len(key) != 16:
+        raise ValueError('TEA key must be 16 bytes')
+    fill_count = (8 - ((len(plaintext) + 2) % 8)) % 8 + 2
+    first = (os.urandom(1)[0] & 0xf8) | (fill_count - 2)
+    padded = bytes([first]) + os.urandom(fill_count) + plaintext + b'\x00' * 7
+    output = bytearray()
+    previous_cipher = b'\x00' * 8
+    previous_intermediate = b'\x00' * 8
+    for offset in range(0, len(padded), 8):
+        plain_block = padded[offset:offset + 8]
+        intermediate = bytes(a ^ b for a, b in zip(plain_block, previous_cipher))
+        encrypted = tea_encrypt_block(intermediate, key)
+        cipher_block = bytes(a ^ b for a, b in zip(encrypted, previous_intermediate))
+        output.extend(cipher_block)
+        previous_cipher = cipher_block
+        previous_intermediate = intermediate
+    return bytes(output)
+
+
+def crc7(data, initial=0):
+    crc = initial & 0x7f
+    for byte in data:
+        for bit_position in range(7, -1, -1):
+            bit = (byte >> bit_position) & 1
+            top = (crc >> 6) & 1
+            crc = (crc << 1) & 0x7f
+            if top ^ bit:
+                crc ^= 0x09
+    return crc
+
+
+def build_udp_packet(send_option, cmd, payload=b'', sequence_id=0, order_id=0, flags=0):
+    reliable_header = send_option in (1, 2, 5)
+    packet = bytearray([0x6c, 0, send_option])
+    packet.extend(struct.pack('<H', cmd))
+    if reliable_header:
+        packet.extend(struct.pack('<HH', sequence_id & 0xffff, order_id & 0xffff))
+    packet.append(flags & 0xff)
+    packet.extend(struct.pack('<H', len(payload)))
+    packet.extend(payload)
+    packet[1] = crc7(packet[2:])
+    return bytes(packet)
+
+
+def parse_udp_packet(packet):
+    if len(packet) < 8 or packet[0] != 0x6c:
+        raise ValueError('invalid UDP message header')
+    send_option = packet[2]
+    reliable_header = send_option in (1, 2, 5)
+    header_size = 12 if reliable_header else 8
+    if len(packet) < header_size:
+        raise ValueError('truncated UDP message header')
+    cmd = int.from_bytes(packet[3:5], 'little')
+    if reliable_header:
+        sequence_id = int.from_bytes(packet[5:7], 'little')
+        order_id = int.from_bytes(packet[7:9], 'little')
+        flags = packet[9]
+        payload_len = int.from_bytes(packet[10:12], 'little')
+    else:
+        sequence_id = None
+        order_id = None
+        flags = packet[5]
+        payload_len = int.from_bytes(packet[6:8], 'little')
+    if payload_len != len(packet) - header_size:
+        raise ValueError('UDP payload length mismatch')
+    if crc7(packet[2:]) != packet[1]:
+        raise ValueError('UDP CRC7 mismatch')
+    payload = packet[header_size:]
+    if flags & 1:
+        payload = tea_decrypt(payload, UDP_SECRET)
+    if flags & 2:
+        payload = zlib.decompress(payload, 16 + zlib.MAX_WBITS)
+    return {
+        'send_option': send_option,
+        'cmd': cmd,
+        'sequence_id': sequence_id,
+        'order_id': order_id,
+        'flags': flags,
+        'payload': payload,
+    }
+
+
+UDP_ACK = build_udp_packet(0, 2, b'\x00' * 6)
+WELCOME_SESSION_KEY = b'mk-c298c81c5e61db0e'
+WELCOME_PAYLOAD = (
+    struct.pack('<I', len(WELCOME_SESSION_KEY))
+    + WELCOME_SESSION_KEY
+    + struct.pack('<HHB', 0, 0, 0)
 )
+UDP_WELCOME = build_udp_packet(1, 1, WELCOME_PAYLOAD, sequence_id=0, order_id=0, flags=0)
 
 
 def process_udp_packet(data):
-    """Handle only the captured 1.39 UDP hello/heartbeat at this stage."""
-    if len(data) == 28 and data[2:4] == b'\x01\x01':
+    """Parse and authenticate 1.39 UDP traffic; match-state replay is next."""
+    try:
+        packet = parse_udp_packet(data)
+    except Exception as exc:
+        return [], 'UDP packet rejected: %s' % exc
+    cmd = packet['cmd']
+    if cmd == 1 and packet['send_option'] == 1:
         return [UDP_ACK, UDP_WELCOME], 'UDP HELLO -> ACK + WELCOME'
-    if len(data) == 12:
+    if cmd == 2:
+        if len(packet['payload']) == 6:
+            return [], 'UDP reliable ACK'
         return [data], 'UDP heartbeat -> echo'
-    if len(data) == 14:
-        return [], 'UDP ACK'
-    if len(data) >= 12:
-        cmd = int.from_bytes(data[3:5], 'little')
-        return [], 'UDP cmd=%d packet_len=%d (no match-state reply yet)' % (cmd, len(data))
-    return [], 'UDP short packet len=%d' % len(data)
+    if cmd == 100:
+        plain = packet['payload']
+        has_token = b'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9' in plain
+        return [], 'UDP cmd=100 decrypted_len=%d token_present=%s' % (len(plain), has_token)
+    return [], 'UDP cmd=%d plaintext_len=%d' % (cmd, len(packet['payload']))
 
 
 def udp_serve():
