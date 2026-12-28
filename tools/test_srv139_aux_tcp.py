@@ -45,20 +45,20 @@ class AuxiliaryTcpTests(unittest.TestCase):
         self.assertNotIn(b"129.121.41.138:10702", body)
 
     def test_observed_10702_hello_notify_and_keepalive(self):
-        hello = b"\\x01\\x01" + (553).to_bytes(4, "big") + b"A" * 553
-        notify = b"\\x12\\x01" + (11).to_bytes(4, "big") + b"B" * 11
-        keepalive = b"\\x02\\x01"
+        hello = b"\x01\x01" + (553).to_bytes(4, "big") + b"A" * 553
+        notify = b"\x12\x01" + (11).to_bytes(4, "big") + b"B" * 11
+        keepalive = b"\x02\x01"
         replies, remainder = self.srv.process_aux_tcp_buffer(
             hello + notify + keepalive
         )
         self.assertEqual(remainder, b"")
         self.assertEqual(replies, [
-            b"\\x02\\x01\\x00\\x00\\x00\\x00",
-            b"\\x02",
+            b"\x02\x01\x00\x00\x00\x00",
+            b"\x02",
         ])
 
     def test_partial_frame_is_buffered(self):
-        hello = b"\\x01\\x01" + (553).to_bytes(4, "big") + b"A" * 553
+        hello = b"\x01\x01" + (553).to_bytes(4, "big") + b"A" * 553
         replies, remainder = self.srv.process_aux_tcp_buffer(hello[:100])
         self.assertEqual(replies, [])
         self.assertEqual(remainder, hello[:100])
@@ -66,7 +66,7 @@ class AuxiliaryTcpTests(unittest.TestCase):
             remainder + hello[100:]
         )
         self.assertEqual(remainder, b"")
-        self.assertEqual(replies, [b"\\x02\\x01\\x00\\x00\\x00\\x00"])
+        self.assertEqual(replies, [b"\x02\x01\x00\x00\x00\x00"])
 
 
 if __name__ == "__main__":
