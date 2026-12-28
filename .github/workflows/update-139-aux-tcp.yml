@@ -8,6 +8,7 @@ on:
       - ".github/workflows/update-139-aux-tcp.yml"
       - "docs/server/srv_139.py"
       - "tools/update_embedded_server.py"
+      - "tools/extract_139_udp_stream.py"
       - "tools/test_srv139_aux_tcp.py"
       - "tools/test_update_embedded_server.py"
   workflow_dispatch:
@@ -30,7 +31,7 @@ jobs:
       - name: Syntax and protocol regression tests
         run: |
           set -euo pipefail
-          python3 -m py_compile docs/server/srv_139.py tools/update_embedded_server.py
+          python3 -m py_compile docs/server/srv_139.py tools/update_embedded_server.py tools/extract_139_udp_stream.py
           python3 tools/test_srv139_aux_tcp.py
           python3 tools/test_update_embedded_server.py
 
@@ -44,12 +45,26 @@ jobs:
           gh release download build139 --pattern "Barbosa139-srv.apk" --dir input --repo "$GH_REPO"
           ls -lh input/Barbosa139-srv.apk
 
-      - name: Incrementally replace only the embedded server module
+      - name: Extract captured 1.39 waiting and battle streams
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir -p input/research build
+          gh release download Research --pattern "PCAPdroid.zip" --dir input/research --repo "$GH_REPO"
+          python3 tools/extract_139_udp_stream.py \
+            --pcap-zip input/research/PCAPdroid.zip \
+            --output build/udp_capture_data.py
+          ls -lh build/udp_capture_data.py
+
+      - name: Incrementally patch Barbosa with local server and UDP match replay
         run: |
           set -euo pipefail
           python3 tools/update_embedded_server.py \
             --base input/Barbosa139-srv.apk \
             --server docs/server/srv_139.py \
+            --udp-capture-data build/udp_capture_data.py \
             --output candidate-unsigned.apk
           sha256sum input/Barbosa139-srv.apk candidate-unsigned.apk
 
@@ -63,7 +78,7 @@ jobs:
             --ks-key-alias androiddebugkey \
             --ks-pass pass:android \
             --key-pass pass:android \
-            --out Barbosa139-aux-tcp-candidate.apk \
+            --out Barbosa139-match-replay-candidate.apk \
             candidate-aligned.apk
           apksigner verify --verbose Barbosa139-aux-tcp-candidate.apk
           sha256sum Barbosa139-aux-tcp-candidate.apk
@@ -71,7 +86,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: legendary-barbosa-139-local-match-candidate
+          name: legendary-barbosa-139-match-replay-candidate
           path: Barbosa139-aux-tcp-candidate.apk
           if-no-files-found: error
           retention-days: 30
