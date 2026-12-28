@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Incrementally replace the embedded Chaquopy server module in an existing APK.
+"""Incrementally update the embedded Chaquopy server and optional UDP data module.
 
 This deliberately starts from the already-integrated Barbosa139-srv.apk.
 It does not rebuild the client from BarbosaReferenceOG.apk.
@@ -14,9 +14,15 @@ from pathlib import Path
 
 APP_IMY = "assets/chaquopy/app.imy"
 ENTRY_MODULE = "alpha_srv.py"
+UDP_CAPTURE_MODULE = "udp_capture_data.py"
 
 
-def replace_server_module(base_apk: Path, output_apk: Path, server_module: Path) -> None:
+def replace_server_module(
+    base_apk: Path,
+    output_apk: Path,
+    server_module: Path,
+    udp_capture_data: Path | None = None,
+) -> None:
     if base_apk.resolve() == output_apk.resolve():
         raise ValueError("input and output APK paths must differ")
     with zipfile.ZipFile(base_apk, "r") as apk:
@@ -31,14 +37,17 @@ def replace_server_module(base_apk: Path, output_apk: Path, server_module: Path)
             if "replies_data.py" not in names:
                 raise RuntimeError("embedded app is missing replies_data.py")
             app_buffer = io.BytesIO()
-            with zipfile.ZipFile(app_buffer, "w") as updated_app:
+            with zipfile.ZipFile(app_buffer, "w", compression=zipfile.ZIP_DEFLATED) as updated_app:
                 for info in app.infolist():
-                    payload = (
-                        server_module.read_bytes()
-                        if info.filename == ENTRY_MODULE
-                        else app.read(info)
-                    )
+                    if info.filename == ENTRY_MODULE:
+                        payload = server_module.read_bytes()
+                    elif info.filename == UDP_CAPTURE_MODULE and udp_capture_data is not None:
+                        payload = udp_capture_data.read_bytes()
+                    else:
+                        payload = app.read(info)
                     updated_app.writestr(info, payload)
+                if udp_capture_data is not None and UDP_CAPTURE_MODULE not in names:
+                    updated_app.writestr(UDP_CAPTURE_MODULE, udp_capture_data.read_bytes())
             new_imy = app_buffer.getvalue()
 
         output_apk.parent.mkdir(parents=True, exist_ok=True)
@@ -50,7 +59,7 @@ def replace_server_module(base_apk: Path, output_apk: Path, server_module: Path)
                 payload = new_imy if info.filename == APP_IMY else apk.read(info)
                 rebuilt.writestr(info, payload)
 
-    # Re-open and verify the embedded module before the caller signs the APK.
+    # Re-open and verify embedded modules before the caller signs the APK.
     with zipfile.ZipFile(output_apk, "r") as rebuilt:
         embedded = rebuilt.read(APP_IMY)
     with zipfile.ZipFile(io.BytesIO(embedded), "r") as app:
@@ -59,6 +68,10 @@ def replace_server_module(base_apk: Path, output_apk: Path, server_module: Path)
             raise RuntimeError("embedded server module verification failed")
         if "replies_data.py" not in app.namelist():
             raise RuntimeError("replies_data.py was not preserved")
+        if udp_capture_data is not None:
+            actual_udp = app.read(UDP_CAPTURE_MODULE)
+            if actual_udp != udp_capture_data.read_bytes():
+                raise RuntimeError("embedded UDP capture module verification failed")
 
 
 def main() -> int:
@@ -67,9 +80,11 @@ def main() -> int:
                         help="existing integrated Barbosa139-srv.apk")
     parser.add_argument("--server", required=True, type=Path,
                         help="updated srv_139.py to embed as alpha_srv.py")
+    parser.add_argument("--udp-capture-data", type=Path,
+                        help="generated UDP capture module to embed as udp_capture_data.py")
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
-    replace_server_module(args.base, args.output, args.server)
+    replace_server_module(args.base, args.output, args.server, args.udp_capture_data)
     print(f"Updated embedded server in existing APK: {args.output}")
     print("Original client APK entries were copied; only app.imy was replaced.")
     return 0
