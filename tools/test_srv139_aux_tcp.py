@@ -113,6 +113,33 @@ class AuxiliaryTcpTests(unittest.TestCase):
             self.assertIn("cmd=100", event)
             self.assertIn("decrypted_len=%d" % plain_size, event)
 
+    def test_udp_capture_stream_decoder_and_ack_bitmap(self):
+        packet = self.srv.build_udp_packet(
+            2, 101, b"sample", sequence_id=7, order_id=3, flags=0
+        )
+        raw = struct.pack("<IH", 125, len(packet)) + packet
+        encoded = base64.b64encode(zlib.compress(raw)).decode("ascii")
+        decoded = self.srv.decode_capture_stream(encoded, expected_count=1)
+        self.assertEqual(decoded, [(125, packet)])
+
+        session = {
+            "lock": __import__("threading").Lock(),
+            "pending": {
+                1: {"packet": b"a"},
+                2: {"packet": b"b"},
+                3: {"packet": b"c"},
+                4: {"packet": b"d"},
+            },
+        }
+        self.assertEqual(
+            self.srv._mark_udp_acks(session, b"\x01\x00\x01\x00\x00\x00"), 1
+        )
+        self.assertEqual(set(session["pending"]), {2, 3, 4})
+        self.assertEqual(
+            self.srv._mark_udp_acks(session, b"\x02\x00\x03\x00\x00\x00"), 2
+        )
+        self.assertEqual(set(session["pending"]), {4})
+
     def test_observed_10702_hello_notify_and_keepalive(self):
         hello = b"\x01\x01" + (553).to_bytes(4, "big") + b"A" * 553
         notify = b"\x12\x01" + (11).to_bytes(4, "big") + b"B" * 11
