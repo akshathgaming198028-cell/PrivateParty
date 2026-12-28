@@ -1,0 +1,48 @@
+name: Audit Legendary Barbosa 1.39 Foundation
+
+on:
+  push:
+    branches:
+      - feature/legendary-139-foundation-audit
+    paths:
+      - ".github/workflows/audit-legendary-139.yml"
+      - "tools/audit_legendary_139.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download the existing Barbosa reference and integrated 1.39 build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir -p input
+          gh release download OGs --pattern "BarbosaReferenceOG.apk" --dir input --repo "$GH_REPO"
+          gh release download build139 --pattern "Barbosa139-srv.apk" --dir input --repo "$GH_REPO"
+          ls -lh input/BarbosaReferenceOG.apk input/Barbosa139-srv.apk
+
+      - name: Verify inherited game payload and extract native IL2CPP inputs
+        run: |
+          set -euo pipefail
+          python3 tools/audit_legendary_139.py \
+            --base input/BarbosaReferenceOG.apk \
+            --candidate input/Barbosa139-srv.apk \
+            --out audit
+
+      - name: Upload integrity report and native inspection files
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: legendary-barbosa-139-native-audit
+          path: audit/
+          if-no-files-found: warn
+          retention-days: 30
