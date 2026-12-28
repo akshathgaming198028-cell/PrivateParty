@@ -1,0 +1,96 @@
+run 52268681893 on Mon Dec 28 09:43:25 UTC 2026
+  
+  !!
+    self._finalize_license_expression()
+  % Total    % Received % Xferd  Average Speed  Time    Time    Time   Current
+                                 Dload  Upload  Total   Spent   Left   Speed
+  0      0   0      0   0      0      0      0                              0  0      0   0      0   0      0      0      0                              0  0      0   0      0   0      0      0      0                              0
+  0      0   0      0   0      0      0      0                              0  6 665.8M   6 46.19M   0      0 38.91M      0   00:17   00:01   00:16 46.19M 11 665.8M  11 75.79M   0      0 34.66M      0   00:19   00:02   00:17 37.91M 13 665.8M  13 90.54M   0      0 28.42M      0   00:23   00:03   00:20 30.20M 19 665.8M  19 128.4M   0      0 30.64M      0   00:21   00:04   00:17 32.09M 24 665.8M  24 160.1M   0      0 30.42M      0   00:21   00:05   00:16 31.54M 30 665.8M  30 204.4M   0      0 32.64M      0   00:20   00:06   00:14 31.18M 36 665.8M  36 240.0M   0      0 32.97M      0   00:20   00:07   00:13 32.24M 41 665.8M  41 275.4M   0      0 33.19M      0   00:20   00:08   00:12 36.16M 46 665.8M  46 311.2M   0      0 33.36M      0   00:19   00:09   00:10 35.57M 52 665.8M  52 350.0M   0      0 33.76M      0   00:19   00:10   00:09 37.22M 58 665.8M  58 392.4M   0      0 34.53M      0   00:19   00:11   00:08 36.85M 66 665.8M  66 440.0M   0      0 35.04M      0   00:19   00:12   00:07 37.90M 72 665.8M  72 480.5M   0      0 35.44M      0   00:18   00:13   00:05 39.01M 75 665.8M  75 504.8M   0      0 34.68M      0   00:19   00:14   00:05 37.05M 79 665.8M  79 530.3M   0      0 34.09M      0   00:19   00:15   00:04 34.75M 85 665.8M  85 570.0M   0      0 34.40M      0   00:19   00:16   00:03 34.12M 88 665.8M  88 590.5M   0      0 33.57M      0   00:19   00:17   00:02 29.90M 95 665.8M  95 639.0M   0      0 34.38M      0   00:19   00:18   00:01 31.50M100 665.8M 100 665.8M   0      0 34.50M      0   00:19   00:19         31.50M100 665.8M 100 665.8M   0      0 34.50M      0   00:19   00:19         31.50M100 665.8M 100 665.8M   0      0 34.50M      0   00:19   00:19         31.50M
+total 47180
+drwxr-xr-x 2 runner runner     4096 Dec 28 09:44 .
+drwxr-xr-x 3 runner runner     4096 Dec 28 09:44 ..
+-rw-r--r-- 1 runner runner 48302516 Oct 24 18:05 libil2cpp.so
+Traceback (most recent call last):
+  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/pyghidra/properties.py", line 33, in __jclass_init__
+    if exposer.class_.isAssignableFrom(self.class_):
+                                       ^^^^^^^^^^^
+AttributeError: Java slot is null
+Failed to add property customizations for <java class 'java.net.URLClassLoader'>
+Traceback (most recent call last):
+  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/pyghidra/properties.py", line 33, in __jclass_init__
+    if exposer.class_.isAssignableFrom(self.class_):
+                                       ^^^^^^^^^^^
+AttributeError: Java slot is null
+Failed to add property customizations for <java class 'sun.nio.ch.FileChannelImpl'>
+Traceback (most recent call last):
+  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/pyghidra/properties.py", line 33, in __jclass_init__
+    if exposer.class_.isAssignableFrom(self.class_):
+                                       ^^^^^^^^^^^
+AttributeError: Java slot is null
+Failed to add property customizations for <java class 'ghidra.pyghidra.PyGhidraScriptProvider'>
+Traceback (most recent call last):
+  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/pyghidra/properties.py", line 33, in __jclass_init__
+    if exposer.class_.isAssignableFrom(self.class_):
+                                       ^^^^^^^^^^^
+AttributeError: Java slot is null
+Failed to add property customizations for <java class 'ghidra.pyghidra.PyGhidraPlugin'>
+Traceback (most recent call last):
+  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/pyghidra/properties.py", line 33, in __jclass_init__
+    if exposer.class_.isAssignableFrom(self.class_):
+                                       ^^^^^^^^^^^
+AttributeError: Java slot is null
+Failed to add property customizations for <java class 'javax.swing.JComponent'>
+Traceback (most recent call last):
+  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/pyghidra/properties.py", line 33, in __jclass_init__
+    if exposer.class_.isAssignableFrom(self.class_):
+                                       ^^^^^^^^^^^
+AttributeError: Java slot is null
+Failed to add property customizations for <java class 'java.awt.Container.AccessibleAWTContainer'>
+Traceback (most recent call last):
+  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/pyghidra/properties.py", line 33, in __jclass_init__
+    if exposer.class_.isAssignableFrom(self.class_):
+                                       ^^^^^^^^^^^
+AttributeError: Java slot is null
+Failed to add property customizations for <java class 'java.lang.reflect.Method'>
+Traceback (most recent call last):
+  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/pyghidra/properties.py", line 33, in __jclass_init__
+    if exposer.class_.isAssignableFrom(self.class_):
+                                       ^^^^^^^^^^^
+AttributeError: Java slot is null
+Failed to add property customizations for <java class 'java.lang.reflect.Constructor'>
+Traceback (most recent call last):
+  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/pyghidra/properties.py", line 33, in __jclass_init__
+    if exposer.class_.isAssignableFrom(self.class_):
+                                       ^^^^^^^^^^^
+AttributeError: Java slot is null
+Failed to add property customizations for <java class 'org.jpype.JPypeClassLoader'>
+Traceback (most recent call last):
+  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/pyghidra/properties.py", line 33, in __jclass_init__
+    if exposer.class_.isAssignableFrom(self.class_):
+                                       ^^^^^^^^^^^
+AttributeError: Java slot is null
+Failed to add property customizations for <java class 'javax.swing.JLabel'>
+Traceback (most recent call last):
+  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/pyghidra/properties.py", line 33, in __jclass_init__
+    if exposer.class_.isAssignableFrom(self.class_):
+                                       ^^^^^^^^^^^
+AttributeError: Java slot is null
+Failed to add property customizations for <java class 'javax.swing.JComponent.AccessibleJComponent'>
+Traceback (most recent call last):
+  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/pyghidra/properties.py", line 33, in __jclass_init__
+    if exposer.class_.isAssignableFrom(self.class_):
+                                       ^^^^^^^^^^^
+AttributeError: Java slot is null
+Failed to add property customizations for <java class 'docking.widgets.label.GLabel'>
+Traceback (most recent call last):
+  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/pyghidra/properties.py", line 33, in __jclass_init__
+    if exposer.class_.isAssignableFrom(self.class_):
+                                       ^^^^^^^^^^^
+AttributeError: Java slot is null
+/home/runner/work/PrivateParty/PrivateParty/docs/ghidra/run_map.py:21: DeprecationWarning: open_program() is deprecated, use open_project() and program_context() or program_loader() instead.
+  with pyghidra.open_program(lib_path, project_location=proj_dir,
+wrote /home/runner/work/_temp/out/map.txt
+total 16
+drwxr-xr-x 2 runner runner 4096 Dec 28 09:44 .
+drwxr-xr-x 8 runner runner 4096 Dec 28 09:44 ..
+-rw-r--r-- 1 runner runner 8015 Dec 28 09:44 map.txt

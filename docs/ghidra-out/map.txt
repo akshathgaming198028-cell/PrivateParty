@@ -1,0 +1,241 @@
+
+== B get_offlineScene at 02033028
+
+/* WARNING: Control flow encountered bad instruction data */
+/* WARNING: Globals starting with '_' overlap smaller symbols at the same address */
+
+void get_offlineScene(void)
+
+{
+  undefined4 uVar1;
+  undefined4 unaff_r4;
+  int unaff_r5;
+  undefined4 *puVar2;
+  undefined1 auStack_7ffffffe [2147483646];
+  
+  uVar1 = _DAT_02033174;
+  puVar2 = (undefined4 *)(uint)*(ushort *)(_DAT_020330ac + unaff_r5);
+  *puVar2 = &UNK_02033168;
+  puVar2[1] = (int)register0x00000054 + 0x33c;
+  puVar2[2] = uVar1;
+  puVar2[3] = unaff_r4;
+  puVar2[4] = unaff_r5;
+                    /* WARNING: Bad instruction - Truncating control flow here */
+  halt_baddata();
+}
+
+
+calls: 
+
+== B set_offlineScene at 02033054
+
+/* WARNING: Control flow encountered bad instruction data */
+/* WARNING: Globals starting with '_' overlap smaller symbols at the same address */
+
+void set_offlineScene(void)
+
+{
+  undefined1 *puVar1;
+  uint unaff_r4;
+  uint uVar2;
+  undefined4 unaff_r5;
+  undefined4 unaff_r7;
+  bool bVar3;
+  undefined1 uStack000000fc;
+  undefined4 *in_stack_00000158;
+  undefined1 auStack_7ffffffe [2147483622];
+  undefined1 auStack_14 [8];
+  
+  puVar1 = auStack_14;
+  uVar2 = unaff_r4 >> 0x1c | unaff_r4 << 4;
+  bVar3 = uVar2 == 0;
+  if ((unaff_r4 << 4 & 0x80000000) == 0) {
+    uVar2 = (unaff_r4 & 0xfffffff) >> 0x18 | uVar2 << 4;
+  }
+  if (bVar3) {
+    puVar1 = (undefined1 *)((int)register0x00000054 + 0x318);
+    in_stack_00000158 = _DAT_0203321c;
+  }
+  else {
+  }
+  *in_stack_00000158 = &UNK_020331fc;
+  in_stack_00000158[1] = puVar1;
+  in_stack_00000158[2] = in_stack_00000158;
+  in_stack_00000158[3] = uVar2;
+  in_stack_00000158[4] = unaff_r5;
+  in_stack_00000158[5] = unaff_r7;
+  (&uStack000000fc)[uVar2] = (char)unaff_r7;
+                    /* WARNING: Bad instruction - Truncating control flow here */
+  halt_baddata();
+}
+
+
+calls: 
+
+== B StartSoloMatchmaking at 00d8841c
+
+/* WARNING: Control flow encountered bad instruction data */
+
+void StartSoloMatchmaking(void)
+
+{
+                    /* WARNING: Bad instruction - Truncating control flow here */
+  halt_baddata();
+}
+
+
+calls: 
+
+== B OnBtnEnterGameSGClick at 00d88130
+
+/* WARNING: Globals starting with '_' overlap smaller symbols at the same address */
+
+void OnBtnEnterGameSGClick(undefined4 param_1,undefined *param_2)
+
+{
+  undefined4 *puVar1;
+  byte bVar2;
+  ushort uVar3;
+  ushort uVar4;
+  ushort uVar5;
+  int iVar6;
+  undefined4 *puVar7;
+  undefined4 uVar8;
+  int unaff_r5;
+  uint uVar9;
+  int unaff_r8;
+  int unaff_r10;
+  undefined4 *puVar10;
+  
+  do {
+    iVar6 = _DAT_00d884c4;
+    *(undefined **)((int)register0x00000054 + iRam00d88214 + 0x37c) = param_2;
+    bVar2 = param_2[0xd];
+    puVar10 = (undefined4 *)((int)register0x00000054 + 0x364);
+    *(undefined4 *)((int)register0x00000054 + -4) = *(undefined4 *)((int)register0x00000054 + 0x98);
+    *(int *)((int)register0x00000054 + -8) = unaff_r5;
+    *(undefined4 **)((int)register0x00000054 + -0xc) = puVar10;
+    *(undefined4 **)((int)register0x00000054 + -0x10) =
+         (undefined4 *)((int)register0x00000054 + 800);
+    *(char *)((int)register0x00000054 + 0x372) = (char)puVar10;
+    uVar9 = (uint)*(ushort *)((int)register0x00000054 + 800 + unaff_r5) + unaff_r8;
+    puVar7 = (undefined4 *)(uint)*(ushort *)(iRam00d882d0 + 0xd882dc);
+    *(undefined4 **)((int)register0x00000054 + -0x14) =
+         (undefined4 *)((int)register0x00000054 + 0x35c);
+    *(uint *)((int)register0x00000054 + -0x18) = uVar9;
+    *(undefined4 **)((int)register0x00000054 + -0x1c) = puVar10;
+    *(undefined4 *)((int)register0x00000054 + -0x20) = uRam00d88308;
+    puVar10 = (undefined4 *)((int)register0x00000054 + -0x24);
+    *puVar10 = puVar7;
+    if (SCARRY4(iRam00d882c0,(int)param_2) ==
+        SCARRY4((int)(param_2 + iRam00d882c0),(uint)((undefined *)(uint)bVar2 <= param_2))) {
+      *(uint *)((int)register0x00000054 + 0x340) = uRam00d88374;
+      puVar10 = (undefined4 *)((int)register0x00000054 + 0x33c);
+      *(uint *)((int)register0x00000054 + -0x28) = (uint)*(byte *)((int)register0x00000054 + 0x4c);
+      *(uint *)((int)register0x00000054 + -0x2c) =
+           -iRam00d88330 -
+           (uint)(CARRY4(uRam00d88220,uRam00d88374) ||
+                 CARRY4(uRam00d88220 + uRam00d88374,
+                        (uint)(((uint)((int)register0x00000054 + 0x31c) >> 0xc & 1) != 0)));
+      *(undefined4 **)((int)register0x00000054 + -0x30) = puVar10;
+      *(undefined4 **)((int)register0x00000054 + -0x34) =
+           (undefined4 *)((int)register0x00000054 + 0x310);
+      *(char *)((int)register0x00000054 + 0x34e) = (char)puVar10;
+      uVar9 = (uint)*(ushort *)(iRam00d88350 + 0xd8835c);
+      *(undefined4 **)((int)register0x00000054 + -0x38) =
+           (undefined4 *)((int)register0x00000054 + 0x338);
+      *(uint *)((int)register0x00000054 + -0x3c) = uVar9;
+      *(undefined4 **)((int)register0x00000054 + -0x40) = puVar10;
+      *(undefined4 *)((int)register0x00000054 + -0x44) = uRam00d88388;
+      puVar10 = (undefined4 *)((int)register0x00000054 + -0x48);
+      *puVar10 = 0xd882d4;
+      *(undefined4 **)((int)register0x00000054 + _DAT_00d88414 + 0x334) =
+           (undefined4 *)((int)register0x00000054 + 0x2f8);
+      puVar7 = (undefined4 *)((int)register0x00000054 + 0x20);
+    }
+    puVar1 = puVar10 + 0xd9;
+    puVar10[-1] = puVar7[0xc];
+    puVar10[-2] = uVar9;
+    puVar10[-3] = puVar1;
+    puVar10[-4] = puVar10 + 200;
+    *(char *)((int)puVar10 + 0x372) = (char)puVar1;
+    uVar3 = *(ushort *)((int)(puVar10 + 200) + uVar9);
+    uVar9 = (uint)uVar3;
+    uVar4 = *(ushort *)(iRam00d883d0 + 0xd883dc);
+    uVar5 = *(ushort *)((int)puVar10 + uVar9 + 0x31c);
+    puVar10[-5] = puVar10 + 0xd7;
+    puVar10[-6] = uVar9;
+    puVar10[-7] = puVar1;
+    puVar10[-8] = uRam00d88408;
+    puVar10[-9] = (uint)uVar4;
+    bVar2 = *(byte *)(uVar5 + 0xd);
+    uVar4 = *(ushort *)((int)puVar10 + uVar9 + 0x30c);
+    puVar10[-10] = puVar10 + 0xcf;
+    puVar10[-0xb] = uVar9;
+    puVar10[-0xc] = (uint)uVar4;
+    puVar10[-0xd] = iRam00d88400;
+    puVar10[-0xe] = puVar10 + 0xe2;
+    puVar10[-0xf] = puVar10 + 10;
+    puVar10[-0x10] = (uint)bVar2;
+    puVar10[-0x11] = puVar10 + 0xcf;
+    puVar10[-0x12] = uVar9;
+    puVar10[-0x13] = (uint)uVar4;
+    puVar10[-0x14] = iRam00d88400 + -0x4e;
+    puVar10[-0x15] = puVar10 + 0xdc;
+    *(int *)(&DAT_00d88454 + uVar9) = _DAT_00d884c4;
+    uVar9 = (uint)(uVar3 >> 4);
+    puVar10[0xd1] = *(undefined4 *)(iVar6 + 4);
+    puVar10[-0x16] = (uint)*(byte *)(puVar10 + 7);
+    puVar10[-0x17] = uVar9;
+    puVar10[-0x18] = puVar10 + 0xc3;
+    puVar10[-0x19] = puVar10 + 0xb7;
+    *(char *)((int)puVar10 + 0x31e) = (char)(puVar10 + 0xc3);
+    puVar7 = (undefined4 *)(uint)*(ushort *)(&UNK_00d884c8 + _DAT_00d884bc);
+    uVar3 = *(ushort *)((int)puVar10 + uVar9 + 0x2c8);
+    puVar10[-0x1a] = puVar10 + 0xc2;
+    puVar10[-0x1b] = uVar9;
+    puVar10[-0x1c] = puVar7;
+    puVar10[-0x1d] = _DAT_00d884f4;
+    register0x00000054 = (BADSPACEBASE *)(puVar10 + -0x1e);
+    *(undefined **)register0x00000054 = &UNK_00d88440;
+    *(undefined4 *)((int)puVar10 + uVar9 + 0x2c8) = _DAT_00d884f0;
+    uVar8 = puVar10[0x39];
+    *puVar7 = puVar10 + -1;
+    puVar7[1] = register0x00000054;
+    puVar7[2] = uVar8;
+    puVar7[3] = puVar7;
+    puVar7[4] = uVar9;
+    puVar7[5] = (uint)uVar3;
+    unaff_r5 = (uint)uVar3 << 9;
+    param_2 = &UNK_00d886c8;
+    iRam00d88214 = unaff_r10;
+  } while( true );
+}
+
+
+calls: 
+
+== B OnBtnLoginOfflineClick at 00d93738
+
+/* WARNING: Control flow encountered bad instruction data */
+/* WARNING: Globals starting with '_' overlap smaller symbols at the same address */
+
+void OnBtnLoginOfflineClick(void)
+
+{
+  int unaff_r7;
+  bool in_ZR;
+  bool in_CY;
+  undefined4 auStack_7ffffffc [536870903];
+  
+  if (in_CY && !in_ZR) {
+                    /* WARNING: Bad instruction - Truncating control flow here */
+    halt_baddata();
+  }
+  *(undefined4 *)((int)register0x00000054 + unaff_r7 + 0x360) = _DAT_00d939e0;
+                    /* WARNING: Bad instruction - Truncating control flow here */
+  halt_baddata();
+}
+
+
+calls: 
