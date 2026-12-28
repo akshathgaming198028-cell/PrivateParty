@@ -11,18 +11,20 @@ from update_embedded_server import replace_server_module
 
 
 class IncrementalApkUpdaterTests(unittest.TestCase):
-    def test_replaces_only_embedded_server_and_strips_old_signatures(self):
+    def test_replaces_server_and_adds_udp_capture_without_touching_game_assets(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             base = root / "base.apk"
             output = root / "candidate.apk"
             server = root / "srv_139.py"
-            server.write_bytes(b"# updated local server\\n")
+            udp_capture = root / "udp_capture_data.py"
+            server.write_bytes(b"# updated local server\n")
+            udp_capture.write_bytes(b"WAIT_STREAM_B64 = 'abc'\n")
 
             app_buffer = io.BytesIO()
             with zipfile.ZipFile(app_buffer, "w") as app:
-                app.writestr("alpha_srv.py", b"# old server\\n")
-                app.writestr("replies_data.py", b"DATA = {}\\n")
+                app.writestr("alpha_srv.py", b"# old server\n")
+                app.writestr("replies_data.py", b"DATA = {}\n")
                 app.writestr("keep.txt", b"keep")
 
             with zipfile.ZipFile(base, "w") as apk:
@@ -32,7 +34,7 @@ class IncrementalApkUpdaterTests(unittest.TestCase):
                 apk.writestr("assets/game-data.bin", b"game-assets")
                 apk.writestr("META-INF/CERT.SF", b"old-signature")
 
-            replace_server_module(base, output, server)
+            replace_server_module(base, output, server, udp_capture)
 
             with zipfile.ZipFile(output, "r") as apk:
                 names = set(apk.namelist())
@@ -44,8 +46,9 @@ class IncrementalApkUpdaterTests(unittest.TestCase):
 
             with zipfile.ZipFile(io.BytesIO(embedded), "r") as app:
                 self.assertEqual(app.read("alpha_srv.py"), server.read_bytes())
-                self.assertEqual(app.read("replies_data.py"), b"DATA = {}\\n")
+                self.assertEqual(app.read("replies_data.py"), b"DATA = {}\n")
                 self.assertEqual(app.read("keep.txt"), b"keep")
+                self.assertEqual(app.read("udp_capture_data.py"), udp_capture.read_bytes())
 
     def test_refuses_apk_without_embedded_runtime(self):
         with tempfile.TemporaryDirectory() as tmp:
