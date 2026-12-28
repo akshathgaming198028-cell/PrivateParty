@@ -1,4 +1,5 @@
 # PyGhidra driver: decompile the target functions by address and list what each one calls.
+# Runs without full auto-analysis (the 48 MB library takes too long to fully analyze in CI).
 # Usage: python3 run_map.py <libil2cpp.so> <targets.txt> <out.txt> <project_dir>
 import sys
 import pyghidra
@@ -18,7 +19,7 @@ for line in open(targets_path):
 
 out = []
 with pyghidra.open_program(lib_path, project_location=proj_dir,
-                           project_name="map_il2cpp", analyze=True) as flat:
+                           project_name="map_il2cpp", analyze=False) as flat:
     program = flat.getCurrentProgram()
     mon = ConsoleTaskMonitor()
     dec = DecompInterface()
@@ -29,7 +30,7 @@ with pyghidra.open_program(lib_path, project_location=proj_dir,
         out.append("")
         out.append("== %s %s at %s" % (label, name, addr))
         try:
-            # Thumb mode: the low address bit is set in the pointer table
+            # Thumb mode: the pointer table's low address bit marks Thumb code
             program.getProgramContext().setValue(tmode, addr, addr, BigInteger.ONE)
             flat.disassemble(addr)
             f = flat.getFunctionAt(addr)
