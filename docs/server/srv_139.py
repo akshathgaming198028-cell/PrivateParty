@@ -188,9 +188,9 @@ def process_aux_tcp_buffer(buf):
     replies = []
     while buf:
         # Captured keepalive: client sends 02 01; server answers with 02.
-        if len(buf) >= 2 and buf[:2] == b'\\x02\\x01':
+        if len(buf) >= 2 and buf[:2] == b'\x02\\x01':
             buf = buf[2:]
-            replies.append(b'\\x02')
+            replies.append(b'\x02')
             continue
         if len(buf) < 6:
             break
@@ -206,7 +206,7 @@ def process_aux_tcp_buffer(buf):
         # receives a six-byte empty ACK. Other observed command-18 frames
         # receive no immediate response in the reference capture.
         if cmd == 1 and region == 1:
-            replies.append(b'\\x02\\x01\\x00\\x00\\x00\\x00')
+            replies.append(b'\x02\\x01\\x00\\x00\\x00\\x00')
         else:
             log('AUX TCP frame cmd=%d region=%d len=%d (no reply)' %
                 (cmd, region, length))
