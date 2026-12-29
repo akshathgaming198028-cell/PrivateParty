@@ -18,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "docs" / "server"))
 
 from extract_139_udp_stream import parse_header
 from matchmaking_protocol import parse_client_match_start, parse_matchmaking_success
-from test_matchmaking_protocol import CLASSIC
+from test_matchmaking_protocol import CLASSIC, CLASH_SQUAD
 
 
 def read_packets(data):
@@ -166,7 +166,9 @@ def inspect_capture(name, data):
                                    "client_ip": src, "server_ip": dst,
                                    "mode_value": parsed["mode_value"],
                                    "frame_bytes": len(frame), "tcp_src_port": sport, "tcp_dst_port": dport,
-                                   "fixture_exact": frame == CLASSIC})
+                                   "fixture_exact": frame == CLASSIC,
+                                   "fixture_match": ("classic_sample" if frame == CLASSIC else
+                                                     "clash_squad_derived" if frame == CLASH_SQUAD else None)})
                 except ValueError:
                     continue
         else:
