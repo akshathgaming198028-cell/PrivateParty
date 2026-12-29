@@ -128,5 +128,4 @@ def parse_matchmaking_success(frame: bytes):
         "metadata_fields": metadata,
         "mode_metadata": mode_metadata,
         "opaque_token_length": len(token_values[0]),
-        "outer_fields": outer,
     }
