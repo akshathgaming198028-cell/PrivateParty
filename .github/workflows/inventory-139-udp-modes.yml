@@ -6,6 +6,7 @@ on:
       - feature/legendary-139-aux-tcp
     paths:
       - ".github/workflows/inventory-139-udp-modes.yml"
+      - "tools/inventory_139_udp_modes.py"
   workflow_dispatch:
 
 permissions:
