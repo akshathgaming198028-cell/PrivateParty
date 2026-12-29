@@ -734,3 +734,10 @@ This reinforces the need to replace the bulk `CONV[idx]` send with a timed respo
 The 1.39 metadata identifies `LobbyServiceConnectionHandler.OnMsgMatchMaking` at 0x01CF7B68, with a `MessageNotify *` parameter. The captured 21/22-byte cmd=8 frames have top-level protobuf field 2 = 8 and field 4 = 2, matching this matchmaking-status handler path. The separate two-byte client `02 01` control packet and one-byte server `02` reply are the actual keepalive exchange.
 
 Therefore the repeated cmd=8 frames should be treated as matchmaking-status updates, not generic TCP pings. The client probe now hooks `OnMsgMatchMaking` as well as the success/start notification handlers and waiting-UI lifecycle. The exact nested `MessageNotify` payload schema is still being decoded; small field-5 payloads are now recursively summarized in the capture report without exposing raw bytes.
+
+
+### CONV[16] reply list reconciled against the real TCP timeline
+
+The bundled `CONV[16]` reply inventory contains exactly 42 entries: one 14-byte cmd=3 acknowledgement, twenty 21-byte cmd=8 matchmaking-status frames, twenty one-byte `02` keepalive ACKs, and one 777-byte MatchmakingSussNtf. The raw SENT PCAP timeline aligns the non-keepalive replies in order: the 14-byte acknowledgement arrives about 353 ms after the mode-1 request; status frames arrive at about +1.241 s and +9.235 s; MatchmakingSussNtf arrives at +15.256 s; then the remaining status frames continue at roughly 8-second intervals. The twenty one-byte ACKs correspond to the client's individual `02 01` keepalives and are now generated dynamically by `tcp_conn`.
+
+This gives a concrete schedule target for replacing the bulk replay: preserve the 14-byte ACK, the twenty status frames and the mode-specific success notification at their captured relative times, while generating keepalive ACKs only when each control packet arrives. The exact CS and Zombie timelines can be generated from their own PCAPs; they must not reuse the BR notification/token.
