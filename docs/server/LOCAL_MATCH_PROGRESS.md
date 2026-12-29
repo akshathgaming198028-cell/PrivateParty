@@ -179,3 +179,24 @@ Validated mode inventory:
 Zombie direct-stage WELCOME CRC7 is 121 and validates. The captured server stream contains 38,030 packets across 913,244 ms and includes the core match/entity commands plus additional PvE/gameplay command IDs. The generated module is approximately 2.69 MB. This is capture extraction evidence, not yet proof that the full PvE waves, Butcher/Mr V boss encounter, win/result flow, or return-to-main-screen sequence works in the embedded runtime. Those gameplay phases still need protocol correlation and on-device validation.
 
 The generated mode artifact is still separate from the runtime APK. Current embedded `srv_139.py` still loads the original two-stage BR module and uses HELLO-count alternation. Do not describe Zombie or Clash Squad as integrated into the APK yet.
+
+
+## Expanded validation and matchmaking capture limits — 2026-12-29
+
+Latest mode-data workflow:
+- Run: `52459810677`
+- Job: `162285716871`
+- Result: success
+- Four flow-schema regression tests passed.
+- Generated artifact: `139-mode-capture-data`, containing Classic BR, Clash Squad, and direct-start Zombie PvE entries.
+- The schema validator enforces that PvP modes carry waiting + battle data and direct PvE carries only its direct-start stream; it rejects mixed/incomplete flow definitions.
+
+The raw TCP inventory was expanded across all remaining Research PCAPs (run `52459980812`, job `162286270527`, success). Those PCAPs show the initial 10701/10702 hello/ACK exchanges and some separate 13006 traffic, but they do not contain a complete later 10701 matchmaking request/MatchmakingSussNtf exchange for each mode. The bundled TCP replay still provides one BR-style match-success conversation, but no captured CS or Zombie matchmaking-success variant has been identified in the Research PCAP set.
+
+Important boundary:
+- The request/reply shape in the bundled replay confirms that the server notification carries map/game/match metadata, but the actual selected-mode field in the client's matchmaking request has not yet been mapped.
+- Do not assume request field numbers or invent a CS/Zombie response by changing 1/1/1 values without a validated mode-selection trigger.
+- The current TCP handler still advances through a fixed replay list and does not inspect the matchmaking request body. Runtime mode-aware routing remains unimplemented.
+- The generated three-mode UDP artifact is CI-verified only; it has not been embedded in the runtime APK.
+
+The direct Zombie stream contains 38,030 server packets over 913.244 seconds. Command IDs and counts are now included in the generated inventory to support later wave/boss/result correlation. These numeric command IDs are not yet semantically mapped to wave transitions or the Butcher/Mr V boss event.
