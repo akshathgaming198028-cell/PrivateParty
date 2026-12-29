@@ -2069,3 +2069,15 @@ The 1.70 TCP gateway framing is explicitly different from our captured 1.39 lobb
 The 1.70 GameOpeningInfo handler also confirms that its modes are delivered over the TCP matchmaking protocol as an opening-info response, with explicit mode/map/match-mode records and associated poster URLs. This is consistent with our independently observed 1.39 gate: GameOpeningInfoRes is a lobby TCP notification, not an HTTP endpoint. It does not prove that 1.70's mode IDs or payload shape apply to 1.39.
 
 **Actionable 1.39 follow-up:** instrument the client immediately after successful MajorLogin deserialization and log (without tokens or personal fields) the selected base URL/host, HTTP request type, and TCP connect target. Compare that with the existing local listener logs. If the client chooses a non-loopback server_url or an additional SDK endpoint, fix that handoff at the 1.39 configuration/response layer rather than blindly adding every 1.70 port. If it selects local 127.0.0.1:10701 but the server sees no accept, inspect the client-side socket error and startup ordering. If it connects to 10701 and sends no frame, inspect first-frame framing/handshake compatibility from 1.39 captures.
+
+
+## Expanded 1.39 login IL extraction coverage — 2026-12-30
+
+The Research archive inventory independently confirms these exact paths exist under the 1.39 export:
+
+- C#: `proto/LoginReq.cs`, `LoginRes.cs`, `LoginDescRes.cs`, `LoginProfileRes.cs`, `MajorLoginRes.cs`, `PlatformRegisterReq.cs`, `PlatformRegisterRes.cs`.
+- IL: matching `il/proto/*.il` files for all seven types.
+
+The source extraction script now requests both C# and IL for all seven login types. The already downloaded artifact `18191507785` was generated before these new targets were added, so it does **not** contain those additional login extracts. The updated script is committed on the active branch at `6d14fef01cf088664841c22952f494d39fb1b648`; a fresh workflow artifact is still needed to inspect the exact serialized field/tag metadata. The previous artifact's `MajorLoginRes.cs` confirms the `server_url` property and native accessor RVAs, but it does not establish protobuf field numbers.
+
+The GitHub branch HEAD was rechecked after this update and matches `6d14fef01cf088664841c22952f494d39fb1b648`. No fresh workflow run for that commit was returned by the commit-run query yet; do not claim the new login IL extraction completed.
