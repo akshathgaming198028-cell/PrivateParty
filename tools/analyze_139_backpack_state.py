@@ -40,6 +40,42 @@ def count_packed_varints(data):
     return count
 
 
+
+def field_shape_counts(fields):
+    """Count wire types and occurrences per field without emitting field values."""
+    counts = {}
+    for number, wire, value in fields:
+        key = str(number)
+        row = counts.setdefault(key, {"wire_types": {}, "occurrences": 0})
+        row["occurrences"] += 1
+        row["wire_types"][str(wire)] = row["wire_types"].get(str(wire), 0) + 1
+    return counts
+
+
+def nested_shape_counts(fields):
+    """Summarize nested length-delimited messages by parent field number."""
+    nested = {}
+    for number, wire, value in fields:
+        if wire != 2 or not isinstance(value, bytes) or not value:
+            continue
+        key = str(number)
+        row = nested.setdefault(key, {"messages": 0, "parse_failures": 0, "child_fields": {}})
+        row["messages"] += 1
+        try:
+            child = parse_fields(value)
+        except Exception:
+            row["parse_failures"] += 1
+            continue
+        for child_number, child_wire, _ in child:
+            child_key = str(child_number)
+            child_row = row["child_fields"].setdefault(
+                child_key, {"wire_types": {}, "occurrences": 0}
+            )
+            child_row["occurrences"] += 1
+            wire_key = str(child_wire)
+            child_row["wire_types"][wire_key] = child_row["wire_types"].get(wire_key, 0) + 1
+    return nested
+
 def summarize_backpack(body):
     top = parse_fields(body)
     wallet = first_bytes(top, 1)
@@ -57,6 +93,8 @@ def summarize_backpack(body):
         emotes = first_bytes(sf, 8)
         selected_summary = {
             "field_numbers": sorted({f for f, _, _ in sf}),
+            "field_shapes": field_shape_counts(sf),
+            "nested_shapes": nested_shape_counts(sf),
             "clothes_count": len(clothes_repeated) + count_packed_varints(clothes_packed),
             "loadout_count": len(loadouts),
             "loadout_field_numbers": (
@@ -74,8 +112,28 @@ def summarize_backpack(body):
     item_types = Counter()
     item_subtypes = Counter()
     item_statuses = Counter()
+    item_field_shapes = {}
+    item_nested_shapes = {}
     for raw in items:
         item = parse_fields(raw)
+        for number, shape in field_shape_counts(item).items():
+            target = item_field_shapes.setdefault(number, {"wire_types": {}, "occurrences": 0})
+            target["occurrences"] += shape["occurrences"]
+            for wire, count in shape["wire_types"].items():
+                target["wire_types"][wire] = target["wire_types"].get(wire, 0) + count
+        for number, shape in nested_shape_counts(item).items():
+            target = item_nested_shapes.setdefault(
+                number, {"messages": 0, "parse_failures": 0, "child_fields": {}}
+            )
+            target["messages"] += shape["messages"]
+            target["parse_failures"] += shape["parse_failures"]
+            for child_number, child_shape in shape["child_fields"].items():
+                child = target["child_fields"].setdefault(
+                    child_number, {"wire_types": {}, "occurrences": 0}
+                )
+                child["occurrences"] += child_shape["occurrences"]
+                for wire, count in child_shape["wire_types"].items():
+                    child["wire_types"][wire] = child["wire_types"].get(wire, 0) + count
         for number, counter in ((8, item_types), (9, item_subtypes), (7, item_statuses)):
             for value in values(item, number):
                 counter[str(value)] += 1
@@ -91,6 +149,8 @@ def summarize_backpack(body):
         "item_type_counts": dict(sorted(item_types.items())),
         "item_subtype_counts": dict(sorted(item_subtypes.items())),
         "item_status_counts": dict(sorted(item_statuses.items())),
+        "item_field_shapes": item_field_shapes,
+        "item_nested_shapes": item_nested_shapes,
         "privacy": "No item IDs, item quantities, wallet balances, nicknames, account IDs or tokens are emitted.",
     }
 
