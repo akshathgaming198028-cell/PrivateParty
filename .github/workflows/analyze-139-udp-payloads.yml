@@ -9,6 +9,7 @@ on:
       - "tools/analyze_139_udp_payloads.py"
       - "tools/analyze_139_http_login.py"
       - "tools/analyze_139_aux_tcp.py"
+      - "tools/test_analyze_139_aux_tcp.py"
       - "tools/extract_139_mode_streams.py"
       - "tools/extract_139_udp_stream.py"
       - "tools/extract_139_tcp_schedule.py"
@@ -35,7 +36,7 @@ jobs:
       - name: Extract mode streams and matching secrets
         run: |
           set -euo pipefail
-          python3 -m py_compile tools/analyze_139_udp_payloads.py tools/analyze_139_http_login.py tools/analyze_139_aux_tcp.py tools/extract_139_mode_streams.py tools/extract_139_tcp_schedule.py
+          python3 -m py_compile tools/analyze_139_udp_payloads.py tools/analyze_139_http_login.py tools/analyze_139_aux_tcp.py tools/test_analyze_139_aux_tcp.py tools/extract_139_mode_streams.py tools/extract_139_tcp_schedule.py
           python3 tools/extract_139_mode_streams.py --pcap-zip input/research/PCAPdroid.zip --output build/mode_streams_data.py
           python3 tools/extract_139_tcp_schedule.py --pcap-zip input/research/PCAPdroid.zip --output-py build/mode_tcp_schedule_data.py --summary build/mode_tcp_schedule_summary.json
       - name: Decrypt selected game messages and summarize structures
@@ -48,6 +49,7 @@ jobs:
           python3 tools/analyze_139_http_login.py \
             --pcap-zip input/research/PCAPdroid.zip \
             --output build/http-login-analysis.json
+          python3 tools/test_analyze_139_aux_tcp.py
           python3 tools/analyze_139_aux_tcp.py \
             --pcap-zip input/research/PCAPdroid.zip \
             --output build/aux-tcp-analysis.json
