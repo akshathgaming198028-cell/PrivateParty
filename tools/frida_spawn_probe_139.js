@@ -138,7 +138,17 @@ function summarizeMapModeData(pointer) {
 
 function summarizeMapOpeningInfo(pointer) {
     if (pointer.isNull()) return 'null';
-    return 'match=' + safeReadU32(pointer, 0x44) +
+    let config = 'null';
+    try {
+        const mapConfig = pointer.add(0x08).readPointer();
+        if (!mapConfig.isNull()) {
+            config = 'config=' + safeReadU32(mapConfig, 0x08) +
+                ' map=' + safeReadU32(mapConfig, 0x0c) +
+                ' mode=' + safeReadU32(mapConfig, 0x10);
+        }
+    } catch (e) {}
+    return config +
+        ' match=' + safeReadU32(pointer, 0x44) +
         ' info_id=' + safeReadU32(pointer, 0x48) +
         ' limited_rank=' + safeReadU32(pointer, 0x3c) +
         ' limited_count=' + safeReadU32(pointer, 0x40) +
