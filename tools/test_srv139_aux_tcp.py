@@ -238,6 +238,61 @@ class AuxiliaryTcpTests(unittest.TestCase):
 
 
 
+    def test_mode_udp_sessions_route_pvp_waiting_then_battle(self):
+        original = self.srv.MODE_UDP_STREAMS_BY_GAME_MODE
+        self.srv.MODE_UDP_STREAMS_BY_GAME_MODE = {
+            15: {
+                'mode_name': 'clash_squad',
+                'flow_type': 'pvp_waiting_island',
+                'wait_welcome': b'wait-welcome',
+                'battle_welcome': b'battle-welcome',
+                'wait_stream': [(0, b'wait-packet')],
+                'battle_stream': [(0, b'battle-packet')],
+            }
+        }
+        self.srv.UDP_HELLO_COUNTS_BY_IP.clear()
+        try:
+            first = self.srv.make_udp_session(('127.0.0.1', 20001), 15)
+            second = self.srv.make_udp_session(('127.0.0.1', 20002), 15)
+            self.assertEqual(first['stage'], 'waiting')
+            self.assertEqual(first['welcome'], b'wait-welcome')
+            self.assertEqual(first['stream'], [(0, b'wait-packet')])
+            self.assertEqual(first['expected_cmd100_bytes'], 780)
+            self.assertEqual(second['stage'], 'battle')
+            self.assertEqual(second['welcome'], b'battle-welcome')
+            self.assertEqual(second['stream'], [(0, b'battle-packet')])
+            self.assertEqual(second['expected_cmd100_bytes'], 868)
+        finally:
+            self.srv.MODE_UDP_STREAMS_BY_GAME_MODE = original
+            self.srv.UDP_HELLO_COUNTS_BY_IP.clear()
+
+    def test_mode_udp_sessions_route_zombie_direct_pve_without_waiting_island(self):
+        original = self.srv.MODE_UDP_STREAMS_BY_GAME_MODE
+        self.srv.MODE_UDP_STREAMS_BY_GAME_MODE = {
+            101: {
+                'mode_name': 'zombie_pve',
+                'flow_type': 'direct_pve',
+                'direct_welcome': b'direct-welcome',
+                'direct_stream': [(0, b'direct-packet')],
+            }
+        }
+        self.srv.UDP_HELLO_COUNTS_BY_IP.clear()
+        try:
+            session = self.srv.make_udp_session(('127.0.0.1', 20003), 101)
+            self.assertEqual(session['stage'], 'direct_pve')
+            self.assertEqual(session['welcome'], b'direct-welcome')
+            self.assertEqual(session['stream'], [(0, b'direct-packet')])
+            self.assertEqual(session['label'], 'direct-pve')
+            self.assertEqual(session['expected_cmd100_bytes'], 868)
+        finally:
+            self.srv.MODE_UDP_STREAMS_BY_GAME_MODE = original
+            self.srv.UDP_HELLO_COUNTS_BY_IP.clear()
+
+    def test_mode_udp_sessions_reject_unverified_modes(self):
+        self.assertIsNone(
+            self.srv.make_udp_session(('127.0.0.1', 20004), 999)
+        )
+
     def test_mode_tcp_schedule_uses_absolute_deadlines_and_preserves_order(self):
         class Clock:
             now = 10.0
