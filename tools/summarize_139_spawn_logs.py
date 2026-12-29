@@ -10,7 +10,7 @@ TERMS = [
     "ReviveInitMotionState", "WaitingResponseHandler", "PlayerRoundSpawnPoints",
     "PlayerNetwork", "PlayerSpawnRegion", "PlayerSpawnPoint", "Spawn", "Revive", "Camera", "camera", "Join",
     "Entity", "cmd=101", "cmd=118", "cmd=130", "cmd=500", "cmd=501",
-    "MajorLogin", "GetLoginData", "GuestLogin", "token/inspect",
+    "MajorLogin", "GetLoginData", "GuestLogin", "token/inspect", "oauth", "login",\n    "HTTP UNKNOWN", "HTTP OK", "401", "403", "timeout", "exception", "failed",
 ]
 REDACTIONS = [
     (re.compile(r"eyJ[A-Za-z0-9_./+=-]{24,}"), "[REDACTED_TOKEN]"),
@@ -43,7 +43,7 @@ def main():
                    "### Keyword counts"]
         report += [f"- {term}: {count}" for term,count in counts.items() if count]
         report += ["","### Matched trace lines"]
-        report += [f"- L{n}: {clean(line)}" for n,line in hits[:180]]
+        report += [f"- L{n}: {clean(line)}" for n,line in hits[:180]]\n        if path.name == "Feedback.txt":\n            report += ["", "### Full feedback text"]\n            report += [f"L{n}: {clean(line)}" for n,line in enumerate(lines,1)]
         if path.name in ("SpawnTraceDone.txt", "frida_spawnTrace.txt", "barbosa_out3.txt"):
             report += ["","### Context windows (up to 8 lines around each hit)"]
             seen=set()
