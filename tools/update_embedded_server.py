@@ -15,6 +15,7 @@ from pathlib import Path
 APP_IMY = "assets/chaquopy/app.imy"
 ENTRY_MODULE = "alpha_srv.py"
 UDP_CAPTURE_MODULE = "udp_capture_data.py"
+MODE_STREAMS_MODULE = "mode_streams_data.py"
 
 
 def replace_server_module(
@@ -22,6 +23,7 @@ def replace_server_module(
     output_apk: Path,
     server_module: Path,
     udp_capture_data: Path | None = None,
+    mode_streams_data: Path | None = None,
 ) -> None:
     if base_apk.resolve() == output_apk.resolve():
         raise ValueError("input and output APK paths must differ")
@@ -43,11 +45,15 @@ def replace_server_module(
                         payload = server_module.read_bytes()
                     elif info.filename == UDP_CAPTURE_MODULE and udp_capture_data is not None:
                         payload = udp_capture_data.read_bytes()
+                    elif info.filename == MODE_STREAMS_MODULE and mode_streams_data is not None:
+                        payload = mode_streams_data.read_bytes()
                     else:
                         payload = app.read(info)
                     updated_app.writestr(info, payload)
                 if udp_capture_data is not None and UDP_CAPTURE_MODULE not in names:
                     updated_app.writestr(UDP_CAPTURE_MODULE, udp_capture_data.read_bytes())
+                if mode_streams_data is not None and MODE_STREAMS_MODULE not in names:
+                    updated_app.writestr(MODE_STREAMS_MODULE, mode_streams_data.read_bytes())
             new_imy = app_buffer.getvalue()
 
         output_apk.parent.mkdir(parents=True, exist_ok=True)
@@ -72,6 +78,10 @@ def replace_server_module(
             actual_udp = app.read(UDP_CAPTURE_MODULE)
             if actual_udp != udp_capture_data.read_bytes():
                 raise RuntimeError("embedded UDP capture module verification failed")
+        if mode_streams_data is not None:
+            actual_modes = app.read(MODE_STREAMS_MODULE)
+            if actual_modes != mode_streams_data.read_bytes():
+                raise RuntimeError("embedded mode streams module verification failed")
 
 
 def main() -> int:
@@ -82,9 +92,12 @@ def main() -> int:
                         help="updated srv_139.py to embed as alpha_srv.py")
     parser.add_argument("--udp-capture-data", type=Path,
                         help="generated UDP capture module to embed as udp_capture_data.py")
+    parser.add_argument("--mode-streams-data", type=Path,
+                        help="generated mode-indexed UDP capture module to embed")
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
-    replace_server_module(args.base, args.output, args.server, args.udp_capture_data)
+    replace_server_module(args.base, args.output, args.server,
+                          args.udp_capture_data, args.mode_streams_data)
     print(f"Updated embedded server in existing APK: {args.output}")
     print("Original client APK entries were copied; only app.imy was replaced.")
     return 0
