@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import io
+import json
 import tempfile
 import unittest
 import zipfile
@@ -41,6 +42,11 @@ class IncrementalApkUpdaterTests(unittest.TestCase):
                 apk.writestr("assets/chaquopy/app.imy", app_buffer.getvalue())
                 apk.writestr("lib/armeabi-v7a/libil2cpp.so", b"native-core")
                 apk.writestr("assets/game-data.bin", b"game-assets")
+                apk.writestr("assets/localConfig.json", json.dumps({
+                    "skipVersionCheck": True,
+                    "legacyGuest": True,
+                    "BillboardDesc": "",
+                }))
                 apk.writestr("META-INF/CERT.SF", b"old-signature")
 
             replace_server_module(
@@ -54,6 +60,10 @@ class IncrementalApkUpdaterTests(unittest.TestCase):
                 self.assertEqual(apk.read("AndroidManifest.xml"), b"manifest")
                 self.assertEqual(apk.read("lib/armeabi-v7a/libil2cpp.so"), b"native-core")
                 self.assertEqual(apk.read("assets/game-data.bin"), b"game-assets")
+                config = json.loads(apk.read("assets/localConfig.json").decode("utf-8"))
+                self.assertEqual(config["BillboardDesc"], "Welcome to Infernuzz's Offline Game")
+                self.assertTrue(config["legacyGuest"])
+                self.assertTrue(config["skipVersionCheck"])
                 embedded = apk.read("assets/chaquopy/app.imy")
 
             with zipfile.ZipFile(io.BytesIO(embedded), "r") as app:
