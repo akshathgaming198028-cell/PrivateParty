@@ -8,6 +8,8 @@ TARGETS = (
     "PlayerSpawnRegion", "PlayerSpawnPoint", "PlayerRoundSpawnPoints",
     "WaitingResponseHandler", "PlayerNetwork", "Player",
     "RoomJoinNtf", "RoomStateNtf", "RoomPlayerInfo",
+    "LoginReq", "LoginRes", "MajorLoginRes", "GameServerNodeManagerDesc",
+    "MatchmakingSussNtf",
 )
 DECL = re.compile(
     r"\b(?:class|struct)\s+(" + "|".join(map(re.escape, TARGETS)) + r")\b"
