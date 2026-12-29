@@ -713,3 +713,8 @@ Remaining main-TCP issues: the 21-byte cmd=8 server heartbeat frames in the fixe
 `docs/server/mode_routing.py` now maps the client cmd=3 nested field-2 values directly: 1 → Classic BR, 15 → Clash Squad, and 101 → Zombie PvE. It also validates that the later `MatchmakingSussNtf` tuple agrees with the original request before accepting the mode. Unknown values and request/notification mismatches fail closed. This remains a standalone helper; it has not yet been wired into `srv_139.py`.
 
 The combined protocol regression suite passed on commit `3b39a4c4252a2b9e3b3f66e98269ad5e7e30afa7` (run 52471798716), including the new request-mode consistency checks and main TCP keepalive tests.
+
+
+### Static disassembly limitation
+
+A first ARM/Thumb disassembly pass indexed 179,697 metadata method entries and emitted the selected method regions, but the decoded instructions at the reported virtual addresses are not coherent enough to establish a trustworthy body-level call graph; no direct BL/BLX callers were resolved for the target list. Treat the metadata addresses as hook candidates only, not as independently verified function bodies. The Frida probe's attach results and actual call order in the Barbosa process are the required validation before drawing conclusions about which spawn methods execute.
