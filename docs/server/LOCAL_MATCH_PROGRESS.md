@@ -1870,3 +1870,44 @@ A new source increment adds HTTP request routing logs and TCP/auxiliary accept l
 ### Follow-up packaging audit enhancement — 2026-12-30
 
 The APK verifier was tightened to require `alpha_srv.py` itself (the actual Chaquopy entry module), in addition to the generated data/protocol modules. Its report now includes every `localConfig.json` key and all network-related config fields, rather than a guessed shortlist. This is intended to expose whether the packaged config still contains remote Barbosa server/CDN/version endpoints. It is an inspection report only; it does not rewrite unknown endpoint fields without evidence.
+
+
+## Architecture and offline packaging audit — 2026-12-30
+
+### Confirmed from the completed CI-built APK (workflow 52626174489)
+
+The latest candidate workflow completed successfully and uploaded artifact 18189925537. The APK verifier ran against the actual unsigned candidate before signing and reported:
+
+- The runtime entry module and generated protocol/data modules are present inside the nested `assets/chaquopy/app.imy` archive. No loose Python files were found beside the archive in the APK.
+- `assets/localConfig.json` contains `serverUrl=http://127.0.0.1:8088/`, `CDNAddr=http://127.0.0.1:8088/sbt/ABHotUpdates/` and `verAddr=http://127.0.0.1:8088/live/`. These three configured endpoints are loopback, not Barbosa public hosts.
+- The patched APK is package `com.tech.barbosa`, version `1.39.0`, min SDK 15, target SDK 28. Its native ABI inventory is only `armeabi`, `armeabi-v7a`, and `x86`; it contains no `arm64-v8a` libraries. This is a serious compatibility question for the user's 64-bit-only Galaxy M56 and must be resolved before treating this APK line as device-compatible. The user's previous smoke-test device/model must not be inferred from this manifest.
+- The CI candidate was signed and uploaded successfully. The APK SHA-256 printed by the signing step is `96b7183652eaf242777a8a31bcbd9dc861c2048aa26bb05c9dcad229a7f82088`; artifact ZIP digest is `7143bcc5194a2582ba574e294a2718501d4567c87b35cf9bb188148c866b636f`.
+
+The embedded module check is now real evidence that the build pipeline is putting the generated Python modules in the correct Chaquopy archive; the previous manual-copy instruction was wrong. The generated `build/` files are diagnostics/source inputs, not files to copy into ordinary APK assets.
+
+### Offline endpoint conclusion — limited but important
+
+The three endpoint values above are loopback in the built candidate, so the known localConfig values do not explain a connection to a remote Barbosa server. The Start Game failure still remains unresolved: the device log stops after guest-token grant and MajorLogin, with no local TCP accept or subsequent local HTTP route. Next evidence must identify the actual client destination and protocol stage after MajorLogin, not blindly replace URLs or assume internet dependence. Other endpoint literals or runtime-discovered addresses outside localConfig have not yet been ruled out.
+
+### Reference-build reverse-engineering plan
+
+Smokey 2022 is a behavioural and packaging reference only. Its visible server/bin files inside APK assets suggest a self-contained service bundle, but that observation alone does not establish its runtime entry point, file format, startup order, protocol compatibility, or relationship to 1.39. The Smokey APK/archive itself is not currently available in the connected repository or file library, so no claim is made that its internals have been decoded. Obtain the actual reference APK/ZIP or a public release asset before making a file-by-file comparison.
+
+The comparison must inventory, without blindly transplanting:
+
+1. APK manifest, package/version, min/target SDK, ABIs, native libraries, assets and expansion/OBB expectations.
+2. Embedded service files: paths, formats, hashes, startup scripts, runtime/interpreter, dependencies and read/write locations.
+3. Client bootstrap configuration: server/CDN/version endpoints, DNS/host overrides, local ports, cleartext policy and startup lifecycle.
+4. Service topology: HTTP routes, TCP framing/command IDs, UDP sockets, state files/database, process/thread startup and shutdown.
+5. Version-specific protocol contracts: request/response schemas, auth/session state, lobby notifications, matchmaking and match transitions.
+6. 1.39 resource compatibility: catalog IDs, asset bundles, expansion content, scene dependencies and character/pet/weapon data.
+
+Reuse only version-neutral packaging patterns or components whose interfaces and dependencies are proven compatible. For 1.39-specific code, preserve the original Unity/IL2CPP client and use Chaquopy as the embedded local service layer; do not assume Smokey's binaries, offsets, protobuf layouts or response captures fit 1.39.
+
+### Immediate technical priorities
+
+- Resolve the post-MajorLogin handoff by tracing the client's actual next HTTP/TCP/UDP destination and first request/response. Current local service logs show no TCP accept in the failed test.
+- Audit endpoint literals/config beyond the three localConfig fields and confirm the app's actual use of those values.
+- Resolve 64-bit-only Galaxy M56 compatibility. Determine whether the current 32-bit-only base client can run on that phone; if not, obtain/build a legitimate arm64-compatible 1.39 client/native dependency set rather than expecting Chaquopy changes to fix ABI absence.
+- Inspect the Smokey 2022 reference archive when supplied/accessible, then write a concrete component-by-component comparison before adapting any packaging pattern.
+- Keep the main menu, profile/progression, modes, matchmaking, waiting-island local character/camera, full matches and results as separate acceptance gates. No candidate is feature-complete or device-validated by CI success alone.
