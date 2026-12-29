@@ -7,7 +7,7 @@ import json
 import re
 import sys
 
-PATTERN = re.compile(r"Offline|SwitchToOffline|UIModelLogin|GuestLogin|Login|VersionCheck|HotUpdate|Hotupdater|Bugly|Guest|PlayerSpawnRegion|PlayerSpawnPoint|WaitingResponseHandler|LobbyGameCutScene|LobbyFogSetting|RoomStateNtf|RoomPlayerInfo|PlayerNetwork|SetIsInWaitingRoom|SyncStateWithServer|UpdateKinematics|ReviveInitMotionState|PlayerRoundSpawnPoints|MatchmakingSussNtf|MatchmakingSuccess|Matchmaking|BattleStart|OnMsgMatch|OnMsgBattle|WaitingRoom|RoomJoinNtf|RoomInfo|MessageNotify|Zombie|DeathUprising|Death_Uprising|PvE|PVE|Wave|Boss|Butcher|Monster|NetworkMessageDispatcher|NetworkClient|BattleServiceConnectionHandler|BattleService|GameServiceConnectionHandler|OnMsg|RegisterHandler|MessageHandler", re.I)
+PATTERN = re.compile(r"Offline|SwitchToOffline|UIModelLogin|GuestLogin|Login|VersionCheck|HotUpdate|Hotupdater|Bugly|Guest|PlayerSpawnRegion|PlayerSpawnPoint|WaitingResponseHandler|LobbyGameCutScene|LobbyFogSetting|RoomStateNtf|RoomPlayerInfo|PlayerNetwork|SetIsInWaitingRoom|SyncStateWithServer|UpdateKinematics|ReviveInitMotionState|PlayerRoundSpawnPoints|MatchmakingSussNtf|MatchmakingSuccess|Matchmaking|BattleStart|OnMsgMatch|OnMsgBattle|WaitingRoom|RoomJoinNtf|RoomInfo|MessageNotify|Zombie|DeathUprising|Death_Uprising|PvE|PVE|Wave|Boss|Butcher|Monster|NetworkMessageDispatcher|NetworkClient|LocalPlayer|PlayerManager|PlayerController|PlayerSystem|PlayerFacade|SetLocalPlayer|CreatePlayer|BattleServiceConnectionHandler|BattleService|GameServiceConnectionHandler|OnMsg|RegisterHandler|MessageHandler", re.I)
 
 
 def main(src, dst):
