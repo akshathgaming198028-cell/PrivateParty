@@ -16,7 +16,7 @@ TARGETS = (
     "AccountInfoBasic", "AccountInfoWithPresence", "AccountInfoBasicBundleRes",
     "CSGetBackpackReq", "CSGetBackpackRes", "BackPackBaseInfo", "BackPackData",
     "CSGetWalletReq", "CSGetWalletRes", "CSGetSelectedItemsReq",
-    "InventoryItemInfo",
+    "InventoryItemInfo", "LoadoutInfo",
     "CSGetGachaInfoRes", "GachaInfo", "CSGetGachaDescRes", "GachaDesc",
     "GachaResultInfo", "GachaShowItem", "ExchangedAward", "ExtraRewardDesc",
     "ClientChestType", "ELottery", "ELottery_Type__Enum", "ELottery_ConsumeType__Enum",
