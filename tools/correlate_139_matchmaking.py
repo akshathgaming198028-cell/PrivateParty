@@ -156,18 +156,34 @@ def inspect_capture(name, data):
             "frame_count":len(decoded_frames),
             "frame_prefixes":[{"offset":off,"bytes":len(frame),"prefix_hex":frame[:8].hex()}
                               for off,frame in decoded_frames[:12]]})
-        for offset, frame in decoded_frames:
-            if len(frame) < 5 or frame[0] != 3:
-                continue
-            try:
-                if direction == "client" and frame[1] == 1:
+        if direction == "client":
+            for offset, frame in decoded_frames:
+                if len(frame) < 6 or frame[:2] != b"\\x03\\x01":
+                    continue
+                try:
                     parsed = parse_client_match_start(frame)
                     events.append({"kind": "request", "time": ts_at(offset),
                                    "client_ip": src, "server_ip": dst,
                                    "mode_value": parsed["mode_value"],
                                    "frame_bytes": len(frame),
                                    "fixture_exact": frame == CLASSIC})
-                elif direction == "server" and frame[1] == 0:
+                except ValueError:
+                    continue
+        else:
+            # Search the full reassembled stream: the server may prepend other
+            # response families before the 5-byte cmd=3 notification envelope.
+            scan = 0
+            while True:
+                offset = stream.find(b"\\x03\\x00", scan)
+                if offset < 0 or offset + 5 > len(stream):
+                    break
+                size = int.from_bytes(stream[offset + 2:offset + 5], "big")
+                end = offset + 5 + size
+                scan = offset + 2
+                if size > 2 * 1024 * 1024 or end > len(stream):
+                    continue
+                frame = stream[offset:end]
+                try:
                     parsed = parse_matchmaking_success(frame)
                     events.append({"kind": "notification", "time": ts_at(offset),
                                    "client_ip": dst, "server_ip": src,
@@ -175,8 +191,9 @@ def inspect_capture(name, data):
                                    "metadata_fields": parsed["metadata_fields"],
                                    "frame_bytes": len(frame),
                                    "opaque_token_length": parsed["opaque_token_length"]})
-            except ValueError:
-                continue
+                    scan = end
+                except ValueError:
+                    continue
     notifications = [e for e in events if e["kind"] == "notification"]
     output = {"capture": name, "tcp_debug_flows": debug_flows, "tcp_match_events": events, "udp_candidates": []}
     for notification in notifications:
