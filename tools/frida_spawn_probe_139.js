@@ -18,6 +18,8 @@ let kinematicsCalls = 0;
 let uiUpdateCalls = 0;
 let loadingCalls = 0;
 let unserializeCalls = 0;
+let bossHpReadCalls = 0;
+let bossHpChangeCalls = 0;
 
 function emit(name, details) {
     counts[name] = (counts[name] || 0) + 1;
@@ -177,6 +179,63 @@ function install() {
     // Waiting-room response bookkeeping.
     attach(mod.base, 'WaitingResponseHandler.ctor', 0x01D875E4);
     attach(mod.base, 'WaitingResponseHandler.Init', 0x01D87690);
+
+    // Zombie PvE world, wave, AI and boss lifecycle.
+    attach(mod.base, 'PVEAISpawnPoint.ctor', 0x02344EB4);
+    attach(mod.base, 'PVEAISpawnPoint.Awake', 0x02344F70);
+    attach(mod.base, 'ZombieWanderingSpawnPoint.ctor', 0x025DF888);
+    attach(mod.base, 'UIMapContentController.OnZombieSync', 0x014E68AC);
+    attach(mod.base, 'UIHudPVEBossHPController.OnBossSpawn', 0x01AFBA70);
+    attach(mod.base, 'UIHudPVEBossHPController.OnBossDead', 0x01AFBACC);
+    attach(mod.base, 'UIHudPVEBossHPController.OnBossHPChanged', 0x01AFBB28,
+        function(args) {
+            bossHpChangeCalls++;
+            if (bossHpChangeCalls === 1 || bossHpChangeCalls % 5 === 0)
+                emit('UIHudPVEBossHPController.OnBossHPChanged',
+                    'calls=' + bossHpChangeCalls + ' data=' + args[1]);
+        });
+    attach(mod.base, 'UIHudPVEBossInfoController.OnNewRoundStart', 0x01AFC6C0);
+    attach(mod.base, 'UIHudPVEBossInfoController.OnBossSpawn', 0x01AFCAD8);
+    attach(mod.base, 'UIHudPVEBossInfoController.OnBossDead', 0x01AFCD10);
+    attach(mod.base, 'NetworkAIPawn.set_IsBoss', 0x0130BF30,
+        function(args) {
+            emit('NetworkAIPawn.set_IsBoss', 'value=' + args[1].toInt32());
+        });
+    attach(mod.base, 'NetworkAIPawn.get_IsBoss', 0x0130483C,
+        function(args) {}, function(retval) {
+            emit('NetworkAIPawn.get_IsBoss', 'value=' + retval.toInt32());
+        });
+    attach(mod.base, 'NetworkAIZombieTank.OnUserDefineReplicationInfo', 0x01310208);
+    attach(mod.base, 'NetworkAIZombieTank.ReuseInit', 0x0130FCB8);
+    attach(mod.base, 'NetworkAIZombieTank.set_CurrShieldHP', 0x0130FC48,
+        function(args) {
+            emit('NetworkAIZombieTank.set_CurrShieldHP',
+                'value=' + args[1].toInt32());
+        });
+    attach(mod.base, 'NetworkAIZombieTank.get_CurrShieldHP', 0x0130FA28,
+        function(args) {}, function(retval) {
+            bossHpReadCalls++;
+            if (bossHpReadCalls === 1 || bossHpReadCalls % 30 === 0)
+                emit('NetworkAIZombieTank.get_CurrShieldHP',
+                    'calls=' + bossHpReadCalls + ' value=' + retval.toInt32());
+        });
+    attach(mod.base, 'NetworkAIZombieTank.set_CurrShieldStatus', 0x013104FC,
+        function(args) {
+            emit('NetworkAIZombieTank.set_CurrShieldStatus',
+                'value=' + args[1].toInt32());
+        });
+    attach(mod.base, 'NetworkAIZombieTank.get_CurrShieldStatus', 0x0130FAD8,
+        function(args) {}, function(retval) {
+            emit('NetworkAIZombieTank.get_CurrShieldStatus',
+                'value=' + retval.toInt32());
+        });
+    attach(mod.base, 'GameFacade.IsBossByType', 0x015FAA2C,
+        function(args) {
+            emit('GameFacade.IsBossByType', 'type=' + args[1].toInt32());
+        }, function(retval) {
+            emit('GameFacade.IsBossByType.result', 'value=' + retval.toInt32());
+        });
+    attach(mod.base, 'LevelZombieBomb.SyncAction', 0x012E4B88);
 
     // Spawn-region and spawn-point object construction.
     attach(mod.base, 'PlayerSpawnRegion.ctor', 0x01EE2014);
