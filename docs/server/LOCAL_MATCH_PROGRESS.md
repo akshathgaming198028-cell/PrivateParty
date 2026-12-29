@@ -2168,3 +2168,28 @@ The new regression test asserts that MajorLogin field 10 and GetLoginData fields
 Run `52633979731`, artifact `18192336897`, completed successfully. Il2CppInspector confirmed the exact ARM32 ELF and metadata v23, applied its binary XOR decryptor (key 0x4B, stripe size 0), and resolved 179,697 method entries. However, the standalone Thumb disassembly still decodes only a few instructions at many method starts and reports implausible sequences / no useful direct callers. The output is not sufficient to patch debug visibility. Do not use the listed debug RVAs as patch sites yet. Need inspect Il2CppInspector's decrypted binary/address mapping or use its generated IDA script / runtime Frida method hooks to validate method entry addresses and capture actual UI resource/visibility calls.
 
 The candidate build workflow `52634333476` is currently building an incremental APK containing the endpoint correction. Wait for nested Chaquopy verification, signing and artifact upload before treating it as an install candidate. No device test has occurred.
+
+
+## MajorLogin endpoint confirmation and ARM-state debug disassembly — 2026-12-30
+
+### Login response finding
+
+Decoded the captured 1.39 `POST /MajorLogin` protobuf directly:
+- field 1 = account ID
+- field 8 = login token
+- field 9 = TTL
+- field 10 = `https://client.barbosasmobile.com` (the `MajorLoginRes.server_url` field)
+
+This confirms that the captured MajorLogin response advertises a remote HTTP base URL. The current `srv_139.py` already rewrites top-level protobuf field 10 to `http://127.0.0.1:8088/` before returning the response. Existing regression test `test_major_login_and_login_data_advertise_only_local_endpoints` verifies that the rewritten MajorLogin contains no Barbosa host and that GetLoginData TCP fields 14/32 are local. The current incremental candidate workflow run `52634350507` (run 124) completed successfully at commit `3ddc558b8d5cfafe4e652eb21d3017110821c075`; its logs show 38 server tests passing and nested Chaquopy package verification. The candidate APK was signed and packaged as artifact `18192498253` (788 MB APK). This is a build/package milestone only: it does not prove the device accepts the rewritten MajorLogin or reaches GetLoginData. The previous device log is from an earlier candidate and must not be used to judge this newer candidate without a fresh device trace.
+
+### Correct native instruction-set finding
+
+The 1.39 ARM32 native code is ARM-state at these method entries, not Thumb. The dual-decode artifact `18192549317` (run 91) shows coherent ARM prologues and method bodies while the Thumb decode only emits a misleading single instruction. The prior conclusion that native disassembly was implausible was therefore too broad: the issue was decoding the target addresses in the wrong instruction state. The disassembler is now being changed to use ARM-state decoding and bound each method at the next metadata method address, rather than dumping a short Thumb window. Commit `d81a748d3d7dbdf1e47631443e5f3bc3651c9fb5` contains this correction.
+
+Initial ARM-state evidence:
+- `UIDebugInfoController.GetResourceID` at 0x01331960 follows a global/static pointer chain and returns a resource-ID-like value from offset 0xAE4 of a global object. The actual resource value is not yet resolved.
+- `UIDebugInfoController.OnUIInit` at 0x013319E0 is a real nontrivial ARM function that creates/attaches UI elements and performs several component lookups; its full method body is now being extracted.
+- `UIDebugInfoController.OnDebugInfoClick` at 0x01331D00 is also nontrivial and contains conditional UI/state checks. It is not safe to patch by guessing a single branch yet.
+- `UILoginController.InitLoginButtons` at 0x00C692F0 is a substantial function with multiple login button/component setup paths. Need inspect the full body and its data/resource references to determine whether the debug button is created or hidden here.
+
+A fresh ARM-state method-boundary analysis run is pending. Debug button visibility, resource/prefab ID, and click routing remain unproven; no native patch has been applied.
