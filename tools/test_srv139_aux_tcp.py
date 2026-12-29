@@ -291,6 +291,71 @@ class AuxiliaryTcpTests(unittest.TestCase):
             self.srv.BY_METHOD_PATH = original_method
             self.srv.BY_PATH = original_path
 
+    def test_waiting_udp_replay_advances_stage_only_after_full_send(self):
+        tracker_type = self.srv.PVP_STAGE_TRACKER.__class__
+        original_tracker = self.srv.PVP_STAGE_TRACKER
+        self.srv.PVP_STAGE_TRACKER = tracker_type()
+        generation = self.srv.PVP_STAGE_TRACKER.begin_match("127.0.0.1")
+        class FakeSocket:
+            def __init__(self):
+                self.sent = []
+            def sendto(self, packet, addr):
+                self.sent.append((packet, addr))
+        session = {
+            "stop": False,
+            "stage": "waiting",
+            "match_generation": generation,
+            "stream_done": False,
+            "pending": {},
+            "lock": __import__("threading").Lock(),
+        }
+        sock = FakeSocket()
+        try:
+            self.srv._replay_udp_stream(
+                sock, ("127.0.0.1", 20001), session,
+                [(0, b"first"), (0, b"second")], "waiting-island"
+            )
+            self.assertEqual([x[0] for x in sock.sent], [b"first", b"second"])
+            self.assertTrue(session["stream_done"])
+            self.assertEqual(
+                self.srv.PVP_STAGE_TRACKER.current_stage("127.0.0.1"),
+                "battle",
+            )
+        finally:
+            self.srv.PVP_STAGE_TRACKER = original_tracker
+
+    def test_failed_waiting_udp_replay_does_not_advance_stage(self):
+        tracker_type = self.srv.PVP_STAGE_TRACKER.__class__
+        original_tracker = self.srv.PVP_STAGE_TRACKER
+        self.srv.PVP_STAGE_TRACKER = tracker_type()
+        generation = self.srv.PVP_STAGE_TRACKER.begin_match("127.0.0.1")
+        class FailingSocket:
+            def __init__(self):
+                self.calls = 0
+            def sendto(self, packet, addr):
+                self.calls += 1
+                if self.calls > 1:
+                    raise OSError("simulated send failure")
+        session = {
+            "stop": False,
+            "stage": "waiting",
+            "match_generation": generation,
+            "stream_done": False,
+            "pending": {},
+            "lock": __import__("threading").Lock(),
+        }
+        try:
+            self.srv._replay_udp_stream(
+                FailingSocket(), ("127.0.0.1", 20001), session,
+                [(0, b"first"), (0, b"second")], "waiting-island"
+            )
+            self.assertEqual(
+                self.srv.PVP_STAGE_TRACKER.current_stage("127.0.0.1"),
+                "waiting",
+            )
+        finally:
+            self.srv.PVP_STAGE_TRACKER = original_tracker
+
     def test_mode_udp_sessions_route_pvp_waiting_then_battle(self):
         original = self.srv.MODE_UDP_STREAMS_BY_GAME_MODE
         self.srv.MODE_UDP_STREAMS_BY_GAME_MODE = {
