@@ -741,3 +741,20 @@ Therefore the repeated cmd=8 frames should be treated as matchmaking-status upda
 The bundled `CONV[16]` reply inventory contains exactly 42 entries: one 14-byte cmd=3 acknowledgement, twenty 21-byte cmd=8 matchmaking-status frames, twenty one-byte `02` keepalive ACKs, and one 777-byte MatchmakingSussNtf. The raw SENT PCAP timeline aligns the non-keepalive replies in order: the 14-byte acknowledgement arrives about 353 ms after the mode-1 request; status frames arrive at about +1.241 s and +9.235 s; MatchmakingSussNtf arrives at +15.256 s; then the remaining status frames continue at roughly 8-second intervals. The twenty one-byte ACKs correspond to the client's individual `02 01` keepalives and are now generated dynamically by `tcp_conn`.
 
 This gives a concrete schedule target for replacing the bulk replay: preserve the 14-byte ACK, the twenty status frames and the mode-specific success notification at their captured relative times, while generating keepalive ACKs only when each control packet arrives. The exact CS and Zombie timelines can be generated from their own PCAPs; they must not reuse the BR notification/token.
+
+
+## Mode-specific timed TCP response schedules extracted — 2026-12-29
+
+A new CI-only extractor now generates private `MODE_TCP_SCHEDULES` from the retained PCAPs. The generated Python module contains captured prepare-token bytes, so it is kept only in the ephemeral build workspace and is **not** uploaded as an artifact or committed. The uploaded summary contains frame lengths, hashes, mode metadata and timings only.
+
+Validated schedules:
+
+| Client mode | Notification metadata | Match-found delay from request | Notification size | cmd=3 ACKs | cmd=8 status frames | Schedule entries |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 1 — Classic BR | 1 / 1 / 1 | 15.256 s | 777 B | 1 | 20 | 22 |
+| 15 — Clash Squad | 1 / 15 / 1 | 72.995 s | 772 B | 1 | 30 | 32 |
+| 101 — Zombie PvE | 6 / 101 / 1 | 73.045 s | 775 B | 1 | 30 | 32 |
+
+Each schedule is ordered by capture timestamp relative to its matching client request. The Classic schedule starts with the 14-byte cmd=3 ACK at +353 ms, then cmd=8 status frames at +1.241 s and +9.235 s, then the 777-byte success notification at +15.256 s, followed by status frames roughly every 8 seconds. Clash Squad and Zombie have their own captured status-frame payloads and success notifications; they are not synthesized from the BR response. The client `02 01` keepalive ACKs are deliberately excluded because `tcp_conn` now generates them individually.
+
+CI extraction and schedule validation passed on commit `5b286156d1ab4d557414b1a3f653ce1ceaf51461` (run 52473378133). The schedule is **not yet wired into runtime**. Next step is to add a per-connection timed sender in `tcp_conn`, select the schedule from the decoded request mode, protect concurrent sends with a connection send lock, and preserve the current dynamic keepalive ACK path. Only after that integration and tests will we consider a new candidate APK.
