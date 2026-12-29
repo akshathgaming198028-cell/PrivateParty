@@ -8,7 +8,7 @@ from pathlib import Path
 
 from correlate_139_matchmaking import read_packets, tcp_stream
 
-PORTS = {6674, 8012, 8006, 11006, 12006, 13006, 18080}
+PORTS = {6674, 8012, 8006, 10006, 11006, 12006, 13006, 18080}
 
 
 def classify(stream):
