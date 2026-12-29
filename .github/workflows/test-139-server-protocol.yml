@@ -7,7 +7,7 @@ on:
     paths:
       - "docs/server/**"
       - "tools/analyze_139_udp_payloads.py"
-      - "tools/analyze_139_http_login.py tools/analyze_139_embedded_http_paths.py"
+      - "tools/analyze_139_http_login.py"
       - "tools/analyze_139_embedded_http_paths.py"
       - "tools/test_srv139_aux_tcp.py"
       - "tools/frida_spawn_probe_139.js"
@@ -19,6 +19,7 @@ on:
       - "tools/frida_spawn_probe_139.js"
       - "tools/analyze_139_udp_payloads.py"
       - "tools/analyze_139_http_login.py"
+      - "tools/analyze_139_embedded_http_paths.py"
   workflow_dispatch:
 
 permissions:
@@ -31,7 +32,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Compile protocol research modules
-        run: python3 -m py_compile docs/server/matchmaking_protocol.py docs/server/test_matchmaking_protocol.py tools/analyze_139_udp_payloads.py tools/analyze_139_http_login.py docs/server/mode_routing.py docs/server/test_mode_routing.py
+        run: python3 -m py_compile docs/server/matchmaking_protocol.py docs/server/test_matchmaking_protocol.py tools/analyze_139_udp_payloads.py tools/analyze_139_http_login.py tools/analyze_139_embedded_http_paths.py docs/server/mode_routing.py docs/server/test_mode_routing.py
       - name: Compile embedded server and regression tests
         run: python3 -m py_compile docs/server/srv_139.py tools/test_srv139_aux_tcp.py
       - name: Check Frida probe JavaScript syntax
