@@ -242,6 +242,16 @@ class AuxiliaryTcpTests(unittest.TestCase):
 
 
 
+    def test_get_login_data_special_rewrite_updates_post_method_map(self):
+        self.assertEqual(
+            self.srv.BY_METHOD_PATH[("POST", "/GetLoginData")],
+            self.srv.BY_PATH["/GetLoginData"],
+        )
+        self.assertEqual(
+            self.srv.lookup_http_response("POST", "/GetLoginData"),
+            self.srv.BY_PATH["/GetLoginData"],
+        )
+
     def test_http_lookup_prefers_method_specific_capture(self):
         original_method = self.srv.BY_METHOD_PATH
         original_path = self.srv.BY_PATH
