@@ -3,7 +3,22 @@ import unittest
 from mode_routing import mode_from_metadata, udp_stage_for_mode
 
 class ModeRoutingTests(unittest.TestCase):
-    def test_verified_metadata_maps_to_three_modes(self):
+
+    def test_client_request_mode_values(self):
+        self.assertEqual(mode_from_request_value(1), "classic_br")
+        self.assertEqual(mode_from_request_value(15), "clash_squad")
+        self.assertEqual(mode_from_request_value(101), "zombie_pve")
+        with self.assertRaisesRegex(ValueError, "unverified client request mode"):
+            mode_from_request_value(999)
+
+    def test_request_and_notification_modes_must_agree(self):
+        self.assertEqual(
+            validate_request_notification_mode(15, 1, 15, 1),
+            "clash_squad",
+        )
+        with self.assertRaisesRegex(ValueError, "conflicts"):
+            validate_request_notification_mode(15, 1, 1, 1)
+\n    def test_verified_metadata_maps_to_three_modes(self):
         self.assertEqual(mode_from_metadata(1, 1, 1), "classic_br")
         self.assertEqual(mode_from_metadata(1, 15, 1), "clash_squad")
         self.assertEqual(mode_from_metadata(6, 101, 1), "zombie_pve")
