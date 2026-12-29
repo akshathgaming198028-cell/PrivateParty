@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import collections
 import json
 import socket
 import struct
@@ -277,6 +278,11 @@ def extract_direct_pve(pcap_data: bytes):
         "direct_welcome_crc": welcome[1],
         "module_bytes": len(module.encode()),
         "commands": sorted(commands),
+        "command_counts": dict(sorted(collections.Counter(
+            parse_header(packet)[1] for _, packet in stream
+        ).items())),
+        "first_commands": [parse_header(packet)[1] for _, packet in stream[:20]],
+        "last_commands": [parse_header(packet)[1] for _, packet in stream[-40:]],
     }
 
 
