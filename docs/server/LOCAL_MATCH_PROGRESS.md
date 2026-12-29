@@ -1609,3 +1609,6 @@ No mode-opening response or UI visibility has been device-verified yet.
 
 
 The mode-opening probe was extended to dump bounded, value-safe list summaries from the actual runtime objects: up to 32 `MapModeData` tuples (`match_mode/game_mode/map_mode/config_id/sort_id`) and `MapOpeningInfo` records (`MatchMode/InfoUniqueID/limits/permanent/auto-match/sort`). It also records the selected/default map tuple and the resolved PVE config tuple. This should identify the exact three mode records to include in a local opening-info response without guessing their identifiers.
+
+
+The first enum extraction confirms `EHighFPS.On = 0`, `EHighFPS.Off = 1`, and `EShowShadow.On = 0`, `EShowShadow.Off = 1`. These are setting values, not proof that the options are currently visible or that the device can sustain a requested frame rate. The probe records both the visibility-gate return values and the selected setting values before any patch is attempted.
