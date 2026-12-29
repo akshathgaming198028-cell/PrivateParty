@@ -254,6 +254,13 @@ function install() {
                 playerCreateCalls = 0;
                 playerCreateNonNullReturns = 0;
                 playerCreateNullReturns = 0;
+                playerCreateFlagTrueCalls = 0;
+                playerCreateFlagFalseCalls = 0;
+                playerNetworkCtorInsideCreateCalls = 0;
+                followCameraGetterCalls = 0;
+                Object.keys(activeCreateDepth).forEach(function(key) {
+                    delete activeCreateDepth[key];
+                });
                 playerNetworkCtorCalls = 0;
                 initPropertiesCalls = 0;
                 waitingRoomStateCalls = 0;
