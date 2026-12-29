@@ -1810,3 +1810,21 @@ Incremental APK builds were also triggered:
 - Run 52611863711 (run 113, source c66a7e5): syntax/regression step passed; base APK download was still running at last check.
 
 Run 113 is the newest candidate path and should be checked to completion. Until its signing/artifact steps pass, no new APK candidate is available. Even after it completes, the build only contains the local profile storage foundation; no full feature menu, guest route, or client mutation integration is implied.
+
+
+## 2026-12-30 — Stateful offline backpack, profile selection and outfit mutation
+
+The server now uses its per-install JSON state model for the core backpack/profile mutations instead of returning the captured account's inventory snapshot:
+
+- `POST /GetBackpack` builds a fresh `CSGetBackpackRes` from local state: wallet, `SelectedItems`, and only locally owned `Item` records. The captured 1,773-item inventory and captured wallet values are no longer returned by this handler.
+- `POST /ChooseLoadout` parses `CSChooseLoadoutReq` (`loadouts: uint[]` field 1, `group_id: ulong` field 2), persists the chosen clothes IDs and loadout group ID, then returns a `CSGetSelectedItemsRes` wrapper containing the updated local `SelectedItems`.
+- `POST /SelectProfile` parses `CSSelectProfileReq.avatar_id` field 1, persists `profile.selected_profile_id`, and returns a `CSSelectProfileRes` wrapper containing the selected `AvatarProfile`.
+- The local state defaults to a clean per-install profile: zeroed wallet, no owned inventory, four empty clothes slots, 15 empty collection slots and no captured-account loadout/cosmetic values. Later mutations merge into the existing state rather than overwriting nickname or other sections.
+- `PlatformRegister` nickname/avatar persistence continues to use the same state file.
+
+Regression tests now cover the protobuf request schemas, local wallet/inventory response generation, clothes-array round-trip through `ChooseLoadout`, selected-avatar response, and persistence across profile reload. The protocol workflow passed on commit `13ff0f966800bed2cd08a3df007986d40519d950`; the incremental APK candidate build from the subsequent test commit is running.
+
+Important remaining limits:
+- The `ChooseLoadout` request path/method and field tags are metadata-supported but still need the runtime HTTP/protobuf trace. The handler supports both GET and POST paths; only a POST with a body mutates state.
+- The `SelectedItems.loadouts` saved-preset list, emotes, shows, ranking cards, collection selection and starter inventory catalog are not yet implemented. The current fresh account intentionally starts with no owned items; gacha/collection unlock handlers must populate the local inventory before those items appear in the backpack.
+- This is code plus CI regression coverage, not device validation. No claim is made yet that the client accepts the empty fresh inventory or that clothing changes persist in the live UI.
