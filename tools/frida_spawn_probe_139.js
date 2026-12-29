@@ -306,9 +306,19 @@ function install() {
         });
 
     // Spawn-region and spawn-point object construction.
-    attach(mod.base, 'PlayerSpawnRegion.ctor', 0x01EE2014);
-    attach(mod.base, 'PlayerSpawnPoint.ctor', 0x01EE200C);
-    attach(mod.base, 'PlayerRoundSpawnPoints.ctor', 0x01EE1F60);
+    attach(mod.base, 'PlayerSpawnRegion.ctor', 0x01EE2014,
+        function(args) {
+            emit('PlayerSpawnRegion.ctor',
+                'this=' + args[0] + ' transform=' + args[1]);
+        });
+    attach(mod.base, 'PlayerSpawnPoint.ctor', 0x01EE200C,
+        function(args) {
+            emit('PlayerSpawnPoint.ctor', 'this=' + args[0]);
+        });
+    attach(mod.base, 'PlayerRoundSpawnPoints.ctor', 0x01EE1F60,
+        function(args) {
+            emit('PlayerRoundSpawnPoints.ctor', 'this=' + args[0]);
+        });
 
     // Room data deserialization / object creation.
     attach(mod.base, 'TCPClientMessageUtil.UnSerialize', 0x00BBEAB0,
@@ -369,7 +379,10 @@ function install() {
                 'returned_null=' + retval.isNull() +
                 ' player=' + retval);
         });
-    attach(mod.base, 'PlayerNetwork.ctor', 0x009514B8);
+    attach(mod.base, 'PlayerNetwork.ctor', 0x009514B8,
+        function(args) {
+            emit('PlayerNetwork.ctor', 'this=' + args[0]);
+        });
     attach(mod.base, 'PlayerNetwork.InitProperties', 0x0094EB08,
         function(args) {
             emit('PlayerNetwork.InitProperties',
