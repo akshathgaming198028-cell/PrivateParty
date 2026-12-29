@@ -1,0 +1,35 @@
+"""Deterministic 1.39 match-mode routing helpers.
+
+This module deliberately does not infer a mode from UDP packet size or source IP.
+The caller must supply metadata decoded from the matchmaking-success notification.
+"""
+from __future__ import annotations
+
+MODE_BY_METADATA = {
+    (1, 1, 1): "classic_br",
+    (1, 15, 1): "clash_squad",
+    (6, 101, 1): "zombie_pve",
+}
+
+def mode_from_metadata(map_id, game_mode, match_mode):
+    values = (map_id, game_mode, match_mode)
+    if any(isinstance(value, bool) or not isinstance(value, int) for value in values):
+        raise ValueError("match metadata must contain integer values")
+    mode = MODE_BY_METADATA.get(values)
+    if mode is None:
+        raise ValueError("unsupported or unverified match metadata: %r" % (values,))
+    return mode
+
+def udp_stage_for_mode(mode, packet_length):
+    """Return the verified logical stage for a mode and observed cmd=100 frame size."""
+    if isinstance(packet_length, bool) or not isinstance(packet_length, int) or packet_length <= 0:
+        raise ValueError("packet_length must be a positive integer")
+    if mode == "zombie_pve":
+        return "direct_pve"
+    if mode in ("classic_br", "clash_squad"):
+        if packet_length == 780:
+            return "waiting_island"
+        if packet_length == 868:
+            return "battle"
+        raise ValueError("unrecognized PvP cmd=100 packet length: %d" % packet_length)
+    raise ValueError("unknown mode: %r" % (mode,))
