@@ -227,3 +227,12 @@ The two previously active CI runs are now complete and artifacts have been inspe
 Useful details are in LOCAL_MATCH_PROGRESS.md → “Expanded login extraction and native debug analysis results”.
 
 **Not finished:** guest login → Start Game → real lobby is still unresolved; visible debug button is not proven enabled; login protobuf field tags are still unmapped; no clean installable candidate or device-verified gameplay build exists. Continue with the post-`/MajorLogin` destination/transport trace first, and separately repair/validate native address decoding before any debug UI patch. No install yet.
+
+
+## 2026-12-30 follow-up status
+
+The previous debug disassembly artifact was invalid for code interpretation because Il2CppInspector had applied its XOR decryptor (key 0x4B, stripe size 0) while the standalone disassembler read raw .text. The helper was rewritten to XOR-decode .text before Thumb disassembly; commit: 96b8408bb8b93af19261697f172c1f3cd6cee873. Fresh run 52633979731 is in progress. Do not patch debug visibility until the corrected output is inspected.
+
+Login handoff review: the current server rewrites /GetLoginData field 32 to 127.0.0.1:10702; captured field 14 is documented as the local 10701 lobby endpoint. But the reported device log stops after /MajorLogin and never reaches /GetLoginData, so the present rewrite is downstream of the observed failure and cannot fix it by itself. Next priority: verify the exact MajorLogin response bytes and trace why the 1.39 client does not issue the next request. The guest-to-lobby flow remains unverified.
+
+Visible debug menu is not enabled yet. No new installable APK or device-verified fix exists. See LOCAL_MATCH_PROGRESS.md → “Follow-up: corrected native disassembly and login handoff review”.
