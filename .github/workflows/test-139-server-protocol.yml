@@ -46,3 +46,4 @@ jobs:
           python3 -m unittest -v test_matchmaking_protocol
           python3 -m unittest -v test_mode_routing
           cd ../.. && python3 tools/test_srv139_aux_tcp.py -v
+          python3 tools/test_analyze_139_aux_tcp.py
