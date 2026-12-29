@@ -772,3 +772,8 @@ The UDP server now loads `MODE_STREAMS` and selects the session using the pendin
 The pending mode is keyed by the loopback client IP and the PvP session counter resets whenever a new TCP match-start request arrives. Added tests cover timed TCP sender deadlines/cancellation and mode-aware UDP waiting/battle/direct-PvE selection. Protocol regression CI passed on commit `6217516205a8156de9e286b623564015f147afb6` (run 52474950487).
 
 The schedule extractor is now restricted to the actual matchmaking TCP port 10701. Its corrected summary confirms the CS first ACK at +340 ms and Zombie first ACK at +347 ms; all three notification delays and lengths remain as above. The current incremental APK build is still an intermediate candidate: runtime routing is code-integrated and CI-tested, but not yet validated on-device, and the character-spawn/UI path still needs runtime traces. Do not install this build as a finished candidate yet.
+
+
+### Cross-capture UDP secret compatibility verified
+
+Compared the 16-byte match secret fingerprints from all four captures used by the pipeline: SENT Classic, br phuss Classic UDP, Clash Squad, and Zombie PvE. All four produce the same SHA-256 fingerprint (`77462eb7…b8ec0ea`). This confirms the Classic UDP stream sourced from br phuss is cryptographically compatible with the SENT Classic TCP notification. The opaque prepare-token fingerprints differ per capture, so each mode must continue using its own captured MatchmakingSussNtf rather than reusing the BR token.
