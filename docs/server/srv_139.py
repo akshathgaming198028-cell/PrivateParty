@@ -553,7 +553,7 @@ def build_local_wallet(profile):
 
 def build_local_selected_items(profile):
     root, profile_data, equipment, _inventory = _profile_sections(profile)
-    avatar_id = profile_data.get("selected_profile_id", root.get("avatar_id", 0))
+    avatar_id = profile_data.get("selected_profile_id") or root.get("avatar_id", 0)
     clothes = equipment.get("clothes_ids", [0, 0, 0, 0])
     slots = profile_data.get("slots", [0] * 15)
     shows = profile_data.get("shows", [])
@@ -1213,12 +1213,53 @@ class H(http.server.BaseHTTPRequestHandler):
                     saved,
                     "" if saved else "local profile storage unavailable",
                 )
-                log("HTTP PlatformRegister nickname_length=%d avatar_id=%d saved=%s" % (
-                    len(registration["nickname"]), registration.get("avatar_id", 0), saved
+                log("HTTP PlatformRegister nickname_length=%d saved=%s" % (
+                    len(registration["nickname"]), saved
                 ))
             except Exception as exc:
                 response = build_platform_register_response(False, "invalid registration request")
                 log("HTTP PlatformRegister rejected request (%s)" % type(exc).__name__)
+            self._reply(response)
+            return
+
+        if path == '/ChooseLoadout':
+            profile = load_local_profile()
+            if self.command.upper() == 'POST' and request_body:
+                try:
+                    request = parse_choose_loadout_request(request_body)
+                    saved = update_local_profile_state("equipment", {
+                        "clothes_ids": request["clothes_ids"],
+                        "loadout_group_id": request["loadout_group_id"],
+                    })
+                    log("HTTP ChooseLoadout clothes_count=%d saved=%s" % (
+                        len(request["clothes_ids"]), saved
+                    ))
+                    profile = load_local_profile()
+                except Exception as exc:
+                    log("HTTP ChooseLoadout rejected request (%s)" % type(exc).__name__)
+            self._reply(build_local_choose_loadout_response(profile))
+            return
+
+        if self.command.upper() == 'POST' and path == '/SelectProfile':
+            try:
+                request = parse_select_profile_request(request_body)
+                saved = update_local_profile_state("profile", request)
+                profile = load_local_profile()
+                response = build_local_select_profile_response(profile)
+                log("HTTP SelectProfile saved=%s" % saved)
+            except Exception as exc:
+                log("HTTP SelectProfile rejected request (%s)" % type(exc).__name__)
+                response = lookup_http_response(self.command, path) or b''
+            self._reply(response)
+            return
+
+        if self.command.upper() == 'POST' and path == '/GetBackpack':
+            profile = load_local_profile()
+            response = build_local_backpack_response(profile)
+            log("HTTP GetBackpack local_items=%d clothes=%d" % (
+                len(profile.get("inventory", {}).get("owned_items", [])),
+                len(profile.get("equipment", {}).get("clothes_ids", [])),
+            ))
             self._reply(response)
             return
 
