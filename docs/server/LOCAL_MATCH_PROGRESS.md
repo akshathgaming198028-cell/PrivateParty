@@ -907,3 +907,8 @@ The redacted guest-grant audit confirms `expires_in=1,296,000` (15 days) and a 3
 
 
 The latest probe extension also hooks `Object.FindObjectOfType<PlayerSpawnRegion>` and records only whether a region pointer is returned. This lets the next trace distinguish a missing scene region from a later failure in room data or avatar creation. The updated Frida probe passed JavaScript syntax validation in CI run 52573525931 (success). No new device runtime trace has been collected yet.
+
+
+### Full mode metadata cross-check added to schedule extraction
+
+The TCP schedule extractor now verifies the entire notification tuple `(map_id, game_mode, match_mode)` against the captured request mode, not just `game_mode`. This protects against accidentally pairing a BR request with a Zombie/CS notification that happens to share framing. The refreshed schedule extraction workflow passed on commit `ad03c76cb7fd9ccde5afec1123b669cf65a7ebe4` and regenerated the three mode schedules successfully.
