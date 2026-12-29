@@ -66,6 +66,18 @@ function emit(name, details) {
         '] ' + name + ' #' + counts[name] + suffix);
 }
 
+function safeIl2CppString(value) {
+    try {
+        if (value.isNull()) return 'null';
+        const length = value.add(0x08).readU32();
+        if (length > 256) return 'len=' + length;
+        const textValue = length ? value.add(0x0c).readUtf16String(length) : '';
+        return /^[A-Za-z0-9_./-]{0,256}$/.test(textValue) ? textValue : 'len=' + length;
+    } catch (e) {
+        return 'unreadable';
+    }
+}
+
 function methodAddress(base, offset) {
     const raw = base.add(offset);
     // These metadata addresses are for the ARM32 IL2CPP image. Frida needs
@@ -487,6 +499,22 @@ function install() {
         }, function(retval) {
             emit('GameModeSettingManager.GetModeSetting.return',
                 'is_null=' + retval.isNull() + ' setting=' + retval);
+        });
+
+    // HTTP request routing: log only safe command/path text and type flags, never body or token values.
+    attach(mod.base, 'HttpManager.RequestPost', 0x021F12AC,
+        function(args) {
+            emit('HttpManager.RequestPost',
+                'cmd=' + safeIl2CppString(args[2]) +
+                ' request_type=' + args[4].toInt32() +
+                ' data_is_null=' + args[3].isNull());
+        });
+    attach(mod.base, 'HttpManager.CreatePostReq', 0x021F1390,
+        function(args) {
+            emit('HttpManager.CreatePostReq',
+                'cmd=' + safeIl2CppString(args[2]) +
+                ' request_type=' + args[4].toInt32() +
+                ' response_type=' + args[5].toInt32());
         });
 
     // Guest login stages and the separate protobuf LoginReq/LoginRes path.
