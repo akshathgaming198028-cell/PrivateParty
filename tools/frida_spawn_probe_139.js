@@ -253,7 +253,16 @@ function install() {
     attach(mod.base, 'RoomPlayerInfo.ctor', 0x0232D6F4);
 
     // Local player creation and network-state initialization.
-    attach(mod.base, 'Player.CreatePlayer', 0x01002B6C);
+    attach(mod.base, 'Player.CreatePlayer', 0x01002B6C,
+        function(args) {
+            emit('Player.CreatePlayer.enter',
+                'transform=' + args[1] +
+                ' player_type=' + args[3].toInt32() +
+                ' flag=' + args[4].toInt32());
+        }, function(retval) {
+            emit('Player.CreatePlayer.exit',
+                'returned_null=' + retval.isNull());
+        });
     attach(mod.base, 'PlayerNetwork.InitProperties', 0x0094EB08);
     attach(mod.base, 'PlayerNetwork.SetIsInWaitingRoom', 0x0094D248, function(args) {
         emit('PlayerNetwork.SetIsInWaitingRoom',
