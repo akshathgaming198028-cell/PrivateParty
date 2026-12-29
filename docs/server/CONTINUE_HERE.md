@@ -267,3 +267,10 @@ Debug menu is still **not enabled**. Corrected analysis artifact `18192336897` r
 ### Debug menu lead: GameConfig gates
 
 New 1.39 metadata evidence identifies `GameConfig.get_ShowDebugInfo` (0x0255C898), `set_ShowDebugInfo` (0x0255C7E4), `get_DisplayDebugInfo` (0x0255CA14, Nullable<bool>), `get_DebugSkipRoomCheck` (0x0255CBF4), and `get_TestChangeClothIngame` (0x025652F8). The 1.39 string table also contains `DebugInfoOn/Off`, `DebugInfoTab`, and `DegbugInfoButton`. These are likely visibility/configuration gates, but their semantics are not yet confirmed. ARM-state analysis and type extraction now target GameConfig and its local-config reader. Do not patch `debugSkipRoomCheck` as if it controls debug-button visibility.
+
+
+### Debug config override is now in the candidate build path
+
+Native ARM analysis confirms `GameConfig.LocalConfig.debugInfoOverride` and `debugInfoDisplay` are the two fields used by `GameConfig.get_DisplayDebugInfo`; `GameConfig.get_ShowDebugInfo` honors that nullable override. `UIDebugInfoController.OnUIInit` reads ShowDebugInfo to select DebugInfoOn/Off, and the click handler calls the ShowDebugInfo setter.
+
+The updater now embeds both keys as true in `assets/localConfig.json`; updater and final-APK verifier enforce them, and the updater test asserts them. This enables the debug-info setting at config level. The visible debug panel's resource/open route and runtime appearance are not yet proven. Native patch not applied.
