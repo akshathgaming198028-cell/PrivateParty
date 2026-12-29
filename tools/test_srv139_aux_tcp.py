@@ -307,6 +307,9 @@ class AuxiliaryTcpTests(unittest.TestCase):
         original_tracker = self.srv.PVP_STAGE_TRACKER
         self.srv.PVP_STAGE_TRACKER = tracker_type()
         generation = self.srv.PVP_STAGE_TRACKER.begin_match("127.0.0.1")
+        # Old HELLO counters must never force the battle stream before the
+        # waiting-island replay has completed.
+        self.srv.UDP_HELLO_COUNTS_BY_IP["127.0.0.1"] = 99
         try:
             first = self.srv.make_udp_session(('127.0.0.1', 20001), 15)
             second_before_completion = self.srv.make_udp_session(('127.0.0.1', 20002), 15)
