@@ -304,3 +304,29 @@ The candidate workflow has been triggered after the mode-stream embedding change
 - `52460508395`
 
 Their final outcomes and artifact IDs must be recorded here after completion. A successful build/sign is not a gameplay test.
+
+
+## Multi-mode data embedding milestone — 2026-12-29
+
+The incremental APK updater now accepts an optional generated mode-stream module and verifies that the exact bytes are present inside Chaquopy app.imy as mode_streams_data.py. The existing single-mode udp_capture_data.py remains intact for current runtime behavior.
+
+- Updated updater: tools/update_embedded_server.py
+- Added regression coverage: tools/test_update_embedded_server.py
+- Candidate workflow now extracts all three validated mode streams, validates the mode schema, and embeds mode_streams_data.py alongside the existing server and BR UDP module.
+- The candidate artifact includes the generated mode_streams_data.py separately for inspection.
+- The server does **not yet import or route using MODE_STREAMS**. This is a packaging milestone, not functional multi-mode runtime integration. Current gameplay behavior remains the pre-existing BR replay path.
+
+Latest candidate build:
+- Workflow run: 52460530543
+- Commit: 8c0e2e2865b363bbde6cfef39402d3e50a614a50
+- Result: CI success; syntax and regression suites passed; mode extraction passed; APK patch, alignment, signing and signature verification passed.
+- Artifact ID: 18117514941
+- APK SHA-256: 57dd779352ef94d79283b1991e82d756b4c8620ad34d2168edfa3e46b97fa91f
+- APK size: approximately 788 MB.
+- Package/version: com.tech.barbosa, 1.39.0; min SDK 15, target SDK 28; native ABIs armeabi, armeabi-v7a, x86.
+- Signature schemes v1, v2 and v3 verified.
+- Artifact contains APK, mode capture inventory JSON, and generated three-mode Python module.
+
+The first attempt at this pipeline failed because a generated shell command had doubled continuation backslashes. That was corrected; the successful run above used the corrected command. The earlier failed artifacts should not be used.
+
+Do not install this candidate yet solely to test mode switching: the new mode module is embedded but not wired into the server, and the existing server still uses the BR-only replay/HELLO-count stage logic. Continue with protocol-aware matchmaking selection and per-mode UDP session routing before asking for device validation.
