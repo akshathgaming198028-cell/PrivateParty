@@ -306,3 +306,6 @@ The next native run 52636419231 / run 102 expands analysis to `GameFacade.LoadMP
 
 
 Settings-page evidence: 1.39 `UISettingView` exposes `DebugInfoTab` and `DegbugInfoButton` fields. `UIDebugInfoController` is the debug panel and initializes the On/Off controls. Current native analysis targets `UISettingView.OnInit`, `UISettingController.OnUIInit`, and `UISettingController.OnTopTabClick` to prove the tab's visibility/open route. Config override is in the signed candidate; runtime visibility remains unverified.
+
+
+Additional confirmation: generated 1.39 type layout resolves `GameConfig.LocalConfig.debugInfoOverride` at offset 0x27 and `debugInfoDisplay` at 0x28, exactly matching the native getter's reads. The localConfig keys now embedded as true are confirmed by both field names and native offsets.
