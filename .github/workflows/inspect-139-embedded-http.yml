@@ -1,0 +1,41 @@
+name: Inspect embedded 1.39 HTTP reply coverage
+
+on:
+  push:
+    branches:
+      - feature/legendary-139-aux-tcp
+    paths:
+      - ".github/workflows/inspect-139-embedded-http.yml"
+      - "tools/analyze_139_embedded_http_paths.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download the existing Barbosa 1.39 base
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir -p input build
+          gh release download build139 --pattern "Barbosa139-srv.apk" --dir input --repo "$GH_REPO"
+      - name: Inventory embedded HTTP responses without exposing bodies
+        run: |
+          set -euo pipefail
+          python3 -m py_compile tools/analyze_139_embedded_http_paths.py
+          python3 tools/analyze_139_embedded_http_paths.py \
+            --apk input/Barbosa139-srv.apk \
+            --output build/embedded-http-path-inventory.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 139-embedded-http-path-inventory
+          path: build/embedded-http-path-inventory.json
+          if-no-files-found: error
+          retention-days: 30
