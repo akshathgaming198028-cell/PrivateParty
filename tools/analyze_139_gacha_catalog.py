@@ -36,6 +36,8 @@ def summarize_gacha_desc(body):
                         "wire": 2,
                         "field_numbers": sorted({f for f, _, _ in nested_type}),
                         "varints": {str(f): v for f, w, v in nested_type if w == 0},
+                        "lottery_type": first_varint(nested_type, 45),
+                        "forge_tab_id": first_varint(nested_type, 46),
                     }
                 except Exception:
                     chest_type = {"wire": 2, "parse": "failed"}
