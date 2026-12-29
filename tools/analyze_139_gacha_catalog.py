@@ -23,9 +23,25 @@ def summarize_gacha_desc(body):
         if number != 1 or wire != 2:
             continue
         fields = parse_fields(value)
+        type_field = next(((w, v) for f, w, v in fields if f == 2), None)
+        chest_type = None
+        if type_field:
+            type_wire, type_value = type_field
+            if type_wire == 0:
+                chest_type = {"wire": 0, "value": type_value}
+            elif type_wire == 2:
+                try:
+                    nested_type = parse_fields(type_value)
+                    chest_type = {
+                        "wire": 2,
+                        "field_numbers": sorted({f for f, _, _ in nested_type}),
+                        "varints": {str(f): v for f, w, v in nested_type if w == 0},
+                    }
+                except Exception:
+                    chest_type = {"wire": 2, "parse": "failed"}
         rows.append({
             "chest_id": first_varint(fields, 1),
-            "chest_type": first_varint(fields, 2),
+            "chest_type": chest_type,
             "item_record_count": sum(1 for f, w, _ in fields if f == 3 and w == 2),
             "extra_reward_record_count": sum(1 for f, w, _ in fields if f == 4 and w == 2),
             "present_fields": sorted({f for f, _, _ in fields}),
@@ -46,6 +62,13 @@ def summarize_gacha_info(body):
     return rows
 
 
+def _nested_numbers(value):
+    try:
+        return sorted({f for f, _, _ in parse_fields(value)})
+    except Exception:
+        return None
+
+
 def summarize_reply(entry):
     body = base64.b64decode(entry.get("b64", ""))
     try:
@@ -57,7 +80,7 @@ def summarize_reply(entry):
                     "number": number,
                     "wire": wire,
                     "nested_field_numbers": (
-                        sorted({f for f, _, _ in parse_fields(value)})
+                        _nested_numbers(value)
                         if wire == 2 and isinstance(value, bytes) and value
                         and len(value) < 4096 else None
                     ),
