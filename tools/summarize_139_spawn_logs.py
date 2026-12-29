@@ -10,7 +10,8 @@ TERMS = [
     "ReviveInitMotionState", "WaitingResponseHandler", "PlayerRoundSpawnPoints",
     "PlayerNetwork", "PlayerSpawnRegion", "PlayerSpawnPoint", "Spawn", "Revive", "Camera", "camera", "Join",
     "Entity", "cmd=101", "cmd=118", "cmd=130", "cmd=500", "cmd=501",
-    "MajorLogin", "GetLoginData", "GuestLogin", "token/inspect", "oauth", "login",\n    "HTTP UNKNOWN", "HTTP OK", "401", "403", "timeout", "exception", "failed",
+    "MajorLogin", "GetLoginData", "GuestLogin", "token/inspect", "oauth", "login",
+    "HTTP UNKNOWN", "HTTP OK", "401", "403", "timeout", "exception", "failed",
 ]
 REDACTIONS = [
     (re.compile(r"eyJ[A-Za-z0-9_./+=-]{24,}"), "[REDACTED_TOKEN]"),
