@@ -484,6 +484,55 @@ function install() {
         function(args) {
             emit('UIModelLogin.RequestLogin', 'started');
         });
+    attach(mod.base, 'UIModelLogin.RequestPlatformRegister', 0x00F56F20,
+        function(args) {
+            let nicknameLength = 'null';
+            try {
+                if (!args[1].isNull()) nicknameLength = args[1].add(0x08).readU32();
+            } catch (e) {}
+            emit('UIModelLogin.RequestPlatformRegister',
+                'nickname_length=' + nicknameLength +
+                ' avatar_id=' + args[2].toUInt32());
+        });
+    attach(mod.base, 'UIModelLogin.RequestPlatformRegister.callback', 0x00F605BC,
+        function(args) {
+            emit('UIModelLogin.RequestPlatformRegister.callback',
+                'error=' + args[1].toInt32() +
+                ' response_is_null=' + args[2].isNull());
+        });
+    attach(mod.base, 'UIModelGacha.RequestGachaInfoRes', 0x010ED2E4,
+        function(args) {
+            emit('UIModelGacha.RequestGachaInfoRes',
+                'http_option=' + args[1].toUInt32());
+        });
+    attach(mod.base, 'UIModelGacha.RequestGachaDescRes', 0x010EB764,
+        function(args) {
+            emit('UIModelGacha.RequestGachaDescRes',
+                'http_option=' + args[1].toUInt32());
+        });
+    attach(mod.base, 'UIModelGacha.Purchase', 0x010EDC08,
+        function(args) {
+            emit('UIModelGacha.Purchase',
+                'chest_id=' + args[1].toUInt32() +
+                ' draw_type=' + args[2].toUInt32() +
+                ' consume_type=' + args[3].toUInt32() +
+                ' repurchase=' + args[4].toInt32());
+        });
+    attach(mod.base, 'UIModelInventory.RequestBackpack', 0x01105D8C,
+        function(args) {
+            emit('UIModelInventory.RequestBackpack', 'started');
+        });
+    attach(mod.base, 'UIModelInventory.ChooseLoadOut', 0x0110AB14,
+        function(args) {
+            emit('UIModelInventory.ChooseLoadOut',
+                'old_item=' + args[1].toUInt32() +
+                ' new_item=' + args[2].toUInt32() +
+                ' option=' + args[3].toInt32());
+        });
+    attach(mod.base, 'UIModelCollection.RequestBackpackCollection', 0x010C9DB8,
+        function(args) {
+            emit('UIModelCollection.RequestBackpackCollection', 'started');
+        });
     attach(mod.base, 'UIModelLogin.CreateLoginReqInfoData', 0x00F55D64,
         function(args) {
             this.requestOut = args[1];
