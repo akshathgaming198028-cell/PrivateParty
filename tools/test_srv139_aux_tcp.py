@@ -219,22 +219,26 @@ class AuxiliaryTcpTests(unittest.TestCase):
 
     def test_pvp_stage_waits_for_replay_completion_not_hello_count(self):
         tracker_type = self.srv.PVP_STAGE_TRACKER.__class__
+        original_tracker = self.srv.PVP_STAGE_TRACKER
         self.srv.PVP_STAGE_TRACKER = tracker_type()
-        mode_data = {"flow_type": "pvp_waiting_island"}
-        generation = self.srv.PVP_STAGE_TRACKER.begin_match("127.0.0.1")
-        stages = [
-            self.srv.next_udp_stage(mode_data, "127.0.0.1")
-            for _ in range(6)
-        ]
-        self.assertEqual(stages, ["waiting"] * 6)
-        self.assertTrue(
-            self.srv.PVP_STAGE_TRACKER.mark_stream_complete(
-                "127.0.0.1", generation, "waiting"
+        try:
+            mode_data = {"flow_type": "pvp_waiting_island"}
+            generation = self.srv.PVP_STAGE_TRACKER.begin_match("127.0.0.1")
+            stages = [
+                self.srv.next_udp_stage(mode_data, "127.0.0.1")
+                for _ in range(6)
+            ]
+            self.assertEqual(stages, ["waiting"] * 6)
+            self.assertTrue(
+                self.srv.PVP_STAGE_TRACKER.mark_stream_complete(
+                    "127.0.0.1", generation, "waiting"
+                )
             )
-        )
-        self.assertEqual(
-            self.srv.next_udp_stage(mode_data, "127.0.0.1"), "battle"
-        )
+            self.assertEqual(
+                self.srv.next_udp_stage(mode_data, "127.0.0.1"), "battle"
+            )
+        finally:
+            self.srv.PVP_STAGE_TRACKER = original_tracker
 
     def test_observed_10702_hello_notify_and_keepalive(self):
         hello = b"\x01\x01" + (553).to_bytes(4, "big") + b"A" * 553
