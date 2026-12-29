@@ -266,8 +266,8 @@ class AuxiliaryTcpTests(unittest.TestCase):
         stop = StopEvent(clock)
         conn = FakeSocket()
         lock = threading.Lock()
-        first = b"\\x08\\x00\\x00\\x00\\x10" + b"\\x08\\x01\\x10\\x08\\x20\\x02\\x2a\\x05hello"
-        second = b"\\x08\\x00\\x00\\x00\\x10" + b"\\x08\\x02\\x10\\x08\\x20\\x02\\x2a\\x05world"
+        first = b"\x08\x00\x00\x00\x10" + b"\x08\x01\x10\x08\x20\x02\x2a\x05hello"
+        second = b"\x08\x00\x00\x00\x10" + b"\x08\x02\x10\x08\x20\x02\x2a\x05world"
         schedule = [(100, first), (300, second)]
         with mock.patch.object(self.srv.time, "monotonic", side_effect=clock.monotonic):
             self.srv.send_mode_tcp_schedule(conn, schedule, 10.0, stop, lock)
@@ -294,7 +294,7 @@ class AuxiliaryTcpTests(unittest.TestCase):
         conn = FakeSocket()
         with mock.patch.object(self.srv.time, "monotonic", side_effect=Clock().monotonic):
             self.srv.send_mode_tcp_schedule(
-                conn, [(100, b"\\x08\\x00\\x00\\x00\\x10abcde")],
+                conn, [(100, b"\x08\x00\x00\x00\x10abcde")],
                 0.0, StopEvent(), threading.Lock(),
             )
         self.assertEqual(conn.sent, [])
