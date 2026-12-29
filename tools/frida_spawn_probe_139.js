@@ -320,6 +320,26 @@ function install() {
                     ' methodInfo=' + args[3]);
             }
         });
+    // Unity UNet system-message registration is separate from the game's UDP dispatcher.
+    attach(mod.base, 'NetworkClient.RegisterHandler', 0x00EFE398,
+        function(args) {
+            emit('Unity.NetworkClient.RegisterHandler',
+                'msg_type=' + args[1].toInt32() +
+                ' handler=' + args[2] +
+                ' methodInfo=' + args[3]);
+        });
+    attach(mod.base, 'NetworkClient.RegisterHandlerSafe', 0x00EE13D4,
+        function(args) {
+            emit('Unity.NetworkClient.RegisterHandlerSafe',
+                'msg_type=' + args[1].toInt32() +
+                ' handler=' + args[2] +
+                ' methodInfo=' + args[3]);
+        });
+    attach(mod.base, 'ClientScene.RegisterSystemHandlers', 0x00EE00B0,
+        function(args) {
+            emit('ClientScene.RegisterSystemHandlers',
+                'client=' + args[1] + ' local_client=' + args[2].toInt32());
+        });
     attach(mod.base, 'NetworkMessageDispatcher.GetCmdType', 0x021FA254,
         function(args) {
             this.command = args[1].toUInt32();
