@@ -687,6 +687,90 @@ function install() {
             try { if (!retval.isNull()) length = retval.add(0x08).readU32(); } catch (e) {}
             emit('PlatformRegisterRes.get_reason', 'string_length=' + length);
         });
+    // Gacha tabs and incubator/turntable result flow.
+    attach(mod.base, 'UIGachaController.ChestID2TabIdx', 0x00C019E8,
+        function(args) {
+            emit('UIGachaController.ChestID2TabIdx', 'chest_id=' + args[1].toInt32());
+        }, function(retval) {
+            emit('UIGachaController.ChestID2TabIdx.result', 'tab_index=' + retval.toInt32());
+        });
+    attach(mod.base, 'UIGachaController.TabIdx2ChestID', 0x00C04C34,
+        function(args) {
+            emit('UIGachaController.TabIdx2ChestID', 'tab_index=' + args[1].toInt32());
+        }, function(retval) {
+            emit('UIGachaController.TabIdx2ChestID.result', 'chest_id=' + retval.toUInt32());
+        });
+    attach(mod.base, 'UIGachaController.OnGachaTabClick', 0x00C048E8,
+        function(args) {
+            emit('UIGachaController.OnGachaTabClick',
+                'selected_tab_index=' + args[1].toInt32());
+        });
+    attach(mod.base, 'UIGachaController.GetGachaContent', 0x00C07750,
+        function(args) {
+            emit('UIGachaController.GetGachaContent',
+                'lottery_type=' + args[1].toInt32());
+        }, function(retval) {
+            emit('UIGachaController.GetGachaContent.result',
+                'content_is_null=' + retval.isNull());
+        });
+    attach(mod.base, 'UIGachaController.CheckGachaOpen', 0x00C03D30,
+        function(args) { emit('UIGachaController.CheckGachaOpen', 'checked'); });
+    attach(mod.base, 'UIGachaController.InitGachaTab', 0x00C046C8,
+        function(args) { emit('UIGachaController.InitGachaTab', 'initialized'); });
+    attach(mod.base, 'UIGachaNormalContent.OnSingleBuy', 0x00C264B0,
+        function(args) {
+            emit('UIGachaNormalContent.OnSingleBuy',
+                'repurchase=' + args[1].toInt32());
+        });
+    attach(mod.base, 'UIGachaNormalContent.OnMultiBuy', 0x00C266E0,
+        function(args) {
+            emit('UIGachaNormalContent.OnMultiBuy',
+                'repurchase=' + args[1].toInt32());
+        });
+    attach(mod.base, 'UIGachaNormalContent.OnPurchaseResult', 0x00C26910,
+        function(args) {
+            emit('UIGachaNormalContent.OnPurchaseResult',
+                'success=' + args[1].toInt32());
+        });
+    attach(mod.base, 'UIGachaNormalContent.ShowDrawResult', 0x00C26334,
+        function(args) {
+            emit('UIGachaNormalContent.ShowDrawResult',
+                'draw_type=' + args[1].toInt32() +
+                ' animation=' + args[2].toInt32());
+        });
+    attach(mod.base, 'UIGachaTurntableContent.OnHatchingDoorClick', 0x00C32D88,
+        function(args) { emit('UIGachaTurntableContent.OnHatchingDoorClick', 'clicked'); });
+    attach(mod.base, 'UIGachaTurntableContent.OnSingleBuy', 0x00C30CE0,
+        function(args) {
+            emit('UIGachaTurntableContent.OnSingleBuy',
+                'repurchase=' + args[1].toInt32());
+        });
+    attach(mod.base, 'UIGachaTurntableContent.OnMultiBuy', 0x00C30F08,
+        function(args) {
+            emit('UIGachaTurntableContent.OnMultiBuy',
+                'repurchase=' + args[1].toInt32());
+        });
+    attach(mod.base, 'UIGachaTurntableContent.OnPurchaseResult', 0x00C31130,
+        function(args) {
+            emit('UIGachaTurntableContent.OnPurchaseResult',
+                'success=' + args[1].toInt32());
+        });
+    attach(mod.base, 'UIGachaTurntableContent.ShowDrawResult', 0x00C315F8,
+        function(args) {
+            emit('UIGachaTurntableContent.ShowDrawResult',
+                'draw_type=' + args[1].toInt32() +
+                ' animation=' + args[2].toInt32());
+        });
+    attach(mod.base, 'UIGachaTurntableContent.Circle', 0x00C31340,
+        function(args) {
+            emit('UIGachaTurntableContent.Circle',
+                'result_info_is_null=' + args[1].isNull());
+        });
+    attach(mod.base, 'UIGachaTurntableContent.OnRareProbabilityClick', 0x00C32FA0,
+        function(args) { emit('UIGachaTurntableContent.OnRareProbabilityClick', 'clicked'); });
+    attach(mod.base, 'UIGachaTurntableContent.ShowRareProbabilityTips', 0x00C330A8,
+        function(args) { emit('UIGachaTurntableContent.ShowRareProbabilityTips', 'shown'); });
+
     attach(mod.base, 'UIModelGacha.RequestGachaInfoRes', 0x010ED2E4,
         function(args) {
             emit('UIModelGacha.RequestGachaInfoRes',
