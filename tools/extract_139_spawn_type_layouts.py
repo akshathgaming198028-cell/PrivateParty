@@ -41,7 +41,7 @@ TARGETS = (
     "LobbyServiceConnectionHandler", "TCPClientMessageUtil", "GameOpeningInfoReq",
     "UILobbyNewController", "UIModelGroup",
     "UIDebugInfoController", "UIDebugLoginController", "UIDebugSettingView",
-    "UILoginController", "UILoginViewExt", "DebugInfoUI",
+    "UILoginController", "UILoginView", "UILoginViewExt", "DebugInfoUI",
     "UIBaseController", "UIBaseView", "ResourceID",
     "UIDebugSetting", "GameConfig", "GameConfig_LocalConfig", "LocalConfig",
     "CSGetEPInfoRes", "CSGetManualCollectInfoRes", "ManualCollectInfo",
