@@ -6,6 +6,8 @@ on:
       - feature/legendary-139-aux-tcp
     paths:
       - ".github/workflows/build-139-mode-streams.yml"
+      - "tools/extract_139_udp_stream.py"
+      - "tools/extract_139_mode_streams.py"
   workflow_dispatch:
 
 permissions:
