@@ -9,7 +9,9 @@ on:
       - "docs/server/srv_139.py"
       - "tools/update_embedded_server.py"
       - "tools/extract_139_udp_stream.py"
-      - "tools/test_srv139_aux_tcp.py"\n      - "tools/inventory_139_pcap_modes.py"\n      - "tools/test_inventory_139_pcap_modes.py"
+      - "tools/test_srv139_aux_tcp.py"
+      - "tools/inventory_139_pcap_modes.py"
+      - "tools/test_inventory_139_pcap_modes.py"
       - "tools/test_update_embedded_server.py"
   workflow_dispatch:
 
@@ -32,7 +34,8 @@ jobs:
         run: |
           set -euo pipefail
           python3 -m py_compile docs/server/srv_139.py tools/update_embedded_server.py tools/extract_139_udp_stream.py
-          python3 tools/test_srv139_aux_tcp.py\n          python3 tools/test_inventory_139_pcap_modes.py
+          python3 tools/test_srv139_aux_tcp.py
+          python3 tools/test_inventory_139_pcap_modes.py
           python3 tools/test_update_embedded_server.py
 
       - name: Download the existing integrated Barbosa build
@@ -53,6 +56,9 @@ jobs:
           set -euo pipefail
           mkdir -p input/research build
           gh release download Research --pattern "PCAPdroid.zip" --dir input/research --repo "$GH_REPO"
+          python3 tools/inventory_139_pcap_modes.py \
+            --pcap-zip input/research/PCAPdroid.zip \
+            --output build/mode_capture_inventory.json
           python3 tools/extract_139_udp_stream.py \
             --pcap-zip input/research/PCAPdroid.zip \
             --output build/udp_capture_data.py
@@ -91,6 +97,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: legendary-barbosa-139-match-replay-candidate
-          path: |\n            Barbosa139-match-replay-candidate.apk\n            build/mode_capture_inventory.json
+          path: |
+            Barbosa139-match-replay-candidate.apk
+            build/mode_capture_inventory.json
           if-no-files-found: error
           retention-days: 30
