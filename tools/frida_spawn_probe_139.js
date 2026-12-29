@@ -753,6 +753,10 @@ function install() {
         null, function(retval) {
             emit('GameSettingData.HasHighFPSSetting', 'value=' + retval.toInt32());
         });
+    attach(mod.base, 'GameSettingData.ShowHighFrameOption', 0x0126F3F8,
+        null, function(retval) {
+            emit('GameSettingData.ShowHighFrameOption', 'value=' + retval.toInt32());
+        });
     attach(mod.base, 'GameSettingData.ShowShadowOption', 0x0126F4EC,
         null, function(retval) {
             emit('GameSettingData.ShowShadowOption', 'value=' + retval.toInt32());
@@ -794,6 +798,10 @@ function install() {
     attach(mod.base, 'GameFacade.SetFrameRate', 0x015FA1AC,
         function(args) {
             emit('GameFacade.SetFrameRate', 'requested_fps=' + args[1].toInt32());
+        });
+    attach(mod.base, 'GameFacade.GetFrameRate', 0x015FA2A4,
+        null, function(retval) {
+            emit('GameFacade.GetFrameRate', 'fps=' + retval.toInt32());
         });
 
     attach(mod.base, 'UIModelLogin.RequestLogin', 0x00F54744,
