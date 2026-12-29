@@ -2016,3 +2016,12 @@ The APK inventory now confirms the embedded-runtime layout directly in **both** 
 A follow-up source-extraction pass now scans the full 1.39 generated `Assembly-CSharp.h` for debug controller/resource declarations. This is intended to bridge the managed debug UI symbols to native IL2CPP addresses; the earlier C# stubs alone were insufficient. The extraction workflow for this header scan is queued under run `52631821439`. The OBB nested-archive scan is included in the subsequent inspector-script commit and still needs a run/artifact confirmation.
 
 **Porting implication:** the Smokey design's runtime components are `libnode.so` + `libnodejni.so` + Java/JNI bootstrap + native vault unpacker + encrypted server payload + persistent local database + Unity OBB data. This is a useful architectural reference, but moving this stack into the 1.39 APK would be a major runtime integration project. It is not required to fix the current Chaquopy guest/login gate, and no Node runtime migration is authorized or started. Keep the existing 1.39 implementation as the active path unless comparative evidence shows a specific limitation that justifies changing it.
+
+
+## Login handoff comparison from Smokey source — 2026-12-30
+
+The recovered Smokey 1.70 `MajorLogin.js` documents a concrete post-auth handoff: an existing account receives a newly stored token and a `MajorLoginRes` containing `account_id`, region fields, `token`, `ttl`, and `server_url`; its comments say the client then proceeds to `GetLoginData`. The same source keeps unknown accounts on an HTTP 404 registration path rather than auto-creating them in MajorLogin. `MajorRegister.js` separately creates the account and returns `PlatformRegisterRes.success=true`.
+
+This is **1.70 reference behavior**, not yet proven 1.39 behavior. It does sharpen the 1.39 investigation because the 1.39 export independently contains `MajorLoginRes.server_url`, and the client log currently stops after `/MajorLogin`. We must inspect the actual 1.39 `LoginReq`, `MajorLoginRes`, `LoginRes`, `PlatformRegisterReq/Res`, and the client method that consumes `server_url` before deciding whether the next request should be `GetLoginData`, a different host, or a TCP connection. The source extraction script has been expanded to include those exact 1.39 login schema classes; its next successful report will include them.
+
+**Do not** port the Smokey 1.70 HTTP handler or 404/register behavior directly into 1.39. Use this as a sequence hypothesis to test against 1.39 request captures, field tags, and runtime logs.
