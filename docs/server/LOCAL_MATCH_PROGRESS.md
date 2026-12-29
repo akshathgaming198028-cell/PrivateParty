@@ -689,3 +689,20 @@ The 1.39 IL2CPP metadata contains concrete getters on `MatchmakingSussNtf`, conf
 The notification handler is `LobbyServiceConnectionHandler.OnMsgMatchMakingSussNtf` at 0x01CF86EC; `OnMsgMatchMakingStartNtf` is at 0x01CF8FCC; `MatchmakingSussNtf::.ctor` is at 0x0232BA0C. The user-provided sample's field 5 value 16 is therefore `sleep_ms`, not a match countdown duration. The observed ~14–73 second request-to-notification delay is a separate matchmaking wait before this notification arrives.
 
 The Frida probe now hooks the notification handler and the scalar getters (including `sleep_ms`, map/game/match IDs), plus pointer-only observations of `server_addr`, `secret`, and `prepare_token`. It does not dump token or secret contents. This will establish whether the client actually invokes the prepare-token getter and whether the decoded mode values reach the client handler in the Barbosa process.
+
+
+## Main lobby TCP keepalive ACK fix — 2026-12-29
+
+The raw PCAPs confirm the main 10701 connection uses a periodic control exchange: client sends the exact two-byte `02 01` keepalive and server answers with a one-byte `02`. The captures show 27/27 pairs in the SENT Classic trace, 63/63 in br phuss, 83/83 in Clash Squad, and 134/134 in Zombie. Client keepalives are spaced about 8 seconds apart; captured server ACK arrival is roughly 335–604 ms later in the remote capture.
+
+The previous `srv_139.py::tcp_conn` silently discarded any buffer beginning with `02` and never sent the matching one-byte ACK. It also replayed the captured one-byte `02` replies in the bulk `CONV[idx]` response list, detached from the individual keepalive requests.
+
+Implemented on the research branch:
+- Added `parse_main_tcp_buffer()` to preserve partial control prefixes and framed messages, recognize only `02 01`, and emit an ordered keepalive/frame event stream.
+- `tcp_conn` now answers each received `02 01` with one `02` immediately.
+- One-byte `02` entries are skipped when replaying the fixed conversation list, preventing the captured keepalive ACKs from being sent as a burst.
+- Added tests for keepalive/frame ordering, partial keepalive buffering, and unknown control-prefix rejection.
+
+**CI passed** for protocol, mode routing, embedded server, and Frida probe syntax on commit `4514cd6ee1c6ed85d6b234cddfd101ee060deeb0` (run 52471422049).
+
+Remaining main-TCP issues: the 21-byte cmd=8 server heartbeat frames in the fixed replay are still sent immediately as a burst rather than at the observed ~8-second cadence; the conversation is still selected by fixed index and remains BR-only; mode-specific notification/token and request-to-notification delays are not yet integrated. The automatically triggered incremental build from this small keepalive fix is not a test-ready candidate and must not be installed as the multi-mode build.
