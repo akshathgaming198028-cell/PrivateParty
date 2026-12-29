@@ -94,3 +94,15 @@ This is a storage foundation, not completed client integration: registration rou
 Latest validated source change before this handoff: protocol regression repair commit b2a420391fda55234b106b3d04421a1abff5d8b7; protocol workflow 52611468378 passed. The incremental candidate build triggered by that commit (52611468250) was still running when checked. The detailed ledger records the result and limitations.
 
 Important current state distinction: srv_139.py has a versioned, atomically-written per-install JSON state scaffold for identity, profile, equipment, inventory, progression and preferences. It migrates legacy nickname/avatar data and preserves those sections when identity changes. This does not yet make in-game customization or progression functional: /GetBackpack, /ChooseLoadout and /SelectProfile still use captured/static responses, and no confirmed client request route mutates the expanded state. Next work should map exact protobuf tags and request routes, then connect validated local mutations and dynamic response encoders. Do not claim account registration is verified: /PlatformRegister remains a provisional route pending device trace.
+
+
+### Profile-state CI correction and current status — 2026-12-30
+
+The first profile-state test commits exposed a missing finally cleanup in the test harness. That syntax regression was corrected; the latest three protocol CI runs passed:
+- 52611723228 (run 273, af17d09)
+- 52611837852 (run 274, cf4c43f)
+- 52611863727 (run 275, c66a7e5)
+
+Nested state maps now merge recursively, so updating one currency balance does not erase sibling balances. These are automated storage-helper tests only, not client-side persistence validation.
+
+Newest incremental APK candidate workflow is run 52611863711 (run 113, commit c66a7e5); check whether it completes signing and uploads an artifact before claiming a new candidate exists. See the latest dated entry in LOCAL_MATCH_PROGRESS.md for the other overlapping build runs and evidence limits.
