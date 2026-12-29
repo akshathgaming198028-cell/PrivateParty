@@ -385,3 +385,16 @@ CI verification:
 - Artifact size: 4,769,155 bytes.
 
 This confirms the three-mode capture artifact passes structural and compressed-record integrity checks. It does not change the server runtime: docs/server/srv_139.py still imports the BR-only udp_capture_data.py, uses per-IP HELLO alternation, and the TCP 10701 handler still advances through a fixed conversation index. Do not claim mode-aware matchmaking or CS/Zombie runtime support yet.
+
+
+## Additional compressed-stream regression coverage — 2026-12-29
+
+Added explicit negative tests for missing PvP stage durations, a declared packet count that differs from the decoded record count, and malformed compressed stream data.
+
+Second CI verification:
+- Workflow run: 52462736995
+- Job: 162295306526 (`extract`)
+- Result: success; all schema tests, three-mode PCAP extraction, generated module compilation, and artifact upload passed.
+- Artifact ID: 18118914050 (`139-mode-capture-data`, 4,769,155 bytes).
+
+The schema/data pipeline is now CI-green with compressed-record integrity and count checks. Runtime mode selection remains blocked on validated matchmaking-to-UDP session association; do not route Zombie based on the 868-byte packet size because that size is also used by the PvP battle join.
