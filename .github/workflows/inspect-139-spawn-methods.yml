@@ -9,6 +9,7 @@ on:
       - "tools/report_methods.py"
       - "tools/disassemble_139_methods.py"
       - "tools/extract_139_spawn_type_layouts.py"
+      - "tools/frida_spawn_probe_139.js"
   workflow_dispatch:
 
 permissions:
@@ -20,6 +21,8 @@ jobs:
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
+      - name: Validate Frida probe syntax
+        run: node --check tools/frida_spawn_probe_139.js
       - name: Download exact 1.39 native library and metadata
         env:
           GH_TOKEN: ${{ github.token }}
