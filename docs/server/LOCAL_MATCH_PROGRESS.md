@@ -672,3 +672,20 @@ The same PCAPs provide request-to-notification delays:
 - Zombie mode-101 request to notification: 73.045 seconds.
 
 By contrast, `srv_139.py::tcp_conn` sends every frame in `CONV[idx]['replies']` in a tight loop immediately after receiving the request. That means the current replay can deliver the match-found notification and all recorded heartbeat replies far earlier than the captured client timeline. This is a strong candidate explanation for the earlier feedback where matchmaking appeared to hit instantly and the app then returned to the main screen, but it is not yet a proven sole root cause. Correct runtime replay needs per-mode selection **and** realistic response timing; simply rewriting the metadata fields will not fix the timing mismatch or the distinct opaque match token.
+
+
+### MatchmakingSussNtf protobuf field names confirmed from client metadata
+
+The 1.39 IL2CPP metadata contains concrete getters on `MatchmakingSussNtf`, confirming the notification's nested protobuf layout:
+- field 1: `match_id` (`get_match_id` at 0x0232BB18)
+- field 2: `server_addr` (`get_server_addr` at 0x0232BB30)
+- field 3: `secret` (`get_secret` at 0x0232BB38)
+- field 4: `prepare_token` (`get_prepare_token` at 0x0232BB40)
+- field 5: `sleep_ms` (`get_sleep_ms` at 0x0232BB48)
+- field 6: `map_id` (`get_map_id` at 0x0232BB58)
+- field 7: `game_mode` (`get_game_mode` at 0x0232BB68)
+- field 8: `match_mode` (`get_match_mode` at 0x0232BB78)
+
+The notification handler is `LobbyServiceConnectionHandler.OnMsgMatchMakingSussNtf` at 0x01CF86EC; `OnMsgMatchMakingStartNtf` is at 0x01CF8FCC; `MatchmakingSussNtf::.ctor` is at 0x0232BA0C. The user-provided sample's field 5 value 16 is therefore `sleep_ms`, not a match countdown duration. The observed ~14–73 second request-to-notification delay is a separate matchmaking wait before this notification arrives.
+
+The Frida probe now hooks the notification handler and the scalar getters (including `sleep_ms`, map/game/match IDs), plus pointer-only observations of `server_addr`, `secret`, and `prepare_token`. It does not dump token or secret contents. This will establish whether the client actually invokes the prepare-token getter and whether the decoded mode values reach the client handler in the Barbosa process.
