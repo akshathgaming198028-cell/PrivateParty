@@ -8,6 +8,7 @@ from capstone import Cs, CS_ARCH_ARM, CS_MODE_ARM, CS_MODE_THUMB, CS_MODE_LITTLE
 from elftools.elf.elffile import ELFFile
 
 TARGETS = [
+    "GameFacade_CurrentLocalPlayer",
     "LobbyServiceConnectionHandler_OnMsgMatchMakingSussNtf",
     "LobbyServiceConnectionHandler_OnMsgMatchMakingStartNtf",
     "MatchmakingSussNtf_get_prepare_token",
