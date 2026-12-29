@@ -834,3 +834,35 @@ This is strong capture-level evidence that the match-found notification leads fi
 Protocol regression CI passed on commit b89d92b925177f83941f2036bb9504667f6f73b4, including Classic/CS request parsing, strict envelope checks, notification metadata mapping, and a mode-101 parser case. The decrypted UDP analysis workflow also passed on that commit and produced artifact 18165325455. The login-network analyzer's mixed TCP/UDP row-shape bug was corrected in the same commit; its new output has no flows to the old hard-coded 93.127.212.2:8080 target, so that IP is not confirmed as an active login endpoint by these captures.
 
 Remaining limits: the correlation report does not prove that the first UDP packet alone creates the player; it establishes the network sequence. The character-not-spawning investigation still needs runtime dispatcher registration/invocation traces and a useful, correctly mapped disassembly of the client player-creation path. Current disassembly at several candidate addresses is not trustworthy enough to infer function behavior. No runtime mode routing has been integrated into srv_139.py, and no APK has been rebuilt from these findings.
+
+
+### Runtime routing and retained spawn-trace review — 2026-12-29
+
+A fresh source audit confirms that mode routing is now wired into docs/server/srv_139.py (this supersedes the older checkpoint saying mode streams were only embedded and not wired):
+- The 105-byte TCP match-start frame is parsed and its nested mode value selects a captured mode-specific TCP response schedule.
+- The selected mode is stored for the client address; the scheduled match-found notification is replayed with the UDP endpoint rewritten to 127.0.0.1:10112.
+- UDP HELLO/cmd=100 sessions select the matching embedded mode stream. BR and Clash Squad route first to waiting-island data and then to the later battle stream; Zombie uses direct_pve and never selects a waiting-island stream.
+- Unknown mode values are not given a cross-mode replay.
+- Runtime helpers and embedded-server regression tests cover PvP waiting→battle, direct Zombie PvE, unsupported modes, timed TCP schedule ordering/cancellation, endpoint rewriting, and the 780/868-byte cmd=100 sizes.
+
+CI evidence:
+- Protocol and embedded-server tests passed on commit 0b3d9cae80e2d6cd8ea62785b1a4214d3afa9275.
+- Mode-stream extraction/build validation passed on the same commit.
+- Mode-specific TCP schedule extraction and the TCP→UDP correlation workflow passed on commit b1f21972ccc02d7b6456bf42a45d2c68f9f5096f.
+- The incremental Barbosa 1.39 candidate build completed successfully on that commit; artifact 18164538575 is approximately 719 MB. It has not been installed or device-validated, and it is not being treated as a finished/tested game.
+
+### Character spawn and main-screen evidence review
+
+The retained Feedback.txt describes an earlier PC-kit test in which the guest reached the main screen, then pressing Start produced a match-found response and completed a loading bar but returned to the main screen just before the lobby appeared. A later attempt displayed the matchmaking animation/countdown/cancel UI but did not reach a match even after minutes. This means the main-screen guest-login path did work at least once in that older test; the observed failure was downstream in match join/scene transition, not proof of a guest-login failure.
+
+The older Frida traces show two WaitingResponseHandler constructor/Init pairs, then PlayerSpawnRegion construction. In the Barbosa trace, the decrypted-state getter was read 163 times in roughly 3.15 seconds; every recorded buffer was 1,420 bytes, with only one sample marked name=1. The trace did not hook Player.CreatePlayer, did not show PlayerSpawnPoint construction, and did not establish that the local avatar was instantiated. These 1,420-byte reads are evidence that the client consumed a structured state/config buffer after PlayerSpawnRegion construction, not evidence that player spawning succeeded.
+
+The current 1.39 Frida probe now includes hooks for NetworkMessageDispatcher.RegisterHandler/GetCmdType/Invoke, LobbyServiceConnectionHandler.OnMsgMatchMakingSussNtf, MatchmakingSussNtf mode getters, Player.CreatePlayer entry/return, PlayerNetwork.InitProperties/SetIsInWaitingRoom/SyncStateWithServer/UpdateKinematics, WaitingResponseHandler, and PvE spawn/boss lifecycle methods. Its JavaScript syntax is checked in CI. A fresh trace from the current Barbosa build is still needed to determine whether the failure is: missing/incorrect UDP message dispatch, absent player/spawn data, a Player.CreatePlayer failure/null return, waiting-room state not being set, or a scene/UI transition problem.
+
+### Guest validity and main-screen status
+
+The captured guest grant advertises expires_in=1,296,000 seconds (15 days) and a refresh window of 2,592,000 seconds (30 days). The embedded server refreshes create_time, expiry_time, and refresh_expiry_time in the JSON response but deliberately leaves the opaque access/refresh token strings unchanged. Therefore the JSON timestamps stay fresh, but indefinite token validity is not proven. The earlier main-screen success shows that the captured guest path can work in at least one prior run; it does not prove that the token will remain valid forever or that all post-login services are complete.
+
+### Current gate
+
+Matchmaking request parsing, mode selection, mode-specific TCP schedule replay, UDP mode selection, and mode-specific capture streams are now integrated in source and have CI coverage. The remaining critical gate is runtime validation on the actual client: guest/main-screen stability, waiting-island scene entry, local player creation/appearance, second PvP battle session, direct Zombie wave progression/boss/results, and clean return to the main screen. No claim is made that those runtime paths are solved yet.
