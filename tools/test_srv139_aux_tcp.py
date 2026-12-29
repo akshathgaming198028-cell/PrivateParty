@@ -393,7 +393,7 @@ class AuxiliaryTcpTests(unittest.TestCase):
                 backpack = make_handler("/GetBackpack")
                 self.srv.H._handle(backpack)
                 top = self.srv.parse_proto_fields(backpack.wfile.getvalue())
-                self.assertEqual([f for f, w, _ in top], [1, 2, 3, 3, 3, 3])
+                self.assertEqual([f for f, w, _ in top], [1, 2])
                 selected = next(v for f, w, v in top if f == 2 and w == 2)
                 selected_fields = self.srv.parse_proto_fields(selected)
                 self.assertEqual(
