@@ -264,6 +264,12 @@ def extract_direct_pve(pcap_data: bytes):
     if not required.issubset(commands):
         raise ValueError("direct PvE stream missing required commands: %s" %
                          sorted(required - commands))
+    special_timeline = collections.defaultdict(collections.Counter)
+    for delta_ms, packet in stream:
+        command = parse_header(packet)[1]
+        if command >= 1000:
+            special_timeline[delta_ms // 60000][command] += 1
+
     module = "\n".join([
         '"""Generated from the private 1.39 direct-start Zombie PvE capture."""',
         "DIRECT_WELCOME_HEX = %r" % welcome.hex(),
@@ -283,6 +289,10 @@ def extract_direct_pve(pcap_data: bytes):
         ).items())),
         "first_commands": [parse_header(packet)[1] for _, packet in stream[:20]],
         "last_commands": [parse_header(packet)[1] for _, packet in stream[-40:]],
+        "special_command_timeline": [
+            {"minute": minute, "counts": dict(sorted(counts.items()))}
+            for minute, counts in sorted(special_timeline.items())
+        ],
     }
 
 
