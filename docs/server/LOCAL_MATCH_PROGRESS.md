@@ -1470,3 +1470,42 @@ The exact client also exposes:
 The Frida probe now logs those avatar-profile mutations, response callback outcomes, and (during the profile response window) avatar IDs, equipped-clothes array counts and selected-state booleans. It does not log clothing IDs, nicknames or credentials. This should help distinguish an incomplete profile snapshot from a missing unlock/equip mutation path.
 
 The exact `LoginProfileRes`, `CSGetProfileListRes`, `AvatarProfile` and graphics-setting type-layout extraction completed successfully in workflow run `52603694041`. No runtime profile or clothing state has been device-verified.
+
+
+## 2026-12-30 — Login profile response schema and latest candidate build
+
+### LoginGetProfile is now mapped one level deeper
+
+The exact 1.39 metadata confirms `LoginProfileRes` contains three nested members:
+
+1. `profile_res` → `CSGetProfileListRes`
+2. `skill_res` → `CSGetSkillListRes`
+3. `pet_info` → `PetInfo`
+
+`CSGetProfileListRes` contains a repeated `AvatarProfile` list. The HAR-only recursive schema report found five repeated profile records in the captured profile list, with nested message lengths 25, 42, 42, 44 and 46 bytes. The sibling skill response is a 15-byte nested message with two fields (field 1 varint, field 2 length-delimited 8-byte value); pet info is a 10-byte nested message with varint fields 1, 3 and 5.
+
+The active static `GET /LoginGetProfile` reply is 40 bytes:
+- Top-level field 1: 29-byte profile-list message containing one profile record (27 bytes).
+- Top-level field 2: 5-byte skill message with one varint.
+- Top-level field 3: empty pet-info message.
+
+This means the static reply has the same three-member outer `LoginProfileRes` shape but only a one-profile/minimal skill/pet payload compared with the five-profile HAR snapshot. It is not safe to copy the HAR response wholesale because the contained profile data is account-specific. The next extraction adds `CSGetSkillListRes`, `PetInfo` and `AvatarSkillSlot` to resolve their exact member names and build a local profile response from valid 1.39 schema elements.
+
+The recursive HAR analyzer deliberately emits only field numbers, wire types and lengths, not profile values or account identifiers. Some packed numeric/string byte fields can accidentally parse as nested protobuf candidates; those candidate sub-shapes are not treated as proof of nested message types without matching metadata.
+
+### Latest candidate is now built
+
+The newer incremental candidate from commit `6575f7690769fe6fa8e7841c7074b9abbb8b8c58` completed successfully:
+
+- Workflow `52603572396`: success.
+- Artifact `legendary-barbosa-139-match-replay-candidate`, ID `18179643312`.
+- APK SHA-256: `71ca63b2f9f7d0751551be4071572f18c3c90f11ee9a7f2cde994dd01777ca14`.
+- Package `com.tech.barbosa`, version `1.39.0`, versionCode `2019081302`.
+- Minimum SDK 15, target SDK 28; ABIs `armeabi`, `armeabi-v7a`, `x86`.
+- Candidate build, incremental patch, signing, manifest checks and artifact upload all succeeded.
+
+This candidate includes the newer app-private profile-storage adjustment. It is still only a CI-built diagnostic candidate: no physical-device install or runtime test has been performed. The latest subsequent changes are research/probe/type-layout work, not changes to the embedded server runtime. The protocol regression suite passed on the latest code commit `2fff49c7d2b3d78594603fc86dbe8df668cfb891` (workflow `52604373910`). The expanded type-layout extraction for the nested skill/pet/profile-slot types is still running (workflow `52604373948`).
+
+### Install decision
+
+There is now a signed candidate artifact available, but it is not yet the recommended user test build. The first-time registration route and request field numbers remain unconfirmed; 8012/6674 discovery services remain unimplemented; and the offline customization gate is unresolved. Do not call this a guest-login/cosmetics/match-ready build. First complete the targeted profile extraction and confirm the registration command path, then decide whether a narrowly scoped device test is worth doing to collect the safe Frida trace.
