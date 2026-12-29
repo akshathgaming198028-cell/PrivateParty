@@ -1065,3 +1065,8 @@ The same event reports whether the local object has a FollowCamera controller wi
 ### Duplicate listener startup guard
 
 The server previously guarded `start()` only within one imported module object. If the Android bootstrap imported `srv_139.py` under multiple module names in the same Python process, each alias could attempt to bind HTTP 8088 and start duplicate TCP/UDP listeners. Startup now uses a process-wide registry stored on Python `builtins`, so the first module import starts the four listeners and later aliases return the same HTTP server without rebinding. A regression test imports two aliases and asserts one HTTP bind plus exactly four listener threads total. This addresses the known repeated `Address already in use` symptom when it is caused by duplicate module imports; a genuinely separate Android process would still have its own registry and must be checked in logcat.
+
+
+### Candidate rebuilt with process-wide startup guard
+
+The incremental Barbosa candidate including the process-wide listener startup guard completed successfully (workflow run `52584311871`, artifact `18170278522`, commit `653bab49184bf5d5c1505d69b506dc271a98270d`). The protocol/regression workflow passed, captured mode streams were extracted, the existing Barbosa APK was patched incrementally, then zipaligned and signed. This candidate includes the completion-driven PvP stage tracker, mode-indexed BR/CS/Zombie capture streams and the process-wide startup guard. It is still not device-validated. The updated local-vs-remote Frida probe syntax also passed CI on commit `279bc11893e10f41f70a19f66cbd7d0988744f6d`; its exact method-address artifact is still running.
