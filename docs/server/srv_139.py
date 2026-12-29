@@ -30,6 +30,11 @@ LOG_PATHS = [
     '/sdcard/Android/data/com.tech.barbosa/files/srv139.log',
     '/sdcard/Download/srv139.log',
 ]
+PROFILE_PATHS = [
+    '/sdcard/Android/data/com.tech.barbosa/files/privateparty-profile.json',
+    os.path.join(os.path.expanduser('~'), 'privateparty-profile.json'),
+]
+PROFILE_LOCK = threading.RLock()
 
 def log(msg):
     line = msg + '\n'
@@ -96,6 +101,90 @@ def _encode_varint(value):
         value >>= 7
     out.append(value)
     return bytes(out)
+
+
+def parse_platform_register_request(message):
+    """Read only the nickname and avatar ID from PlatformRegisterReq; discard credentials."""
+    result = {}
+    pos = 0
+    while pos < len(message):
+        tag, pos = _read_varint(message, pos)
+        field = tag >> 3
+        wire = tag & 7
+        if wire == 0:
+            value, pos = _read_varint(message, pos)
+            if field == 5:
+                result["avatar_id"] = value
+        elif wire == 1:
+            pos += 8
+            if pos > len(message):
+                raise ValueError("truncated PlatformRegisterReq fixed64")
+        elif wire == 2:
+            size, pos = _read_varint(message, pos)
+            end = pos + size
+            if end > len(message):
+                raise ValueError("truncated PlatformRegisterReq bytes")
+            value = message[pos:end]
+            pos = end
+            if field == 1:
+                result["nickname"] = value.decode("utf-8").strip()
+        elif wire == 5:
+            pos += 4
+            if pos > len(message):
+                raise ValueError("truncated PlatformRegisterReq fixed32")
+        else:
+            raise ValueError("unsupported PlatformRegisterReq wire type %d" % wire)
+    nickname = result.get("nickname", "")
+    if not nickname or len(nickname) > 32:
+        raise ValueError("PlatformRegisterReq nickname is empty or too long")
+    return result
+
+
+def load_local_profile():
+    with PROFILE_LOCK:
+        for path in PROFILE_PATHS:
+            try:
+                with open(path, "r", encoding="utf-8") as stream:
+                    profile = json.load(stream)
+                if isinstance(profile, dict) and isinstance(profile.get("nickname"), str):
+                    return profile
+            except Exception:
+                pass
+    return {}
+
+
+def save_local_profile(nickname, avatar_id=0):
+    """Persist only the player-chosen nickname and avatar ID; never store auth fields."""
+    payload = {
+        "nickname": nickname,
+        "avatar_id": int(avatar_id or 0),
+    }
+    with PROFILE_LOCK:
+        for path in PROFILE_PATHS:
+            try:
+                directory = os.path.dirname(path)
+                if directory and not os.path.isdir(directory):
+                    os.makedirs(directory, exist_ok=True)
+                temporary = path + ".tmp"
+                with open(temporary, "w", encoding="utf-8") as stream:
+                    json.dump(payload, stream, ensure_ascii=False, separators=(",", ":"))
+                os.replace(temporary, path)
+                return True
+            except Exception:
+                try:
+                    if os.path.exists(path + ".tmp"):
+                        os.remove(path + ".tmp")
+                except Exception:
+                    pass
+    return False
+
+
+def build_platform_register_response(success, reason=""):
+    body = b"\x08" + _encode_varint(1 if success else 0)
+    if reason:
+        encoded = reason.encode("utf-8")
+        body += b"\x12" + _encode_varint(len(encoded)) + encoded
+    return body
 
 
 def rewrite_protobuf_string_field(message, field_number, replacement):
@@ -847,14 +936,43 @@ class H(http.server.BaseHTTPRequestHandler):
     def _handle(self):
         path = self.path.split('?', 1)[0]
         length = int(self.headers.get('Content-Length') or 0)
-        if length:
-            self.rfile.read(length)
+        request_body = self.rfile.read(length) if length else b''
+
+        # The client metadata identifies RequestPlatformRegister(String nickname, UInt32 avatar_id)
+        # and PlatformRegisterReq/Res. The exact command path remains device-trace pending.
+        if self.command.upper() == 'POST' and path == '/PlatformRegister':
+            try:
+                registration = parse_platform_register_request(request_body)
+                saved = save_local_profile(
+                    registration["nickname"], registration.get("avatar_id", 0)
+                )
+                response = build_platform_register_response(
+                    saved,
+                    "" if saved else "local profile storage unavailable",
+                )
+                log("HTTP PlatformRegister nickname_length=%d avatar_id=%d saved=%s" % (
+                    len(registration["nickname"]), registration.get("avatar_id", 0), saved
+                ))
+            except Exception as exc:
+                response = build_platform_register_response(False, "invalid registration request")
+                log("HTTP PlatformRegister rejected request (%s)" % type(exc).__name__)
+            self._reply(response)
+            return
+
         body = lookup_http_response(self.command, path)
         if body is None:
             log('HTTP UNKNOWN %s %s' % (self.command, path))
             self._reply(b'')
         else:
             body = refresh_oauth_response(path, body)
+            profile = load_local_profile()
+            if profile.get("nickname") and path == "/GetLoginData":
+                try:
+                    body = rewrite_protobuf_string_field(
+                        body, 4, profile["nickname"]
+                    )
+                except Exception as exc:
+                    log("HTTP GetLoginData nickname rewrite skipped (%s)" % type(exc).__name__)
             is_json = body.lstrip().startswith((b'{', b'['))
             content_type = ('application/json; charset=utf-8'
                             if is_json else 'application/octet-stream')
