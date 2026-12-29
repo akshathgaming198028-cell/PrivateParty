@@ -149,3 +149,10 @@ Workflow run 52630822687 is currently in progress; a second run 52630855892 was 
 User also requested the visible debug button be enabled in the builds. Existing `debugSkipRoomCheck=true` is only a room-check bypass flag, not proof of a visible debug UI switch. Repository search did not find a confirmed toggle. Use Smokey and Research assets to locate the actual debug UI and controlling condition; patch the 1.39 client only after locating the relevant control/flag and verifying the effect. Do not claim it is enabled yet.
 
 Full asset inventory and architecture notes are in the latest appended section of `LOCAL_MATCH_PROGRESS.md` (commit `1fc0814125ae190f0be95435e3cd2a01972ee247`).
+
+
+## Smokey source inspection update — 2026-12-30
+
+The completed reference inventory reports are downloadable and reviewed. `2022.Server.stuff.zip` contains a 3,651-entry Node.js server source tree under `privateparty-139-embedded/smoky2022-server/`, including HTTP auth/profile handlers, TCP framing/gateway/matchmaking, protocol definitions, database/state modules, LAN services and bootstrap files. This is a substantial source reference, not merely loose binaries. The separate 1.39 IL2CPP export contains the actual `UIDebugInfoController`, `UIDebugLoginController`, `UIDebugSettingView`, `DebugInfoUI` and `UILoginController` C#/IL sources. Exact findings and artifact digests are recorded in the latest Smokey section of `LOCAL_MATCH_PROGRESS.md`.
+
+A targeted extraction step was added in commit `79d2d2234ccf7f35406656880e4576475e9e0f48`, then wired into the reference workflow in commit `6c3e45c4c7da03354102cf05c68c0ab7d2e72d32`. Run `52631172518` is queued. Its artifact should expose selected source excerpts for startup/auth/profile/TCP paths and 1.39 debug UI classes. Next: review those excerpts, trace the actual debug button condition, and compare the 1.39-specific service notes/protocol with our existing Chaquopy server. Do not assume Smokey APK contains this exact source tree, and do not copy 2022 protocol or offsets into 1.39.
