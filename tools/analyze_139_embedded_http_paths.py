@@ -5,6 +5,7 @@ The report contains paths, methods, lengths, hashes and JSON key names only.
 It never emits response bodies, bearer tokens, refresh tokens, or identifiers.
 """
 import argparse
+import ast
 import base64
 import collections
 import hashlib
@@ -46,9 +47,14 @@ def main():
         with zipfile.ZipFile(io.BytesIO(apk.read(APP_IMY))) as app:
             source = app.read("replies_data.py").decode("utf-8")
 
-    namespace = {}
-    exec(compile(source, "embedded/replies_data.py", "exec"), namespace)
-    data = namespace["DATA"]
+    tree = ast.parse(source, filename="embedded/replies_data.py")
+    literals = {}
+    for node in tree.body:
+        if isinstance(node, ast.Assign):
+            for target in node.targets:
+                if isinstance(target, ast.Name) and target.id in ("DATA", "LOGIN_DATA_B64"):
+                    literals[target.id] = ast.literal_eval(node.value)
+    data = literals["DATA"]
     by_path = collections.defaultdict(list)
     entries = []
     for key, value in data.items():
@@ -74,7 +80,7 @@ def main():
             })
 
     login_data = {}
-    encoded = namespace.get("LOGIN_DATA_B64")
+    encoded = literals.get("LOGIN_DATA_B64")
     if encoded:
         try:
             raw = base64.b64decode(encoded)
