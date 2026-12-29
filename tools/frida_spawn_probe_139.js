@@ -292,24 +292,63 @@ function install() {
     attach(mod.base, 'TCPClientMessageUtil.UnSerialize', 0x00BBEAB0,
         function(args) {
             unserializeCalls++;
+            if (unserializeCalls === 1 || unserializeCalls % 30 === 0) {
+                let byteCount = 'unknown';
+                try {
+                    if (!args[1].isNull()) byteCount = args[1].add(0x0c).readU32();
+                } catch (e) {}
+                emit('TCPClientMessageUtil.UnSerialize',
+                    'calls=' + unserializeCalls +
+                    ' byte_array_len=' + byteCount +
+                    ' method_info=' + args[2]);
+            }
+        }, function(retval) {
             if (unserializeCalls === 1 || unserializeCalls % 30 === 0)
-                emit('TCPClientMessageUtil.UnSerialize', 'calls=' + unserializeCalls);
+                emit('TCPClientMessageUtil.UnSerialize.return',
+                    'returned_null=' + retval.isNull());
+        });
+    attach(mod.base, 'RoomJoinNtf.ctor', 0x0232D2E8);
+    attach(mod.base, 'RoomJoinNtf.get_join_player_list', 0x0232D39C,
+        null, function(retval) {
+            emit('RoomJoinNtf.get_join_player_list', 'list=' + retval);
         });
     attach(mod.base, 'RoomStateNtf.ctor', 0x0232DAEC);
+    attach(mod.base, 'RoomStateNtf.get_state', 0x0232DB0C,
+        null, function(retval) {
+            emit('RoomStateNtf.get_state', 'value=' + retval.toInt32());
+        });
     attach(mod.base, 'RoomPlayerInfo.ctor', 0x0232D6F4);
+    attach(mod.base, 'RoomPlayerInfo.get_ready', 0x0232D818,
+        null, function(retval) {
+            emit('RoomPlayerInfo.get_ready', 'value=' + retval.toInt32());
+        });
+    attach(mod.base, 'RoomPlayerInfo.get_role', 0x0232D838,
+        null, function(retval) {
+            emit('RoomPlayerInfo.get_role', 'value=' + retval.toInt32());
+        });
 
     // Local player creation and network-state initialization.
+    // Signature: (this, Transform*, UInt64, enum playerType, bool, Object*, MethodInfo*).
+    // On ARM32 the UInt64 consumes r2/r3, so the following enum/bool are stack args.
     attach(mod.base, 'Player.CreatePlayer', 0x01002B6C,
         function(args) {
             emit('Player.CreatePlayer.enter',
                 'transform=' + args[1] +
-                ' player_type=' + args[3].toInt32() +
-                ' flag=' + args[4].toInt32());
+                ' player_type=' + args[4].toInt32() +
+                ' flag=' + args[5].toInt32() +
+                ' extra_object=' + args[6]);
         }, function(retval) {
             emit('Player.CreatePlayer.exit',
-                'returned_null=' + retval.isNull());
+                'returned_null=' + retval.isNull() +
+                ' player=' + retval);
         });
-    attach(mod.base, 'PlayerNetwork.InitProperties', 0x0094EB08);
+    attach(mod.base, 'PlayerNetwork.InitProperties', 0x0094EB08,
+        function(args) {
+            emit('PlayerNetwork.InitProperties',
+                'this=' + args[0] +
+                ' properties=' + args[1] +
+                ' flag=' + args[2].toInt32());
+        });
     attach(mod.base, 'PlayerNetwork.SetIsInWaitingRoom', 0x0094D248, function(args) {
         emit('PlayerNetwork.SetIsInWaitingRoom',
             'this=' + args[0] + ' value=' + args[1].toInt32());
