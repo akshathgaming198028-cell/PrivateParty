@@ -18,10 +18,12 @@ Restore original Barbosa Free Fire 1.39 as a standalone offline game: first-inst
 
 ## Current status — 2026-12-30
 
-- Latest signed candidate was built from commit `6575f7690769fe6fa8e7841c7074b9abbb8b8c58`, workflow `52603572396`, artifact `18179643312`. APK SHA-256: `71ca63b2f9f7d0751551be4071572f18c3c90f11ee9a7f2cde994dd01777ca14`. Package `com.tech.barbosa`, version `1.39.0`, min SDK 15 / target SDK 28, ABIs `armeabi`, `armeabi-v7a`, `x86`.
-- Protocol tests passed on latest code commit `2fff49c7d2b3d78594603fc86dbe8df668cfb891` (run `52604373910`). Expanded type-layout extraction for nested skill/pet/profile-slot types is running under workflow `52604373948`.
-- No candidate has been validated on a physical device. The signed APK is a diagnostic candidate, not a guest-login/cosmetics/match-ready release. Do not call guest login, billboard display, character spawn, cosmetics, matchmaking or full gameplay working until device evidence exists.
-- No install is requested yet: first confirm the registration command/field numbers, finish profile type extraction and review the remaining 8012/6674 and offline-customization blockers.
+- Latest branch HEAD checked: `d18f0d27d472d0f25113ed7652ef3329762b78d4` on `feature/legendary-139-aux-tcp`. Always recheck before work; commits are still moving.
+- Latest signed APK candidate remains artifact `18179643312` from workflow `52603572396`, built from commit `6575f7690769fe6fa8e7841c7074b9abbb8b8c58`. SHA-256: `71ca63b2f9f7d0751551be4071572f18c3c90f11ee9a7f2cde994dd01777ca14`. It is a diagnostic candidate, not a feature-complete install.
+- Protocol regression workflow `52608166313` passed on commit `95e7b15d8695f9a04e663ee72dc0becf7b904031`. A newer metadata/spawn inspection workflow `52608166179` was still running at the last check; the current branch head is newer than both, so recheck its latest checks.
+- No candidate has been validated on a physical device. No guest login, chosen nickname persistence, billboard display, mode visibility, local character spawn, gacha spin, cosmetics, matchmaking or full gameplay is device-confirmed.
+- Do not ask the user to install the old candidate yet. The registration route/tag mapping, full local profile response, offline customization gate, 8012/6674 discovery dependencies, and local match-service coverage still need work.
+- Project progress is being committed to both this short handoff and the detailed `LOCAL_MATCH_PROGRESS.md`. The detailed ledger now includes nested profile model mapping, gacha/incubator route analysis, likely turntable chest identification, and the opening-info-driven mode visibility gate.
 
 ## Key confirmed research
 
