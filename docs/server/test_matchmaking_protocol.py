@@ -61,10 +61,45 @@ class MatchmakingProtocolTests(unittest.TestCase):
         self.assertEqual(decoded["endpoint"], "127.0.0.1:10112")
         self.assertEqual(decoded["secret"].hex(), "8f9a2b3c4d5e6f7a8b9c0d1e2f3a4b5c")
         self.assertEqual(decoded["metadata_fields"], {6: 1, 7: 1, 8: 1})
+        self.assertEqual(decoded["mode_metadata"], {"map_id": 1, "game_mode": 1, "match_mode": 1})
         self.assertEqual(decoded["opaque_token_length"], 12)
         self.assertNotIn("token", decoded)
 
-    def test_server_frame_length_is_strict(self):
+
+    def test_client_mode_101_is_decoded(self):
+        nested = (
+            fld_bytes(1, b"\\x01")
+            + fld_varint(2, 101)
+            + fld_varint(4, 1)
+            + fld_bytes(6, b"opaque-id")
+        )
+        body = fld_varint(1, 1) + fld_bytes(2, nested)
+        frame = b"\\x03\\x01" + len(body).to_bytes(4, "big") + body
+        self.assertEqual(parse_client_match_start(frame)["mode_value"], 101)
+
+    def test_notification_fields_6_7_8_map_to_mode_tuple(self):
+        for expected in ((1, 1, 1), (1, 15, 1), (6, 101, 1)):
+            with self.subTest(metadata=expected):
+                inner = (
+                    fld_varint(1, 93199)
+                    + fld_bytes(2, b"127.0.0.1:10112")
+                    + fld_bytes(3, b"8f9a2b3c4d5e6f7a8b9c0d1e2f3a4b5c")
+                    + fld_bytes(4, b"opaque-token")
+                    + fld_varint(5, 16)
+                    + fld_varint(6, expected[0])
+                    + fld_varint(7, expected[1])
+                    + fld_varint(8, expected[2])
+                )
+                body = fld_bytes(5, inner)
+                frame = b"\\x03\\x00" + len(body).to_bytes(3, "big") + body
+                decoded = parse_matchmaking_success(frame)
+                self.assertEqual(
+                    (decoded["mode_metadata"]["map_id"],
+                     decoded["mode_metadata"]["game_mode"],
+                     decoded["mode_metadata"]["match_mode"]),
+                    expected,
+                )
+\n    def test_server_frame_length_is_strict(self):
         body = fld_bytes(5, b"")
         frame = b"\x03\x00" + (len(body) + 1).to_bytes(3, "big") + body
         with self.assertRaisesRegex(ValueError, "server frame length"):
