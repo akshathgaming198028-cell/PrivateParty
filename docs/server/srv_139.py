@@ -473,6 +473,174 @@ def parse_proto_fields(data):
     return fields
 
 
+def encode_proto_varint_field(field_number, value):
+    return _encode_varint((field_number << 3) | 0) + _encode_varint(int(value))
+
+
+def encode_proto_bytes_field(field_number, payload):
+    return (
+        _encode_varint((field_number << 3) | 2)
+        + _encode_varint(len(payload))
+        + payload
+    )
+
+
+def encode_packed_uint32_field(field_number, values):
+    packed = b"".join(_encode_varint(int(value)) for value in values)
+    return encode_proto_bytes_field(field_number, packed) if packed else b""
+
+
+def parse_repeated_uint32(fields, field_number):
+    values = []
+    for field, wire, value in fields:
+        if field != field_number:
+            continue
+        if wire == 0:
+            values.append(int(value))
+        elif wire == 2:
+            pos = 0
+            while pos < len(value):
+                item, pos = _read_varint(value, pos)
+                values.append(int(item))
+        else:
+            raise ValueError("unexpected wire type for repeated uint32 field")
+    return values
+
+
+def parse_choose_loadout_request(message):
+    fields = parse_proto_fields(message)
+    clothes_ids = parse_repeated_uint32(fields, 1)
+    group_id = next((int(value) for field, wire, value in fields
+                     if field == 2 and wire == 0), 0)
+    if len(clothes_ids) > 64:
+        raise ValueError("too many selected loadout items")
+    return {"clothes_ids": clothes_ids, "loadout_group_id": group_id}
+
+
+def parse_select_profile_request(message):
+    fields = parse_proto_fields(message)
+    avatar_id = next((int(value) for field, wire, value in fields
+                      if field == 1 and wire == 0), None)
+    if avatar_id is None:
+        raise ValueError("SelectProfile request has no avatar_id")
+    return {"selected_profile_id": avatar_id}
+
+
+def _profile_sections(profile):
+    profile = normalize_local_profile(profile)
+    return (
+        profile,
+        profile.get("profile", {}),
+        profile.get("equipment", {}),
+        profile.get("inventory", {}),
+    )
+
+
+def build_local_wallet(profile):
+    _root, _profile, _equipment, inventory = _profile_sections(profile)
+    currencies = inventory.get("currencies", {})
+    if not isinstance(currencies, dict):
+        currencies = {}
+    coins = int(currencies.get("coins", currencies.get("gold", 0)) or 0)
+    gems = int(currencies.get("gems", currencies.get("diamonds", 0)) or 0)
+    gop_gems = int(currencies.get("gop_gems", 0) or 0)
+    return (
+        encode_proto_varint_field(1, max(0, coins))
+        + encode_proto_varint_field(2, max(0, gems))
+        + encode_proto_varint_field(3, max(0, gop_gems))
+    )
+
+
+def build_local_selected_items(profile):
+    root, profile_data, equipment, _inventory = _profile_sections(profile)
+    avatar_id = profile_data.get("selected_profile_id", root.get("avatar_id", 0))
+    clothes = equipment.get("clothes_ids", [0, 0, 0, 0])
+    slots = profile_data.get("slots", [0] * 15)
+    shows = profile_data.get("shows", [])
+    ranking_cards = profile_data.get("ranking_cards", [])
+    parts = [
+        encode_proto_varint_field(1, int(avatar_id or 0)),
+        encode_proto_varint_field(2, int(profile_data.get("skin_color", 0) or 0)),
+        encode_packed_uint32_field(3, clothes if isinstance(clothes, list) else []),
+        encode_proto_varint_field(5, int(profile_data.get("banner_id", 0) or 0)),
+        encode_proto_varint_field(6, int(profile_data.get("head_pic_id", 0) or 0)),
+        encode_packed_uint32_field(7, slots if isinstance(slots, list) else []),
+        encode_packed_uint32_field(9, shows if isinstance(shows, list) else []),
+        encode_proto_varint_field(10, int(equipment.get("pve_primary_weapon", 0) or 0)),
+        encode_packed_uint32_field(11, ranking_cards if isinstance(ranking_cards, list) else []),
+    ]
+    return b"".join(parts)
+
+
+def build_local_avatar_profile(profile):
+    root, profile_data, equipment, _inventory = _profile_sections(profile)
+    avatar_id = profile_data.get("selected_profile_id", root.get("avatar_id", 0))
+    clothes = equipment.get("clothes_ids", [0, 0, 0, 0])
+    return (
+        encode_proto_varint_field(1, int(avatar_id or 0))
+        + encode_proto_varint_field(2, int(profile_data.get("unlocked_level", 0) or 0))
+        + encode_proto_varint_field(3, int(profile_data.get("skin_color", 0) or 0))
+        + encode_packed_uint32_field(4, clothes if isinstance(clothes, list) else [])
+        + encode_proto_varint_field(6, 1)
+        + encode_proto_varint_field(7, int(equipment.get("pve_primary_weapon", 0) or 0))
+    )
+
+
+def build_local_inventory_item(item):
+    if isinstance(item, int):
+        item = {"id": item, "cnt": 1, "item_status": 1}
+    if not isinstance(item, dict):
+        return b""
+    try:
+        item_id = int(item.get("id", 0))
+        count = int(item.get("cnt", item.get("count", 1)))
+    except (TypeError, ValueError):
+        return b""
+    if item_id <= 0 or item_id > 0xffffffff or count <= 0 or count > 0xffffffff:
+        return b""
+    parts = [
+        encode_proto_varint_field(1, item_id),
+        encode_proto_varint_field(2, count),
+        encode_proto_varint_field(7, int(item.get("item_status", 1) or 1)),
+    ]
+    optional = (
+        ("expire_time", 3), ("left_use_times", 4), ("history_owned_cnt", 5),
+        ("left_expire_time", 6), ("item_type", 8), ("item_sub_type", 9),
+        ("installment_status", 10), ("installment_term", 11),
+        ("installment_create_time", 12), ("installment_next_pay_time", 13),
+    )
+    for key, field in optional:
+        if key in item:
+            try:
+                parts.append(encode_proto_varint_field(field, int(item[key])))
+            except (TypeError, ValueError):
+                pass
+    return b"".join(parts)
+
+
+def build_local_backpack_response(profile):
+    _root, _profile, _equipment, inventory = _profile_sections(profile)
+    wallet = build_local_wallet(profile)
+    selected = build_local_selected_items(profile)
+    items = inventory.get("owned_items", [])
+    if not isinstance(items, list):
+        items = []
+    item_messages = [build_local_inventory_item(item) for item in items[:10000]]
+    return (
+        encode_proto_bytes_field(1, wallet)
+        + encode_proto_bytes_field(2, selected)
+        + b"".join(encode_proto_bytes_field(3, item) for item in item_messages if item)
+    )
+
+
+def build_local_choose_loadout_response(profile):
+    return encode_proto_bytes_field(1, build_local_selected_items(profile))
+
+
+def build_local_select_profile_response(profile):
+    return encode_proto_bytes_field(1, build_local_avatar_profile(profile))
+
+
 def extract_udp_secret_from_conversation():
     for entry in CONV:
         for reply_hex in entry.get('replies', []):
