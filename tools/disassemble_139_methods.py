@@ -83,31 +83,33 @@ def main(lib_path, metadata_path, output_path, xor_key=0x4B):
         f".text XOR key: {xor_key!r}",
         f"Method entries indexed: {len(in_text)}", "",
     ]
+    method_addresses = sorted({item[0] for item in in_text})
     for name, address in targets.items():
         offset = address - text_addr
-        chunk = code[offset:min(len(code), offset + 384)]
-        lines.append(f"## {name} @ 0x{address:08X}")
-        for label, decoder in (("Thumb", thumb), ("ARM", arm)):
-            lines.append(f"### {label} decode")
-            instructions = list(decoder.disasm(chunk, address))[:100]
-            for ins in instructions:
-                lines.append(f"0x{ins.address:08X}: {ins.mnemonic:8} {ins.op_str}")
-            if not instructions:
-                lines.append("(no instructions decoded)")
+        later = [candidate for candidate in method_addresses if candidate > address]
+        end_address = min(later) if later else min(text_end, address + 0x1000)
+        end_address = min(end_address, address + 0x1800)
+        chunk = code[offset:offset + max(4, end_address - address)]
+        lines.append(f"## {name} @ 0x{address:08X} (next method boundary 0x{end_address:08X})")
+        lines.append(f"bytes: {chunk[:64].hex()}")
+        instructions = list(arm.disasm(chunk, address))
+        for ins in instructions:
+            lines.append(f"0x{ins.address:08X}: {ins.mnemonic:8} {ins.op_str}")
+        if not instructions:
+            lines.append("(no ARM instructions decoded)")
         lines.append("")
 
     target_by_addr = {address: name for name, address in targets.items()}
     xrefs = defaultdict(list)
-    for decoder in (thumb, arm):
-        for ins in decoder.disasm(code, text_addr):
-            if ins.mnemonic not in ("bl", "blx") or not ins.operands:
-                continue
-            operand = ins.operands[0]
-            if operand.type == 2:
-                dest = operand.imm & ~1
-                if dest in target_by_addr:
-                    xrefs[target_by_addr[dest]].append((ins.address, ins.mnemonic, ins.op_str))
-    lines.append("## Direct ARM/Thumb call references")
+    for ins in arm.disasm(code, text_addr):
+        if ins.mnemonic not in ("bl", "blx") or not ins.operands:
+            continue
+        operand = ins.operands[0]
+        if operand.type == 2:
+            dest = operand.imm & ~1
+            if dest in target_by_addr:
+                xrefs[target_by_addr[dest]].append((ins.address, ins.mnemonic, ins.op_str))
+    lines.append("## Direct ARM-state call references")
     for name, address in targets.items():
         refs = xrefs.get(name, [])
         lines.append(f"### {name} @ 0x{address:08X}: {len(refs)} direct call(s)")
