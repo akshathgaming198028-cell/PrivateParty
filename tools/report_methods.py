@@ -7,7 +7,7 @@ import json
 import re
 import sys
 
-PATTERN = re.compile(r"Offline|SwitchToOffline|UIModelLogin|GuestLogin|Login|VersionCheck|HotUpdate|Hotupdater|Bugly|Guest|PlayerSpawnRegion|PlayerSpawnPoint|WaitingResponseHandler|LobbyGameCutScene|LobbyFogSetting|RoomStateNtf|RoomPlayerInfo|PlayerNetwork|SetIsInWaitingRoom|SyncStateWithServer|UpdateKinematics|ReviveInitMotionState|PlayerRoundSpawnPoints|MatchmakingSussNtf|MatchmakingSuccess|Matchmaking|BattleStart|OnMsgMatch|OnMsgBattle|WaitingRoom|RoomJoinNtf|RoomInfo|MessageNotify", re.I)
+PATTERN = re.compile(r"Offline|SwitchToOffline|UIModelLogin|GuestLogin|Login|VersionCheck|HotUpdate|Hotupdater|Bugly|Guest|PlayerSpawnRegion|PlayerSpawnPoint|WaitingResponseHandler|LobbyGameCutScene|LobbyFogSetting|RoomStateNtf|RoomPlayerInfo|PlayerNetwork|SetIsInWaitingRoom|SyncStateWithServer|UpdateKinematics|ReviveInitMotionState|PlayerRoundSpawnPoints|MatchmakingSussNtf|MatchmakingSuccess|Matchmaking|BattleStart|OnMsgMatch|OnMsgBattle|WaitingRoom|RoomJoinNtf|RoomInfo|MessageNotify|Zombie|DeathUprising|Death_Uprising|PvE|PVE|Wave|Boss|Butcher|Monster", re.I)
 
 
 def main(src, dst):
