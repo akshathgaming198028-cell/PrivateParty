@@ -8,8 +8,6 @@ on:
       - ".github/workflows/update-139-aux-tcp.yml"
       - "docs/server/srv_139.py"
       - "tools/update_embedded_server.py"
-      - "tools/extract_139_mode_streams.py"
-      - "tools/test_139_mode_stream_schema.py"
       - "tools/extract_139_udp_stream.py"
       - "tools/test_srv139_aux_tcp.py"
       - "tools/inventory_139_pcap_modes.py"
