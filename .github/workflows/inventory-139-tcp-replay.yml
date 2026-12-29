@@ -1,0 +1,30 @@
+name: Inspect bundled 1.39 TCP replay messages
+
+on:
+  push:
+    branches:
+      - feature/legendary-139-aux-tcp
+    paths:
+      - ".github/workflows/inventory-139-tcp-replay.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Decode replay framing and protobuf field shapes
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          python3 -m py_compile tools/inventory_139_tcp_replay.py
+          python3 tools/inventory_139_tcp_replay.py --input docs/server/tcp_conv.b64 --output build/tcp_replay_inventory.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 139-tcp-replay-inventory
+          path: build/tcp_replay_inventory.json
+          if-no-files-found: error
+          retention-days: 30
