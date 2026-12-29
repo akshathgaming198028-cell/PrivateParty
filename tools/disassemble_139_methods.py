@@ -7,7 +7,12 @@ from capstone import Cs, CS_ARCH_ARM, CS_MODE_ARM, CS_MODE_THUMB, CS_MODE_LITTLE
 from elftools.elf.elffile import ELFFile
 
 TARGETS = [
-    "GameFacade_CurrentLocalPlayer",
+    "GameFacade_CurrentLocalPlayer", "GameFacade_LoadMPWaitingGame",
+    "GameFacade_IsNoWaitingRoomGame", "GameFacade_GetLocalPlayerOrObServer",
+    "GameFacade_GetLocalPlayerOrObserverTarget", "GameFacade_GetLocalPlayerUserID",
+    "ArenaPlayerManager_CreatePlayers", "PlayerNetwork_InitProperties",
+    "PlayerNetwork_OnUpdate", "ClientScene_OnLocalClientObjectSpawn",
+    "ClientScene_OnObjectSpawnFinished",
     "LobbyServiceConnectionHandler_OnMsgMatchMakingSussNtf",
     "LobbyServiceConnectionHandler_OnMsgMatchMakingStartNtf",
     "MatchmakingSussNtf_get_prepare_token",
