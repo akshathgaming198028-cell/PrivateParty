@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import hashlib
 import socket
 import struct
 import zipfile
@@ -134,6 +135,26 @@ def decode_tcp_frames(stream, direction):
 
 
 
+def notification_static_fingerprint(frame):
+    """Hash invariant notification fields while excluding match ID, token and mode tuple."""
+    outer = parse_fields(frame[5:])
+    canonical = []
+    for number, wire, value in outer:
+        if number == 1 and wire == 0:
+            continue
+        if number == 5 and wire == 2:
+            inner = parse_fields(value)
+            stable_inner = [
+                (field, field_wire, field_value)
+                for field, field_wire, field_value in inner
+                if field not in (1, 4, 6, 7, 8)
+            ]
+            canonical.append((number, wire, stable_inner))
+        else:
+            canonical.append((number, wire, value))
+    return hashlib.sha256(repr(canonical).encode("utf-8")).hexdigest()
+
+
 def inspect_capture(name, data):
     packets = read_packets(data)
     tcp_flows = {}
@@ -225,7 +246,9 @@ def inspect_capture(name, data):
                                    "metadata_fields": parsed["metadata_fields"],
                                    "frame_bytes": len(frame), "tcp_src_port": sport, "tcp_dst_port": dport,
                                    "opaque_token_length": parsed["opaque_token_length"],
-                                   "opaque_token_sha256": parsed["opaque_token_sha256"]})
+                                   "opaque_token_sha256": parsed["opaque_token_sha256"],
+                                   "secret_sha256": hashlib.sha256(parsed["secret"]).hexdigest(),
+                                   "static_fields_sha256": notification_static_fingerprint(frame)})
                     scan = end
                 except ValueError:
                     continue
