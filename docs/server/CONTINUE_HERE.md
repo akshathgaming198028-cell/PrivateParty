@@ -318,3 +318,6 @@ Latest server tests: run 352 `52636815397` passed 40 tests, including real HTTP 
 
 
 Disassembly caveat: `UISettingController.OnUIInit` contains an inline data pool near 0x01974174; the initial ARM output stopped there before the later setup blocks. The method spans 0x01973FF4–0x01976B1C. The disassembler now skips invalid 4-byte ARM data words and resumes aligned code; run 106 adds the `_OnUIInit_m__E/F` callbacks for the debug-tab route.
+
+
+Callback correction: `UISettingController._OnUIInit_m__E/F` are high-FPS settings callbacks, not debug-tab callbacks. Continue tracing the full OnUIInit body and the actual DebugInfoTab/DegbugInfoButton event binding; do not treat E/F as the debug route.
