@@ -154,7 +154,7 @@ def inspect_capture(name, data):
         heartbeat_frames = []
         if direction == "server":
             for heartbeat_offset in range(max(0, len(stream) - 20)):
-                if stream[heartbeat_offset:heartbeat_offset + 2] != b"\\x08\\x00":
+                if stream[heartbeat_offset:heartbeat_offset + 2] != b"\x08\x00":
                     continue
                 heartbeat_size = int.from_bytes(stream[heartbeat_offset + 2:heartbeat_offset + 5], "big")
                 if heartbeat_size == 16 and heartbeat_offset + 21 <= len(stream):
