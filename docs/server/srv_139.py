@@ -1301,6 +1301,9 @@ class H(http.server.BaseHTTPRequestHandler):
                     log('HTTP MajorLogin server_url redirected to local HTTP service')
                 except Exception as exc:
                     log('HTTP MajorLogin server_url rewrite failed (%s)' % type(exc).__name__)
+                    # Never leak the captured public endpoint when local redirection fails.
+                    self._reply(b'', code=502)
+                    return
             profile = load_local_profile()
             if profile.get("nickname") and path == "/GetLoginData":
                 try:
