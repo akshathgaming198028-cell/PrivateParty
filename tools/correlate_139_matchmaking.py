@@ -322,7 +322,7 @@ def inspect_capture(name, data):
             if row[1] != "udp":
                 continue
             ts, proto, src, sport, dst, dport, payload = row
-            if src != client_ip or dport != server_port:
+            if src != client_ip or dst != host or dport != server_port:
                 continue
             header = parse_header(payload)
             if not header:
@@ -334,7 +334,7 @@ def inspect_capture(name, data):
                 "first_cmd100_time":None,"cmd100_bytes":None})
             if cmd == 1 and len(payload) == 28 and item["hello_time"] is None:
                 item["hello_time"] = ts
-            if cmd == 100 and item["first_cmd100_time"] is None:
+            if cmd == 100 and item["hello_time"] is not None and ts >= item["hello_time"] and item["first_cmd100_time"] is None:
                 item["first_cmd100_time"] = ts
                 item["cmd100_bytes"] = len(payload)
         for item in candidates.values():
