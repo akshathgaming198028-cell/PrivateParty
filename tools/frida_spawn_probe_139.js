@@ -71,7 +71,22 @@ const interestingProtoMemberNames = {
     lottery_goods: true, reward_goods: true, extra_one_goods: true,
     has_big_reward: true, item_id: true, is_show: true, repeated_item_id: true,
     repeated_item_num: true, item_type: true, item_num: true, reward_level: true,
-    turntable_props_type: true, drop_up_ratio: true, account_id: true
+    turntable_props_type: true, drop_up_ratio: true, account_id: true,
+    success: true, reason: true, profile_res: true, skill_res: true, pet_info: true,
+    wallet: true, selected_items: true, items: true, item_list: true,
+    extra_rewards: true, chest_type: true, type: true, forge_tab_id: true,
+    priority: true, coin_type: true, exchange_itemid: true, free_type: true,
+    chest_activity: true, chest_model_id: true, once_price: true, ten_price: true,
+    origin_award_type: true, origin_award_id: true, origin_award_num: true,
+    dest_award_type: true, dest_award_id: true, dest_award_num: true,
+    map_id: true, game_mode: true, match_mode: true, enable: true,
+    pve_force_mm: true, sort_id: true, mode_id: true, language: true,
+    translation: true, opening_info_list: true, timezone_offset_secs: true,
+    game_mode_name_list: true, limited_rank: true, limited_count: true,
+    is_new: true, config_start_time: true, config_end_time: true,
+    player_count_limit: true, level_visual_style: true, difficulty: true,
+    weekday: true, map_mode: true, config_id: true, info_id: true,
+    is_permanent: true, force_autoMatch: true, start_time: true, end_time: true
 };
 
 function emit(name, details) {
