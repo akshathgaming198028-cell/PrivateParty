@@ -67,6 +67,44 @@ def walk(node, out):
         for value in node:
             walk(value, out)
 
+def disassemble_arm_function(decoder, code, text_addr, start, end):
+    """Follow reachable ARM basic blocks, avoiding inline literal pools."""
+    pending = [start]
+    visited = set()
+    decoded = {}
+    while pending:
+        block_start = pending.pop(0)
+        if block_start in visited or not (start <= block_start < end):
+            continue
+        visited.add(block_start)
+        address = block_start
+        while address < end:
+            offset = address - text_addr
+            if offset < 0 or offset + 4 > len(code):
+                break
+            instructions = list(decoder.disasm(code[offset:offset + 4], address, count=1))
+            if not instructions:
+                break
+            ins = instructions[0]
+            decoded[ins.address] = ins
+            next_address = ins.address + ins.size
+            mnemonic = ins.mnemonic.lower()
+            is_call = mnemonic.startswith("bl")
+            is_branch = mnemonic.startswith("b") and not is_call
+            if is_branch and ins.operands and ins.operands[0].type == 2:
+                target = ins.operands[0].imm & ~1
+                if start <= target < end and target not in visited:
+                    pending.append(target)
+                if mnemonic == "b":
+                    break
+            if (mnemonic == "bx" and "lr" in ins.op_str) or (mnemonic == "pop" and "pc" in ins.op_str):
+                break
+            if mnemonic.startswith("ldr") and "pc" in ins.op_str and not is_call:
+                break
+            address = next_address
+    return [decoded[key] for key in sorted(decoded)]
+
+
 def main(lib_path, metadata_path, output_path, xor_key=0x4B):
     methods = []
     with open(metadata_path, encoding="utf-8") as stream:
@@ -114,11 +152,11 @@ def main(lib_path, metadata_path, output_path, xor_key=0x4B):
         chunk = code[offset:offset + max(4, end_address - address)]
         lines.append(f"## {name} @ 0x{address:08X} (next method boundary 0x{end_address:08X})")
         lines.append(f"bytes: {chunk[:64].hex()}")
-        instructions = list(arm.disasm(chunk, address))
+        instructions = disassemble_arm_function(arm, code, text_addr, address, end_address)
         for ins in instructions:
             lines.append(f"0x{ins.address:08X}: {ins.mnemonic:8} {ins.op_str}")
         if not instructions:
-            lines.append("(no ARM instructions decoded)")
+            lines.append("(no reachable ARM instructions decoded)")
         lines.append("")
 
     target_by_addr = {address: name for name, address in targets.items()}
