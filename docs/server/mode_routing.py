@@ -25,7 +25,9 @@ def udp_stage_for_mode(mode, packet_length):
     if isinstance(packet_length, bool) or not isinstance(packet_length, int) or packet_length <= 0:
         raise ValueError("packet_length must be a positive integer")
     if mode == "zombie_pve":
-        return "direct_pve"
+        if packet_length == 868:
+            return "direct_pve"
+        raise ValueError("unrecognized direct PvE cmd=100 packet length: %d" % packet_length)
     if mode in ("classic_br", "clash_squad"):
         if packet_length == 780:
             return "waiting_island"
