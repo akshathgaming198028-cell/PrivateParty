@@ -162,7 +162,7 @@ class AuxiliaryTcpTests(unittest.TestCase):
         )
 
     def test_platform_register_request_extracts_only_nickname_and_avatar(self):
-        request = b"\x0a\x07Guest_42" + b"\x2a\x07"
+        request = b"\x0a\x08Guest_42" + b"\x2a\x07"
         parsed = self.srv.parse_platform_register_request(request)
         self.assertEqual(parsed, {"nickname": "Guest_42", "avatar_id": 7})
 
