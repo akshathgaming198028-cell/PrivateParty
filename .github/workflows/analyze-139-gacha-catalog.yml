@@ -1,0 +1,35 @@
+name: Analyze 1.39 gacha catalog and incubator data
+
+on:
+  push:
+    branches:
+      - feature/legendary-139-aux-tcp
+    paths:
+      - ".github/workflows/analyze-139-gacha-catalog.yml"
+      - "tools/analyze_139_gacha_catalog.py"
+      - "docs/server/replies.json"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  catalog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Summarize gacha and incubator catalog without reward values
+        run: |
+          set -euo pipefail
+          python3 -m py_compile tools/analyze_139_gacha_catalog.py
+          python3 tools/analyze_139_gacha_catalog.py \
+            --replies docs/server/replies.json \
+            --output build/gacha-catalog-structure.json
+          cat build/gacha-catalog-structure.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 139-gacha-catalog-structure
+          path: build/gacha-catalog-structure.json
+          if-no-files-found: error
+          retention-days: 30
