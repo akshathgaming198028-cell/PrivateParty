@@ -1,0 +1,52 @@
+name: Inspect Smokey 2022 and Research reference assets
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/legendary-139-aux-tcp]
+    paths:
+      - ".github/workflows/inspect-smokey-reference.yml"
+      - "tools/inspect_smokey_reference.py"
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Android APK inspection tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q aapt apktool
+      - name: Download Smokey 2022 reference APKs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p reference
+          gh release download Smokey --repo "$GITHUB_REPOSITORY" --pattern "Smokey.2022.arm64.v8a.apk" --dir reference
+          gh release download Smokey --repo "$GITHUB_REPOSITORY" --pattern "Smokey.2022.v7a.apk" --dir reference
+          gh release download Research --repo "$GITHUB_REPOSITORY" --pattern "2022.Server.stuff.zip" --dir reference
+          gh release download Research --repo "$GITHUB_REPOSITORY" --pattern "PCAPdroid.zip" --dir reference
+          gh release download Research --repo "$GITHUB_REPOSITORY" --pattern "il2cpp.Studio.Export.1.39.zip" --dir reference
+          gh release download Research --repo "$GITHUB_REPOSITORY" --pattern "Laptop.Reliant.Test.kit_v5.zip" --dir reference
+          ls -lh reference
+      - name: Inspect archive layouts and debug-related strings
+        run: |
+          set -euo pipefail
+          mkdir -p build/reference
+          python3 tools/inspect_smokey_reference.py --input reference --output build/reference/archive_inventory.json --hits build/reference/debug_string_hits.json
+          for apk in reference/Smokey.2022.*.apk; do
+            echo "===== $apk ====="
+            aapt dump badging "$apk" | grep -E "^(package:|sdkVersion:|targetSdkVersion:|native-code:)" || true
+            unzip -Z1 "$apk" | grep -Ei 'debug|server|chaquopy|python|assets/|\.so$' | head -n 400 || true
+          done
+      - name: Upload analysis reports only (not the large reference APKs)
+        uses: actions/upload-artifact@v4
+        with:
+          name: smokey-2022-reference-analysis
+          path: build/reference/
+          retention-days: 30
