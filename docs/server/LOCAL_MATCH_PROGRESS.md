@@ -1682,3 +1682,8 @@ The probe also records only list counts and result flags from `CSGetGachaInfoRes
 
 
 The runtime probe also contains a protobuf-net metadata observer: it correlates `MonoType.get_FullName` with `ValueMember.SetName` and records only `type/property/tag` triples for an allowlist of relevant fields. The allowlist now covers guest registration, LoginRes/profile, backpack/inventory, GachaInfo/GachaDesc/GachaShowItem/ExchangedAward and GameOpeningInfoRes/GameOpeningInfoDesc. The generic `HttpManager.RequestPost<T>` hook records command name and request/response serializer-type flags. No serialized values, request bodies, tokens or player names are captured. This runtime evidence should settle field-tag and route questions that static type layouts alone cannot.
+
+
+The expanded catalog report further shows that chest 9 has 12 `GachaShowItem` records, all with `item_type = 1`; two records carry explicit `turntable_props_type` values (1 and 2), while the rest default to 0. The captured `is_show` field is absent/false for the catalog entries, so it should not be treated as a reliable visibility flag without observing the UI. The six special-exchange records are separate from the 12 turntable prize entries.
+
+The static `POST /PurchaseGacha` reply is 32 bytes: one nested six-field `ExchangedAward` record plus top-level fields 4, 6, 7 and 8. This is enough to identify a fixed award-result shape, but not yet enough to name the top-level counters confidently. The current reply is captured/static, so repeated draws would not produce genuine random rewards or update backpack inventory. The dynamic draw implementation remains pending request/response type confirmation from the runtime `RequestPost<T>` and protobuf-tag hooks.
