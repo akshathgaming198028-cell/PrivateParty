@@ -6,10 +6,14 @@ on:
       - feature/legendary-139-aux-tcp
     paths:
       - "docs/server/**"
+      - "tools/test_srv139_aux_tcp.py"
+      - "tools/frida_spawn_probe_139.js"
       - ".github/workflows/test-139-server-protocol.yml"
   pull_request:
     paths:
       - "docs/server/**"
+      - "tools/test_srv139_aux_tcp.py"
+      - "tools/frida_spawn_probe_139.js"
   workflow_dispatch:
 
 permissions:
