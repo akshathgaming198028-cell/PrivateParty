@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Inventory the bundled 1.39 TCP replay conversation without exposing opaque values."""
 from __future__ import annotations
-import argparse,base64,json,struct,zlib
+import argparse,base64,hashlib,json,struct,zlib
 from pathlib import Path
 
 def varint(data,pos):
@@ -42,8 +42,8 @@ def frame_info(hx):
     if len(b)>=5 and b[:2]==b"\x03\x00":
         n=int.from_bytes(b[2:5],"big")
         body=b[5:5+n] if 5+n<=len(b) else b""
-        return {"bytes":len(b),"cmd":b[0],"region":b[1],"body_len":n,"complete":len(body)==n,"protobuf_shape":proto_shape(body) if body else []}
-    return {"bytes":len(b),"prefix_hex":b[:8].hex()}
+        return {"bytes":len(b),"sha256":hashlib.sha256(b).hexdigest(),"cmd":b[0],"region":b[1],"body_len":n,"complete":len(body)==n,"protobuf_shape":proto_shape(body) if body else []}
+    return {"bytes":len(b),"sha256":hashlib.sha256(b).hexdigest(),"prefix_hex":b[:8].hex()}
 
 def main():
     p=argparse.ArgumentParser();p.add_argument("--input",required=True,type=Path);p.add_argument("--output",required=True,type=Path);a=p.parse_args()
