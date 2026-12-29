@@ -35,13 +35,14 @@ def main():
                 port_counts[(proto, sport, dport)] += 1
                 if src == TARGET_IP or dst == TARGET_IP or sport == TARGET_PORT or dport == TARGET_PORT:
                     key = (proto, src, sport, dst, dport)
-                    item = flows.setdefault(key, {"first": ts, "last": ts, "packets": 0, "bytes": 0, "payload_prefixes": []})
+                    item = flows.setdefault(key, {"first": ts, "last": ts, "packets": 0, "bytes": 0, "payload_prefix_hashes": []})
                     item["first"] = min(item["first"], ts)
                     item["last"] = max(item["last"], ts)
                     item["packets"] += 1
                     item["bytes"] += len(payload)
-                    if payload and len(item["payload_prefixes"]) < 3:
-                        item["payload_prefixes"].append(payload[:24].hex())
+                    if payload and len(item["payload_prefix_hashes"]) < 3:
+                        import hashlib
+                        item["payload_prefix_hashes"].append(hashlib.sha256(payload[:24]).hexdigest())
             for key, value in flows.items():
                 proto, src, sport, dst, dport = key
                 reports.append({
