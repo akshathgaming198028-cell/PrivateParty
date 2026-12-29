@@ -200,3 +200,19 @@ Important boundary:
 - The generated three-mode UDP artifact is CI-verified only; it has not been embedded in the runtime APK.
 
 The direct Zombie stream contains 38,030 server packets over 913.244 seconds. Command IDs and counts are now included in the generated inventory to support later wave/boss/result correlation. These numeric command IDs are not yet semantically mapped to wave transitions or the Butcher/Mr V boss event.
+
+
+### Zombie PvE command inventory — CI-verified 2026-12-29
+
+The direct-stage stream now records command frequency and bounded start/end command sequences. In `zbi.pcap`, notable high-volume command IDs include:
+- cmd 1000: 3,652 packets
+- cmd 1001: 5,786 packets
+- cmd 1009: 9,744 packets
+- cmd 1010: 470 packets
+- cmd 1011: 3,548 packets
+- cmd 500: 5,243 packets
+- cmd 501: 179 packets
+
+These are protocol command IDs only; semantic mapping is still pending. Their presence and volume provide a concrete trail for locating wave progression, enemy replication, boss spawn/health, and results in the encrypted capture. Do not label any one of these IDs as the Butcher/Mr V boss event until decoded or correlated with known gameplay timestamps.
+
+The latest direct-PvE extraction workflow (run `52460019684`) completed successfully after adding the command inventory. The APK candidate workflow triggered from the same commit is still based on the existing BR-only build pipeline; it does not yet embed or route the new three-mode data.
