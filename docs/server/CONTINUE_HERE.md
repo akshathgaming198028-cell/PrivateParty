@@ -204,3 +204,6 @@ Next 1.39 action: trace the client immediately after MajorLogin response parsing
 
 
 The login schema extractor now includes both C# and IL exports for the seven 1.39 login/registration types (`LoginReq`, `LoginRes`, `LoginDescRes`, `LoginProfileRes`, `MajorLoginRes`, `PlatformRegisterReq`, `PlatformRegisterRes`). This update is committed at `6d14fef01cf088664841c22952f494d39fb1b648`; no fresh artifact has yet confirmed the extracted IL, so protobuf field tags remain unmapped. Do not infer them from property order. Latest detail: LOCAL_MATCH_PROGRESS.md → “Expanded 1.39 login IL extraction coverage”.
+
+
+The native disassembly helper `tools/disassemble_139_methods.py` now includes the 1.39 debug controller methods and `UILoginController.InitLoginButtons` as targets. It has not yet been run against the exact binary/metadata pair; use it to recover function bodies and direct callers before patching visibility. See `LOCAL_MATCH_PROGRESS.md` → “Native disassembly tooling prepared for debug UI”.
