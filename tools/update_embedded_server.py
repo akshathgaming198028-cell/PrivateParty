@@ -16,6 +16,8 @@ from pathlib import Path
 APP_IMY = "assets/chaquopy/app.imy"
 LOCAL_CONFIG = "assets/localConfig.json"
 BILLBOARD_MESSAGE = "Welcome to Infernuzz's Offline Game"
+DEBUG_INFO_OVERRIDE = "debugInfoOverride"
+DEBUG_INFO_DISPLAY = "debugInfoDisplay"
 ENTRY_MODULE = "alpha_srv.py"
 UDP_CAPTURE_MODULE = "udp_capture_data.py"
 MODE_STREAMS_MODULE = "mode_streams_data.py"
@@ -50,6 +52,11 @@ def replace_server_module(
         if not isinstance(local_config, dict):
             raise RuntimeError(f"{LOCAL_CONFIG} must contain a JSON object")
         local_config["BillboardDesc"] = BILLBOARD_MESSAGE
+        # 1.39 GameConfig.LocalConfig exposes these exact fields. The native
+        # DisplayDebugInfo getter returns debugInfoDisplay when debugInfoOverride
+        # is true; ShowDebugInfo then honors that nullable override.
+        local_config[DEBUG_INFO_OVERRIDE] = True
+        local_config[DEBUG_INFO_DISPLAY] = True
         updated_local_config = json.dumps(local_config, separators=(",", ":")).encode("utf-8")
         original_imy = apk.read(APP_IMY)
 
@@ -113,6 +120,10 @@ def replace_server_module(
         verified_config = json.loads(rebuilt.read(LOCAL_CONFIG).decode("utf-8"))
         if verified_config.get("BillboardDesc") != BILLBOARD_MESSAGE:
             raise RuntimeError("local billboard config verification failed")
+        if verified_config.get(DEBUG_INFO_OVERRIDE) is not True:
+            raise RuntimeError("local debug-info override verification failed")
+        if verified_config.get(DEBUG_INFO_DISPLAY) is not True:
+            raise RuntimeError("local debug-info display verification failed")
     with zipfile.ZipFile(io.BytesIO(embedded), "r") as app:
         actual = app.read(ENTRY_MODULE)
         if actual != server_module.read_bytes():
