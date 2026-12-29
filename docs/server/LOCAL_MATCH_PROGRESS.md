@@ -1408,3 +1408,44 @@ The updater's verification checks the embedded `localConfig.json` billboard valu
 5. Correlate `UIModelInventory.ChooseLoadOut` with generic HTTP or `NetworkClient.Send`; do not assume the old `/ChooseLoadout` static route is the live mutation path.
 6. Continue the 8012/6674 discovery and match-service dependency investigation.
 7. Only after the current candidate build is complete and the login/service path is sufficiently covered should we schedule a device install/trace. A successful CI APK build is not proof of guest login, lobby spawn, cosmetics or match play.
+
+
+## 2026-12-30 — Candidate with active reply data and nickname registration built
+
+The candidate workflow completed after the active reply-data embedding, corrected manual-collection reply and provisional nickname-registration handler were added.
+
+- Workflow run: `52603572396` — success.
+- Commit: `6575f7690769fe6fa8e7841c7074b9abbb8b8c58`.
+- Artifact: `legendary-barbosa-139-match-replay-candidate`, artifact ID `18179643312`, 719,290,339-byte ZIP.
+- Artifact digest: `sha256:30350676bff253ea7fd8b8add76c4ad5b89e01977e5c8bcd89e9535ab533578f`.
+- The workflow passed syntax/protocol tests, regenerated the active-branch replies module, embedded and verified the updated modules, aligned/signed the APK and uploaded the candidate.
+- Package remains `com.tech.barbosa`, version `1.39.0`, min SDK 15, target SDK 28, ABIs `armeabi`, `armeabi-v7a`, `x86`.
+
+This is still a CI candidate. No installation or gameplay validation has been performed. Later changes to the Frida probe and metadata extractors do not change this APK; any server/client patch after this commit requires another candidate build.
+
+## 2026-12-30 — Exact 1.39 graphics gates and mode-selection entry points
+
+The expanded exact 1.39 metadata search identified concrete settings gates:
+
+- `GameSettingData_HasHighFPSSetting` at `0x0126F268`.
+- `GameSettingData_GetHighFPSSetting` at `0x0126F328`.
+- `GameSettingData_SetHighFPSSetting` at `0x01270D98`.
+- `GameSettingData_IsHighFramerate` at `0x0126F0AC`.
+- `GameSettingData_ShowShadowOption` at `0x0126F4EC`.
+- `GameSettingData_GetShadowSetting` at `0x01270E74`.
+- `GameSettingData_IsHDGraphics` at `0x0126F648`.
+- `GameSettingData_SetQuality` at `0x0126E884`, `GetQuality` at `0x0126EA30`, `GetGraphicQuality` at `0x0126EE40`.
+- `GameFacade_SetFrameRate` at `0x015FA1AC`.
+
+These are the right places to distinguish UI visibility from actual graphics capability. The next change should expose the high-FPS/shadow controls without falsely claiming that a device can render at an unsupported frame rate or shadow quality. Enum layouts for `EHighFPS`, `EShowShadow` and the quality enums are being extracted.
+
+The exact lobby mode-selection path also exists in the 1.39 client:
+
+- `UILobbyNewController_IsSelectedSpeedMode` at `0x00C53B3C`.
+- `UILobbyNewController_CheckMapMode` at `0x00C52870`.
+- `UILobbyNewController_OnMapModeSelected` at `0x00C54354`.
+- `UIModelMapOpeningInfo_IsGameModeOpening` at `0x00F7BCA8`.
+- `UIModelGroup_RequestCreateGroup` at `0x010FCDF8`, carrying map ID, ranked flag, game-mode ID, group-mode enum, difficulty and match-mode ID.
+- Button handlers include `OnBtnEnterGamePVEClick` (`0x00C55AC8`) and `OnBtnEnterGameCSClick` (`0x00C564BC`), plus other mode-specific buttons.
+
+The Frida probe now logs the high-FPS/shadow gates and selected enum values, speed-mode selection, map-mode availability, PVE/CS button clicks and the numeric `RequestCreateGroup` selection. This should show whether the wrong mode is being selected by default, whether intended modes are marked closed, or whether the UI hides them after map-opening checks. No device return values have been collected yet.
