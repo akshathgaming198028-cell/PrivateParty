@@ -1,0 +1,42 @@
+name: Index 1.39 spawn and login traces
+
+on:
+  push:
+    branches:
+      - feature/legendary-139-aux-tcp
+    paths:
+      - ".github/workflows/index-139-spawn-traces.yml"
+      - "tools/summarize_139_spawn_logs.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download retained research traces
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir -p input/research build
+          for asset in frida_spawnTrace.txt spawn_out2.txt spawn_out3.txt spawn_out6.txt spawn_out7.txt spawn_out7-1.txt spawn_out8.txt frida_out.txt frida_out-1.txt frida_out-2.txt SpawnTraceDone.txt Feedback.txt barbosa_out3.txt; do
+            gh release download Research --pattern "$asset" --dir input/research --repo "$GH_REPO" || echo "missing: $asset"
+          done
+      - name: Index spawn and login evidence without exposing tokens
+        run: |
+          set -euo pipefail
+          python3 -m py_compile tools/summarize_139_spawn_logs.py
+          python3 tools/summarize_139_spawn_logs.py --input-dir input/research --output build/spawn_login_trace_index.md
+          sed -n '1,220p' build/spawn_login_trace_index.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 139-spawn-login-trace-index
+          path: build/spawn_login_trace_index.md
+          if-no-files-found: error
+          retention-days: 30
