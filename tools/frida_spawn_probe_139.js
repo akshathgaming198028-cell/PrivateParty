@@ -21,6 +21,10 @@ let loadingCalls = 0;
 let unserializeCalls = 0;
 let bossHpReadCalls = 0;
 let bossHpChangeCalls = 0;
+let playerCreateCalls = 0;
+let playerCreateNonNullReturns = 0;
+let playerCreateNullReturns = 0;
+let spawnVerdictScheduled = false;
 
 function emit(name, details) {
     counts[name] = (counts[name] || 0) + 1;
@@ -233,6 +237,22 @@ function install() {
         0x01CF86EC, function(args) {
             emit('OnMsgMatchMakingSussNtf',
                 'ret=' + args[1].toInt32() + ' data=' + args[2]);
+            if (!spawnVerdictScheduled) {
+                spawnVerdictScheduled = true;
+                emit('WAITING_ISLAND_SPAWN_WINDOW',
+                    'opened_after_match_found duration_ms=40000');
+                setTimeout(function() {
+                    let result = 'NOT_CALLED';
+                    if (playerCreateNonNullReturns > 0) result = 'CREATED';
+                    else if (playerCreateCalls > 0) result = 'RETURNED_NULL';
+                    emit('WAITING_ISLAND_PLAYER_CREATE_VERDICT',
+                        'result=' + result +
+                        ' calls=' + playerCreateCalls +
+                        ' nonnull_returns=' + playerCreateNonNullReturns +
+                        ' null_returns=' + playerCreateNullReturns +
+                        ' observation_ms=40000');
+                }, 40000);
+            }
         });
     attach(mod.base, 'LobbyServiceConnectionHandler.OnMsgMatchMakingStartNtf',
         0x01CF8FCC, function(args) {
@@ -504,12 +524,15 @@ function install() {
     // On ARM32 the UInt64 consumes r2/r3, so the following enum/bool are stack args.
     attach(mod.base, 'Player.CreatePlayer', 0x01002B6C,
         function(args) {
+            playerCreateCalls++;
             emit('Player.CreatePlayer.enter',
                 'transform=' + args[1] +
                 ' player_type=' + args[4].toInt32() +
                 ' flag=' + args[5].toInt32() +
                 ' extra_object=' + args[6]);
         }, function(retval) {
+            if (retval.isNull()) playerCreateNullReturns++;
+            else playerCreateNonNullReturns++;
             emit('Player.CreatePlayer.exit',
                 'returned_null=' + retval.isNull() +
                 ' player=' + retval);
