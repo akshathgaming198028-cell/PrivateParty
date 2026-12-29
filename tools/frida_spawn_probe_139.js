@@ -79,6 +79,16 @@ function safeIl2CppString(value) {
     }
 }
 
+function safeListCount(value) {
+    try {
+        if (value.isNull()) return -1;
+        const count = value.add(0x0c).readS32();
+        return count >= 0 && count <= 10000 ? count : -1;
+    } catch (e) {
+        return -1;
+    }
+}
+
 function methodAddress(base, offset) {
     const raw = base.add(offset);
     // These metadata addresses are for the ARM32 IL2CPP image. Frida needs
@@ -770,6 +780,38 @@ function install() {
         function(args) { emit('UIGachaTurntableContent.OnRareProbabilityClick', 'clicked'); });
     attach(mod.base, 'UIGachaTurntableContent.ShowRareProbabilityTips', 0x00C330A8,
         function(args) { emit('UIGachaTurntableContent.ShowRareProbabilityTips', 'shown'); });
+
+    // Response-shape telemetry: counts/flags only, never prize IDs or account values.
+    attach(mod.base, 'CSGetGachaInfoRes.get_gacha_info_list', 0x0259F168,
+        null, function(retval) {
+            emit('CSGetGachaInfoRes.get_gacha_info_list',
+                'count=' + safeListCount(retval));
+        });
+    attach(mod.base, 'CSLotteryRes.get_lottery_goods', 0x0259AB14,
+        null, function(retval) {
+            emit('CSLotteryRes.get_lottery_goods',
+                'count=' + safeListCount(retval));
+        });
+    attach(mod.base, 'CSLotteryRes.get_reward_goods', 0x0259AB1C,
+        null, function(retval) {
+            emit('CSLotteryRes.get_reward_goods',
+                'count=' + safeListCount(retval));
+        });
+    attach(mod.base, 'CSLotteryRes.get_extra_one_goods', 0x0259AB24,
+        null, function(retval) {
+            emit('CSLotteryRes.get_extra_one_goods',
+                'count=' + safeListCount(retval));
+        });
+    attach(mod.base, 'CSLotteryRes.get_lottery_count_weekly', 0x0259AB2C,
+        null, function(retval) {
+            emit('CSLotteryRes.get_lottery_count_weekly',
+                'value=' + retval.toUInt32());
+        });
+    attach(mod.base, 'CSLotteryRes.get_has_big_reward', 0x0259ABA4,
+        null, function(retval) {
+            emit('CSLotteryRes.get_has_big_reward',
+                'value=' + retval.toInt32());
+        });
 
     attach(mod.base, 'UIModelGacha.RequestGachaInfoRes', 0x010ED2E4,
         function(args) {
