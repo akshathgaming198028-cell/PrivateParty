@@ -29,7 +29,7 @@ TARGETS = [
     "ClientScene_ApplySpawnPayload", "ClientScene_CheckForOwner",
     "ClientScene_RegisterSystemHandlers", "ClientScene__cctor",
     "ClientScene_OnOwnerMessage", "ClientScene_OnObjectSpawnScene",
-    "NetworkClient_RegisterHandler", "NetworkClient_RegisterHandler_1",
+    "NetworkClient_RegisterHandler", "NetworkClient_RegisterHandlerSafe",
     "NetworkScene_GetNetworkIdentity",
     "NetworkServer_AddPlayerForConnection", "NetworkServer_InternalAddPlayerForConnection",
     "NetworkServer_SetupLocalPlayerForConnection",
