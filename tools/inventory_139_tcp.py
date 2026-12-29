@@ -41,8 +41,7 @@ def tcp_flows(data):
                 stream.extend(payload); next_seq=seq+len(payload); continue
             delta=seq-next_seq
             if delta>0:
-                stream.extend(b"\x00"*min(delta,65536))
-                stream.extend(payload); next_seq=seq+len(payload)
+                break
             elif delta<0:
                 overlap=-delta
                 if overlap<len(payload):
@@ -50,20 +49,28 @@ def tcp_flows(data):
         result.append((key,bytes(stream)))
     return result
 
-def summarize(stream):
+def summarize(stream, response=False):
     frames=[]; pos=0; guard=0
     while pos<len(stream) and guard<100000:
         guard+=1
         if stream[pos:pos+1]==b"\x02":
-            if pos+2<=len(stream):
-                frames.append({"ack":stream[pos:pos+2].hex()}); pos+=2; continue
+            ack_size=1 if response else 2
+            if pos+ack_size<=len(stream):
+                frames.append({"ack":stream[pos:pos+ack_size].hex()}); pos+=ack_size; continue
             break
-        if pos+6>len(stream): break
-        cmd,region=stream[pos],stream[pos+1]
-        size=int.from_bytes(stream[pos+2:pos+6],"big")
-        if size>2*1024*1024 or pos+6+size>len(stream): break
+        if response:
+            if pos+5>len(stream) or stream[pos:pos+2]!=b"\x03\x00": break
+            cmd,region=stream[pos],stream[pos+1]
+            size=int.from_bytes(stream[pos+2:pos+5],"big")
+            header_size=5
+        else:
+            if pos+6>len(stream): break
+            cmd,region=stream[pos],stream[pos+1]
+            size=int.from_bytes(stream[pos+2:pos+6],"big")
+            header_size=6
+        if size>2*1024*1024 or pos+header_size+size>len(stream): break
         frames.append({"cmd":cmd,"region":region,"payload_len":size})
-        pos+=6+size
+        pos+=header_size+size
     return frames
 
 def main():
@@ -80,7 +87,7 @@ def main():
             for key,stream in tcp_flows(z.read(member)):
                 src,sport,dst,dport=key
                 if sport not in (10701,10702,13006) and dport not in (10701,10702,13006): continue
-                frames=summarize(stream)
+                frames=summarize(stream, response=(sport in (10701,10702,13006)))
                 rows.append({"src":src,"sport":sport,"dst":dst,"dport":dport,"stream_bytes":len(stream),"frames":frames[:160],"frame_count":len(frames)})
             report.append({"capture":name,"flows":rows})
     a.output.parent.mkdir(parents=True,exist_ok=True)
