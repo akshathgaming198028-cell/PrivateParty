@@ -431,3 +431,56 @@ Runtime source audit reconfirmed the blocker:
 - TCP 10701 still sends CONV[idx] and increments a fixed per-connection conversation index, without matching request content or decoding the matchmaking-success notification.
 
 No speculative protobuf field mapping was added. The next required evidence is the raw TCP MatchmakingSussNtf frame (or the PC kit's lobby_by_content.json plus captured request/reply bytes) together with the corresponding UDP session tuple/port from the same run. Once available, write a fixture-driven notification decoder and session-correlation tests first; only then wire mode selection into srv_139.py. The existing Barbosa base and the offline/no-PC final architecture remain unchanged.
+
+
+## Raw matchmaking protobuf samples — 2026-12-29
+
+The user supplied real 1.39 TCP 10701 samples from `SENT 1.39 waitin island and modes fix.pcap`, including the 105-byte Classic request, its Clash Squad counterpart, and the 777-byte MatchmakingSussNtf. These samples close the previous raw-notification evidence gap and permit fixture-driven decoding without guessing.
+
+### Client request framing and decoded structure
+
+The 105-byte client request begins:
+- `03 01`: client command/region bytes.
+- `00 00 00 63`: four-byte big-endian body length = 99.
+- Therefore this client request uses a **6-byte envelope**, not the 5-byte envelope previously assumed in a generic description. The full frame is 6 + 99 = 105 bytes.
+
+Parsing the 99-byte body as protobuf gives:
+- top-level field 1, varint = 1;
+- top-level field 2, length-delimited nested message.
+
+The nested message parses as:
+- field 1, length-delimited one-byte value `01`;
+- field 2, varint = `1` in Classic and `15` in Clash Squad;
+- field 4, varint = 1;
+- field 6, length-delimited opaque/ASCII-like identifier bytes (not semantically assigned);
+- field 7, nested message containing field 1 = `IDC1` and field 2 = a large varint;
+- field 8, varint = 1.
+
+The Classic and Clash Squad request bodies differ at the nested field 2 varint only (`1` versus `15`) in the supplied pair. This is strong, direct evidence that nested request field 2 carries the selected game-mode value for these two captured requests. The surrounding field semantics remain unconfirmed. The field-6 identifier and nested field-7 values must not be assigned meaning without further captures/client evidence.
+
+### Matchmaking-success notification
+
+The supplied server notification is 777 bytes and begins `03 00 00 03 04`: a **5-byte server envelope** with a 24-bit big-endian body length of 772. This is distinct from the client's 6-byte request envelope. Do not force both directions through one framing assumption.
+
+The body protobuf has top-level fields 1=10980858, 2=3, 4=5, and field 5 as a nested message. The nested field 5 contains:
+- field 1 = 93199;
+- field 2 = ASCII `129.121.41.138:10112` (captured match UDP endpoint);
+- field 3 = ASCII hex secret `8f9a2b3c4d5e6f7a8b9c0d1e2f3a4b5c` (16 bytes when hex-decoded);
+- field 4 = a JWT-shaped opaque session token (do not log or reproduce token contents);
+- field 5 = 16;
+- fields 6, 7, 8 = 1, 1, 1;
+- field 11 = 2.
+
+The endpoint and secret locations are now directly evidenced by the sample and align with the current server's nested rewrite/secret extraction logic. The three adjacent integer values (fields 6-8) are confirmed wire values, but their individual map/game/match semantics are **not** proven by this sample alone. Cross-capture comparison against the known mode inventory (Classic 1/1/1, Clash Squad 1/15/1, Zombie 6/101/1) or client-side field references is still required before naming them.
+
+### Implementation implications / next checks
+
+1. Add these exact request and notification frames as sanitized test fixtures; redact the opaque JWT token while preserving valid protobuf lengths for tests, or keep the raw fixture out of logs and ensure tests never print it.
+2. Implement separate strict parsers for the observed 6-byte client request envelope and 5-byte server notification envelope.
+3. Decode and expose the nested request field-2 mode value; test Classic=1 and Clash Squad=15 using the supplied one-byte-difference pair.
+4. Decode notification endpoint and 16-byte secret from nested field 5, validating exact wire types and lengths. Do not log token field 4.
+5. Keep fields 6-8 as unnamed integer metadata until a second mode notification or client-side schema evidence confirms which is map, game mode, and match mode.
+6. Correlate the notification's endpoint/secret with the UDP session using the actual client UDP source port and timing from the same capture. The sample gives the server endpoint but not, by itself, the client's source-port/session identity.
+7. Use the verified request mode value as a TCP response-selection key only after the complete request/reply relationship is fixture-tested. Preserve the current BR replay as fallback; do not fabricate Zombie or other success responses from unverified field substitutions.
+
+This evidence advances the decoder work substantially, but does not yet prove full mode-aware runtime routing or device behavior. The existing Barbosa base, offline target, and no-PC final architecture remain unchanged.
