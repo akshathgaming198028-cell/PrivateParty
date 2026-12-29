@@ -22,8 +22,9 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p build
-          python3 -m py_compile tools/inventory_139_tcp_replay.py
+          python3 -m py_compile tools/inventory_139_tcp_replay.py tools/analyze_139_game_opening_replay.py
           python3 tools/inventory_139_tcp_replay.py --input docs/server/tcp_conv.b64 --output build/tcp_replay_inventory.json
+          python3 tools/analyze_139_game_opening_replay.py --input docs/server/tcp_conv.b64 --output build/game_opening_schedule.json
       - uses: actions/upload-artifact@v4
         with:
           name: 139-tcp-replay-inventory
