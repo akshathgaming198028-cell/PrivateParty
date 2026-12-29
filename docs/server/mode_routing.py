@@ -61,3 +61,44 @@ def udp_stage_for_mode(mode, packet_length):
             return "battle"
         raise ValueError("unrecognized PvP cmd=100 packet length: %d" % packet_length)
     raise ValueError("unknown mode: %r" % (mode,))
+
+
+class PvpStageTracker:
+    """Advance PvP from waiting to battle only after a full waiting replay completes.
+
+    A generation protects a newly queued match from a late completion callback
+    belonging to the previous match. The caller supplies a stable client key.
+    """
+    def __init__(self):
+        import threading
+        self._lock = threading.Lock()
+        self._states = {}
+
+    def begin_match(self, client_key):
+        with self._lock:
+            generation = self._states.get(client_key, {}).get("generation", 0) + 1
+            self._states[client_key] = {
+                "generation": generation,
+                "stage": "waiting",
+            }
+            return generation
+
+    def current_stage(self, client_key):
+        with self._lock:
+            state = self._states.get(client_key)
+            if state is None or state["stage"] == "waiting":
+                return "waiting"
+            return "battle"
+
+    def mark_stream_complete(self, client_key, generation, completed_stage):
+        if completed_stage not in ("waiting", "battle"):
+            return False
+        with self._lock:
+            state = self._states.get(client_key)
+            if state is None or state["generation"] != generation:
+                return False
+            if completed_stage == "waiting":
+                state["stage"] = "battle"
+                return True
+            state["stage"] = "complete"
+            return True
