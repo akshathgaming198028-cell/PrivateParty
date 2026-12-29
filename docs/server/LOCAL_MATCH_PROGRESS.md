@@ -1722,3 +1722,11 @@ This is an important correction: the captured lobby TCP replay already contains 
 The new runtime probe now correlates `UIModelMapOpeningInfo.RequestMapOpeningInfo`, `GameOpeningInfoReq` construction and `NetworkClient.Send` message IDs, and observes `OnMsgGameOpeningInfoNtf`. The immediate question is now whether the current client reaches the third replay entry and accepts the notification, or whether request ordering/region/language differs from the capture. The exact envelope field-1 value is being added to the inventory report as a candidate message discriminator; it is not yet named as a confirmed command ID.
 
 The TCP replay inventory was also made safer: it now omits protobuf scalar values and opaque frame prefixes, retaining only field/wire/length structure and hashes. The latest run `52610079001` succeeded with artifact `18182217005`; a follow-up run is queued to include the outer field-1 discriminator.
+
+
+The nested reply comparison resolves the two mutation response shapes:
+
+- `GET /ChooseLoadout` is a one-field wrapper whose field 1 contains a `SelectedItems` message (fields 1, 2, 3, 5, 6, 7 and 10 in the captured response). This matches `CSGetSelectedItemsRes.items`; it is not merely a boolean success reply.
+- `POST /SelectProfile` is a one-field wrapper whose field 1 contains an `AvatarProfile` message (fields 1, 3, 4 and 6 in the capture), matching avatar ID, skin colour, clothes and selected state.
+
+The captured `SelectedItems` has 15 slots and four clothes entries, but no loadout list, emotes, shows or ranking cards. A future stateful `ChooseLoadout` handler therefore needs to return the updated `SelectedItems` wrapper, and a stateful `SelectProfile` handler needs to return the selected `AvatarProfile` wrapper. Static replies cannot reflect the user's latest choices.
