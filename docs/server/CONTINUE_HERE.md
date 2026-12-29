@@ -296,3 +296,10 @@ Next: finish the remaining 1.39 native analysis of waiting-room spawn and UI res
 ### Candidate with debug-info override built
 
 Run 128 `52636026574` succeeded at commit `3858f064c5de29477af7b952cbffaafbc1687b28`. Artifact `18193756569` contains the signed APK (719,292,115 bytes). 39 tests passed; nested Chaquopy verification passed; final APK report confirms `debugInfoOverride=true` and `debugInfoDisplay=true`. APK SHA-256: `24220a2d95bae2193f8c68c840ba7003a2c47413942ec4422aa9cc4df270cb26`. This candidate has not been device-tested; UI tab reachability and login handoff remain runtime gates.
+
+
+### Waiting-island character trace update
+
+The first complete ARM-state spawn artifact shows `OnMsgMatchMakingSussNtf` reads `prepare_token` (object offset 0x18), `sleep_ms` (0x1C), `map_id` (0x20), `game_mode` (0x24), and `match_mode` (0x28). Player creation resolves to `Player.CreatePlayer[PlayerNetwork]` at 0x01002B6C. `PlayerNetwork.SetIsInWaitingRoom` writes the waiting-room flag at object offset 0x4CC. `SyncStateWithServer` calls the local-player predicate, and revive initialization chains from PlayerNetwork to Player.ReviveInitMotionState. These are useful path anchors, not a proven fix.
+
+The next native run 52636419231 / run 102 expands analysis to `GameFacade.LoadMPWaitingGame`, no-waiting-room logic, local-player getters, `ArenaPlayerManager.CreatePlayers`, `PlayerNetwork.InitProperties/OnUpdate`, and Unity local-client spawn callbacks. Do not patch until this call chain is reviewed.
