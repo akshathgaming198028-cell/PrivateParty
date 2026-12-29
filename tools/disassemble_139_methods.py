@@ -4,7 +4,7 @@ import json
 import sys
 from collections import defaultdict
 
-from capstone import Cs, CS_ARCH_ARM, CS_MODE_THUMB, CS_MODE_LITTLE_ENDIAN
+from capstone import Cs, CS_ARCH_ARM, CS_MODE_ARM, CS_MODE_THUMB, CS_MODE_LITTLE_ENDIAN
 from elftools.elf.elffile import ELFFile
 
 TARGETS = [
@@ -55,30 +55,36 @@ def main(lib_path, metadata_path, output_path):
     for name in TARGETS:
         matches=by_name.get(name,[])
         if matches: targets[name]=matches[0][0]
-    md=Cs(CS_ARCH_ARM, CS_MODE_THUMB | CS_MODE_LITTLE_ENDIAN)
-    md.detail=True
-    lines=["# 1.39 ARM32 Thumb disassembly and direct-call xrefs",
+    thumb=Cs(CS_ARCH_ARM, CS_MODE_THUMB | CS_MODE_LITTLE_ENDIAN)
+    arm=Cs(CS_ARCH_ARM, CS_MODE_ARM | CS_MODE_LITTLE_ENDIAN)
+    thumb.detail=True
+    arm.detail=True
+    lines=["# 1.39 ARM32 disassembly and direct-call xrefs",
            f".text: 0x{text_addr:08X}–0x{text_end:08X} ({len(code)} bytes)",
            f"Method entries indexed: {len(in_text)}",""]
     for name,address in targets.items():
         offset=address-text_addr
-        chunk=code[offset:min(len(code),offset+512)]
-        lines += [f"## {name} @ 0x{address:08X}"]
-        insns=list(md.disasm(chunk,address))
-        for ins in insns[:80]:
+        chunk=code[offset:min(len(code),offset+256)]
+        lines += [f"## {name} @ 0x{address:08X}",
+                  "### Thumb decode"]
+        for ins in list(thumb.disasm(chunk,address))[:40]:
+            lines.append(f"0x{ins.address:08X}: {ins.mnemonic:8} {ins.op_str}")
+        lines += ["","### ARM decode"]
+        for ins in list(arm.disasm(chunk,address))[:40]:
             lines.append(f"0x{ins.address:08X}: {ins.mnemonic:8} {ins.op_str}")
         lines.append("")
-    # One linear Thumb pass finds direct BL/BLX calls to known target starts.
+    # Scan both ARM and Thumb decodings for direct BL/BLX references.
     target_by_addr={addr:name for name,addr in targets.items()}
     xrefs=defaultdict(list)
-    for ins in md.disasm(code,text_addr):
-        if ins.mnemonic not in ("bl","blx") or not ins.operands:
-            continue
-        op=ins.operands[0]
-        if op.type==2:
-            dest=op.imm & ~1
-            if dest in target_by_addr:
-                xrefs[target_by_addr[dest]].append((ins.address,ins.mnemonic,ins.op_str))
+    for decoder in (thumb, arm):
+        for ins in decoder.disasm(code,text_addr):
+            if ins.mnemonic not in ("bl","blx") or not ins.operands:
+                continue
+            op=ins.operands[0]
+            if op.type==2:
+                dest=op.imm & ~1
+                if dest in target_by_addr:
+                    xrefs[target_by_addr[dest]].append((ins.address,ins.mnemonic,ins.op_str))
     lines += ["## Direct call references"]
     for name,address in targets.items():
         refs=xrefs.get(name,[])
