@@ -968,3 +968,12 @@ The extracted TCP schedules preserve the real delay and intermediate status traf
 - Zombie PvE mode 101, tuple `(6,101,1)`: 105-byte request; 775-byte success notification after 73,045 ms; 30 status frames plus the initial ACK. Its UDP route is direct PvE, not a waiting-island/battle pair.
 
 This is why the old content-only TCP replay was misleading: it returned the BR-style match-success conversation immediately and did not preserve each mode's captured matchmaking wait. The mode-aware runtime now schedules the correct captured exchange and selects the corresponding UDP stream; this is implemented in the candidate build but still awaits a fresh device run to verify the visual scene and avatar spawn.
+
+
+### PvP stage lifecycle hardening — implementation pending candidate build
+
+The capture-derived welcome packets are not interchangeable: the mode-stream artifact (run 52576868337, artifact 18168496133) shows both Classic BR and Clash Squad WAIT_WELCOME and BATTLE_WELCOME are 40 bytes but differ in content. Therefore the server cannot safely wait until cmd=100 to choose the welcome response. The previous per-IP HELLO counter was too eager: a reconnect or duplicate HELLO before the waiting stream completed could be misrouted to battle.
+
+Replaced the count-based stage progression with a per-client PvP stage tracker. A new TCP match request creates a generation and resets the stage to waiting. The stage advances to battle only after the waiting UDP replay finishes naturally; a stopped/failed replay does not advance it. Generation checks prevent a late callback from an older match from advancing a newer match. Zombie remains direct_pve and does not use this tracker. The tracker is now explicitly embedded as mode_routing.py by the incremental APK updater, rather than relying on a development-only Python import.
+
+Regression tests now cover repeated HELLOs remaining in waiting, waiting-to-battle progression only after completion, stale-generation rejection, and embedding/verification of mode_routing.py. The protocol test workflow passed on commit fc1652e9fba4c0f1b871d799fbbb91b5c5efe89f. The incremental candidate build for that commit is still running; this is not yet an installable/tested release.
