@@ -1,0 +1,72 @@
+#!/usr/bin/env python3
+"""Extract a bounded set of reviewable source files from reference release archives."""
+from __future__ import annotations
+import argparse, hashlib, json, zipfile
+from pathlib import Path
+
+SERVER_FILES = [
+    "privateparty-139-embedded/PROGRESS.md",
+    "privateparty-139-embedded/PrivateParty-1.39-embedded-progress.md",
+    "privateparty-139-embedded/smoky2022-server/package.json",
+    "privateparty-139-embedded/smoky2022-server/bootstrap.js",
+    "privateparty-139-embedded/smoky2022-server/src/server.js",
+    "privateparty-139-embedded/smoky2022-server/src/servers/_start.js",
+    "privateparty-139-embedded/smoky2022-server/src/servers/connect.js",
+    "privateparty-139-embedded/smoky2022-server/src/protocol/router.js",
+    "privateparty-139-embedded/smoky2022-server/src/tcp/framing.js",
+    "privateparty-139-embedded/smoky2022-server/src/tcp/gateway.js",
+    "privateparty-139-embedded/smoky2022-server/src/tcp/matchmaker.js",
+    "privateparty-139-embedded/smoky2022-server/src/tcp/handlers/GameOpeningInfo.js",
+    "privateparty-139-embedded/smoky2022-server/src/handlers/MajorLogin.js",
+    "privateparty-139-embedded/smoky2022-server/src/handlers/MajorRegister.js",
+    "privateparty-139-embedded/smoky2022-server/src/handlers/LoginGetDesc.js",
+    "privateparty-139-embedded/smoky2022-server/src/handlers/LoginGetProfile.js",
+    "privateparty-139-embedded/smoky2022-server/src/handlers/GetBackpack.js",
+    "privateparty-139-embedded/smoky2022-server/src/handlers/ChooseLoadout.js",
+    "privateparty-139-embedded/smoky2022-server/src/handlers/SelectProfile.js",
+    "privateparty-139-embedded/smoky2022-server/protocol/TCP_PROTOCOL.md",
+    "privateparty-139-embedded/smoky2022-server/protocol/SPEC.md",
+    "privateparty-139-embedded/smoky2022-server/protocol/porting_manifest.json",
+    "privateparty-139-embedded/smoky2022-server/config/default.js",
+]
+DEBUG_FILES = [
+    "il2cpp Studio Export 1.39/Assembly-CSharp/csharp/COW/DebugInfoUI.cs",
+    "il2cpp Studio Export 1.39/Assembly-CSharp/csharp/COW/UIDebugInfoController.cs",
+    "il2cpp Studio Export 1.39/Assembly-CSharp/csharp/COW/UIDebugLoginController.cs",
+    "il2cpp Studio Export 1.39/Assembly-CSharp/csharp/COW/UIDebugSettingView.cs",
+    "il2cpp Studio Export 1.39/Assembly-CSharp/csharp/COW/UILoginController.cs",
+    "il2cpp Studio Export 1.39/Assembly-CSharp/il/COW/UIDebugInfoController.il",
+    "il2cpp Studio Export 1.39/Assembly-CSharp/il/COW/UIDebugLoginController.il",
+    "il2cpp Studio Export 1.39/Assembly-CSharp/il/COW/UIDebugSettingView.il",
+    "il2cpp Studio Export 1.39/Assembly-CSharp/il/COW/UILoginController.il",
+]
+def main():
+    ap=argparse.ArgumentParser()
+    ap.add_argument("--input",type=Path,required=True)
+    ap.add_argument("--output",type=Path,required=True)
+    a=ap.parse_args()
+    targets={
+        "2022.Server.stuff.zip":SERVER_FILES,
+        "il2cpp.Studio.Export.1.39.zip":DEBUG_FILES,
+    }
+    result={"purpose":"Source excerpts for architecture comparison and 1.39 debug UI investigation; reference files are not copied into the runtime.","archives":{}}
+    for archive,names in targets.items():
+        p=a.input/archive
+        block={"archive_bytes":p.stat().st_size if p.exists() else None,"files":[]}
+        if p.exists():
+            with zipfile.ZipFile(p) as z:
+                available=set(z.namelist())
+                for name in names:
+                    if name not in available:
+                        block["files"].append({"path":name,"missing":True})
+                        continue
+                    data=z.read(name)
+                    text=data.decode("utf-8","replace")
+                    block["files"].append({"path":name,"bytes":len(data),"sha256":hashlib.sha256(data).hexdigest(),"text":text[:60000],"truncated":len(text)>60000})
+        result["archives"][archive]=block
+    a.output.parent.mkdir(parents=True,exist_ok=True)
+    a.output.write_text(json.dumps(result,indent=2)+"\n",encoding="utf-8")
+    for archive,block in result["archives"].items():
+        present=sum(1 for f in block["files"] if not f.get("missing"))
+        print(archive, "selected",present,"/",len(block["files"]))
+if __name__=="__main__": main()
