@@ -299,6 +299,12 @@ function install() {
         });
     attach(mod.base, 'LevelZombieBomb.SyncAction', 0x012E4B88);
 
+    attach(mod.base, 'Object.FindObjectOfType<PlayerSpawnRegion>', 0x023D1408,
+        null, function(retval) {
+            emit('Object.FindObjectOfType<PlayerSpawnRegion>',
+                'returned_null=' + retval.isNull() + ' region=' + retval);
+        });
+
     // Spawn-region and spawn-point object construction.
     attach(mod.base, 'PlayerSpawnRegion.ctor', 0x01EE2014);
     attach(mod.base, 'PlayerSpawnPoint.ctor', 0x01EE200C);
