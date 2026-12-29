@@ -61,13 +61,13 @@ def extract_mode_schedule(pcap_bytes, mode_value, tail_seconds):
         if row[1] != "tcp":
             continue
         ts, proto, src, sport, dst, dport, seq, payload = row
-        if sport in (10701, 13006) or dport in (10701, 13006):
+        if sport == 10701 or dport == 10701:
             flows.setdefault((src, sport, dst, dport), []).append((seq, ts, payload))
 
     candidates = []
     for key, segments in flows.items():
         src, sport, dst, dport = key
-        if dport not in (10701, 13006):
+        if dport != 10701:
             continue
         client_stream, client_ts = tcp_stream(segments)
         scan = 0
