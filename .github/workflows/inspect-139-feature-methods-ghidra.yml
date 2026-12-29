@@ -1,0 +1,60 @@
+name: Decompile 1.39 login inventory and gacha methods
+
+on:
+  push:
+    branches:
+      - feature/legendary-139-aux-tcp
+    paths:
+      - ".github/workflows/inspect-139-feature-methods-ghidra.yml"
+      - "docs/ghidra/139_feature_targets.txt"
+      - "docs/ghidra/run_map.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  decompile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install Ghidra and PyGhidra
+        run: |
+          set -euo pipefail
+          URL=$(gh api repos/NationalSecurityAgency/Ghidra/releases/latest --jq '.assets[] | select(.name | test("^ghidra_.*_PUBLIC_.*\\.zip$")) | .browser_download_url' | head -1)
+          curl -fsSL "$URL" -o "$RUNNER_TEMP/ghidra.zip"
+          unzip -q "$RUNNER_TEMP/ghidra.zip" -d "$RUNNER_TEMP/gh"
+          G=$(find "$RUNNER_TEMP/gh" -maxdepth 1 -type d -name "ghidra_*" | head -1)
+          pip install --quiet "$G/Ghidra/Features/PyGhidra/pypkg"
+      - name: Download exact 1.39 native library
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir -p input build
+          gh release download Research --pattern "libil2cpp.v7a.so" --dir input --repo "$GH_REPO"
+          ls -lh input/libil2cpp.v7a.so
+      - name: Decompile registration inventory and gacha paths
+        run: |
+          set -euo pipefail
+          python3 docs/ghidra/run_map.py \
+            input/libil2cpp.v7a.so \
+            docs/ghidra/139_feature_targets.txt \
+            build/139-feature-methods.txt \
+            "$RUNNER_TEMP/ghidra-project"
+          cat build/139-feature-methods.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 139-feature-method-decompilation
+          path: build/139-feature-methods.txt
+          if-no-files-found: error
+          retention-days: 30
