@@ -11,8 +11,10 @@ from replies_data import DATA as REPLIES, LOGIN_DATA_B64, TCP_CONV_B64
 
 try:
     from mode_tcp_schedule_data import MODE_TCP_SCHEDULES
-except Exception:
+    log('loaded mode TCP schedules: %s' % sorted(MODE_TCP_SCHEDULES))
+except Exception as exc:
     MODE_TCP_SCHEDULES = {}
+    log('mode TCP schedules unavailable: %s' % type(exc).__name__)
 
 try:
     from matchmaking_protocol import parse_client_match_start
@@ -1199,6 +1201,10 @@ class H(http.server.BaseHTTPRequestHandler):
     def _handle(self):
         path = self.path.split('?', 1)[0]
         length = int(self.headers.get('Content-Length') or 0)
+        # Record routing only; never log request bodies, tokens, or nickname text.
+        log('HTTP IN %s %s host=%s bytes=%d' % (
+            self.command, path, self.headers.get('Host', ''), length
+        ))
         request_body = self.rfile.read(length) if length else b''
 
         # The client metadata identifies RequestPlatformRegister(String nickname, UInt32 avatar_id)
@@ -1404,7 +1410,8 @@ def tcp_serve():
         s.listen(5)
         log('TCP listening 127.0.0.1:10701')
         while True:
-            c, _ = s.accept()
+            c, peer = s.accept()
+            log('TCP accepted peer=%s:%s' % (peer[0], peer[1]))
             threading.Thread(target=tcp_conn, args=(c,), daemon=True).start()
     except Exception:
         log('TCP server failed: ' + traceback.format_exc())
@@ -1464,7 +1471,8 @@ def aux_tcp_serve():
         s.listen(5)
         log('AUX TCP listening 127.0.0.1:10702')
         while True:
-            c, _ = s.accept()
+            c, peer = s.accept()
+            log('AUX TCP accepted peer=%s:%s' % (peer[0], peer[1]))
             threading.Thread(target=aux_tcp_conn, args=(c,), daemon=True).start()
     except Exception:
         log('AUX TCP server failed: ' + traceback.format_exc())
