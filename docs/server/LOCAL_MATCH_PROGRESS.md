@@ -330,3 +330,24 @@ Latest candidate build:
 The first attempt at this pipeline failed because a generated shell command had doubled continuation backslashes. That was corrected; the successful run above used the corrected command. The earlier failed artifacts should not be used.
 
 Do not install this candidate yet solely to test mode switching: the new mode module is embedded but not wired into the server, and the existing server still uses the BR-only replay/HELLO-count stage logic. Continue with protocol-aware matchmaking selection and per-mode UDP session routing before asking for device validation.
+
+
+### Candidate build result — CI-verified 2026-12-29
+
+The mode-data embedding candidate completed successfully:
+- Workflow run: `52460530543`
+- Commit tested: `8c0e2e2865b363bbde6cfef39402d3e50a614a50`
+- Job: `162288084000`
+- Result: success
+- Artifact ID: `18117514941`
+- Artifact name: `legendary-barbosa-139-match-replay-candidate`
+- APK SHA-256: `57dd779352ef94d79283b1991e82d756b4c8620ad34d2168edfa3e46b97fa91f`
+- Package: `com.tech.barbosa`, version `1.39.0`
+- min SDK 15, target SDK 28
+- Native ABIs: `armeabi`, `armeabi-v7a`, `x86`
+- APK v1/v2/v3 signatures verified.
+- Python syntax and protocol regression tests passed; the build extracted all three mode datasets and the updater was invoked with `--mode-streams-data build/mode_streams_data.py`.
+
+Artifact page: https://github.com/akshathgaming198028-cell/PrivateParty/actions/runs/52460530543/artifacts
+
+This confirms the generated three-mode module is packaged into the candidate APK alongside the original BR replay module. It does **not** confirm runtime mode selection: `srv_139.py` has not yet been changed to import/use `MODE_STREAMS`, and the fixed TCP replay still does not map the selected mode. Keep this APK as a CI-verified packaging checkpoint, not a new gameplay test candidate. Do not install it yet.
