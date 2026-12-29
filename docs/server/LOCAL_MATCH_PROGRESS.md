@@ -2193,3 +2193,19 @@ Initial ARM-state evidence:
 - `UILoginController.InitLoginButtons` at 0x00C692F0 is a substantial function with multiple login button/component setup paths. Need inspect the full body and its data/resource references to determine whether the debug button is created or hidden here.
 
 A fresh ARM-state method-boundary analysis run is pending. Debug button visibility, resource/prefab ID, and click routing remain unproven; no native patch has been applied.
+
+
+### New debug-visibility lead — GameConfig (2026-12-30)
+
+The 1.39 metadata map and string/export evidence expose a more direct candidate gate than the UI controller alone:
+- `GameConfig_get_ShowDebugInfo` at 0x0255C898 (bool)
+- `GameConfig_set_ShowDebugInfo` at 0x0255C7E4 (bool)
+- `GameConfig_get_DisplayDebugInfo` at 0x0255CA14 (Nullable<bool>)
+- `GameConfig_get_DebugSkipRoomCheck` at 0x0255CBF4 (bool)
+- `GameConfig_get_TestChangeClothIngame` at 0x025652F8 and setter at 0x025653A8
+- `GameConfig_ReadUrlFromLocalConfig` at 0x02565EDC
+- `GameConfig_UpdateServerConfigFromHTTPVerGet` at 0x025659E4
+
+The 1.39 export's error log independently names `COW.GameConfig::get_DisplayDebugInfo`, and the string table contains `UIDebugSetting`, `DebugInfoOn`, `DebugInfoOff`, `TestChangeClothCheckBox`, `DebugInfoTab`, and `DegbugInfoButton`. This strongly suggests the debug UI visibility is connected to GameConfig state rather than the existing `debugSkipRoomCheck` flag alone. The `DisplayDebugInfo` nullable return and `ShowDebugInfo` bool may be separate gates; their exact semantics and caller chain are not yet proven.
+
+The ARM-state disassembler target list now includes these GameConfig methods, and the type-layout extractor now includes `GameConfig` and `GameConfig_LocalConfig`. Next: inspect their full ARM bodies and field layout, trace whether localConfig or the server-config response populates the nullable display flag, then patch only the confirmed gate. Do not treat `debugSkipRoomCheck=true` as enabling the visible debug button.
