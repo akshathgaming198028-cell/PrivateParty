@@ -11,7 +11,10 @@ import json
 import socket
 import struct
 import zipfile
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "docs" / "server"))
 
 from extract_139_udp_stream import parse_header
 from matchmaking_protocol import parse_client_match_start, parse_matchmaking_success
