@@ -10,6 +10,7 @@ on:
       - "tools/analyze_139_http_login.py"
       - "tools/analyze_139_embedded_http_paths.py"
       - "tools/analyze_139_aux_tcp.py"
+      - "tools/analyze_139_login_network.py"
       - "tools/test_analyze_139_aux_tcp.py"
       - "tools/test_srv139_aux_tcp.py"
       - "tools/frida_spawn_probe_139.js"
