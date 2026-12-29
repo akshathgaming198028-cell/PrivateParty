@@ -363,3 +363,25 @@ The generated mode-data validator was tightened before runtime integration:
 - Keeps the flow split strict: PvP must carry waiting + battle data; direct Zombie PvE must carry only its direct-start data.
 
 The schema test suite now includes regression cases for zero durations, boolean metadata, malformed WELCOME hex, missing PvP waiting data, and accidental PvP-stage fields in direct PvE. The branch push should run the mode extraction workflow; record its CI result before treating this hardening as CI-verified. This does not change runtime routing or make CS/Zombie playable in the APK.
+
+
+## Encoded-stream integrity validation — 2026-12-29
+
+The mode schema validator now validates the actual compressed stream contents, not just their presence:
+- Base64 decoding and zlib decompression must succeed.
+- Every decoded record must contain a complete 6-byte timing/length header.
+- Each record must declare a non-zero packet length and contain the full packet bytes.
+- The decoded record count must exactly match the mode metadata count.
+- PvP now explicitly requires both stage durations as well as both packet counts; direct PvE requires its direct-stage duration/count.
+
+Regression fixtures now construct valid compressed records and exercise the schema against those bytes rather than placeholder strings.
+
+CI verification:
+- Workflow: Build 1.39 BR and Clash Squad capture data
+- Run: 52462568012
+- Job: 162294737517 (extract)
+- Result: success; extraction, schema tests, generated-module compilation, and artifact upload all completed.
+- Artifact: 139-mode-capture-data (18120032063)
+- Artifact size: 4,769,155 bytes.
+
+This confirms the three-mode capture artifact passes structural and compressed-record integrity checks. It does not change the server runtime: docs/server/srv_139.py still imports the BR-only udp_capture_data.py, uses per-IP HELLO alternation, and the TCP 10701 handler still advances through a fixed conversation index. Do not claim mode-aware matchmaking or CS/Zombie runtime support yet.
