@@ -619,6 +619,23 @@ function install() {
                 'error=' + args[1].toInt32() +
                 ' response_is_null=' + args[2].isNull());
         });
+    attach(mod.base, 'UIModelAvatarProfile.RequestLoginGetProfile', 0x0118A470,
+        function(args) {
+            emit('UIModelAvatarProfile.RequestLoginGetProfile',
+                'http_option=' + args[1].toUInt32());
+        });
+    attach(mod.base, 'UIModelAvatarProfile.RequestLoginGetProfile.callback', 0x0118E074,
+        function(args) {
+            emit('UIModelAvatarProfile.RequestLoginGetProfile.callback',
+                'error=' + args[1].toInt32() +
+                ' response_is_null=' + args[2].isNull());
+        });
+    attach(mod.base, 'AccountInfoBasic.get_nickname', 0x024FB898,
+        null, function(retval) {
+            let length = 'null';
+            try { if (!retval.isNull()) length = retval.add(0x08).readU32(); } catch (e) {}
+            emit('AccountInfoBasic.get_nickname', 'string_length=' + length);
+        });
     attach(mod.base, 'UIModelInventory.RequestBackpack', 0x01105D8C,
         function(args) {
             emit('UIModelInventory.RequestBackpack',
