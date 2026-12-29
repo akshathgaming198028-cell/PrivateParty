@@ -654,3 +654,10 @@ The correlation report now records only SHA-256 fingerprints and lengths for the
 - Zombie: 687 bytes
 
 Their SHA-256 fingerprints are distinct. The token is opaque/non-standard-JWT in these captures. Therefore the BR notification in `tcp_conv.b64` cannot be assumed to be a valid CS or Zombie session token just because its metadata fields can be rewritten. Before runtime reusing that token across modes, we must either preserve a captured mode-specific token/notification or prove from client handling that this token is not validated/consumed in a way that matters. The local UDP responder currently focuses on the TEA secret and packet stream; the client-side use of this token remains an open question.
+
+
+### Stack-offset mapping result
+
+The first Frida stack-offset mapping pass did **not** identify the `PlayerSpawnRegion` caller chain as ordinary IL2CPP methods. Of the eight retained offsets, 0x00961DCC falls inside a generic IL2CPP runtime invoker and 0x025D4CB0 is near a generic delegate iterator; the remaining offsets (0x05A...–0x05E...) lie beyond the IL2CPP method-address range and are likely from other loaded native modules. Do not treat these nearest-address matches as the real caller chain.
+
+The resolved IL2CPP method addresses are still useful for direct instrumentation. The next trace should hook `Player.CreatePlayer`, `PlayerNetwork.SetIsInWaitingRoom`, `PlayerNetwork.SyncStateWithServer`, `PlayerNetwork.ReviveInitMotionState`, `PlayerNetwork.UpdateKinematics`, `PlayerSpawnRegion::.ctor`, `PlayerSpawnPoint::.ctor`, and `PlayerRoundSpawnPoints::.ctor` in the Barbosa process, recording which ones actually execute and in what order. The IL2CPP report is being expanded to include the matchmaking-notification and battle-start handlers so we can also see how the client consumes the opaque match token.
