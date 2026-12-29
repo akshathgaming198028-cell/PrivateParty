@@ -19,6 +19,13 @@ try:
 except Exception:
     parse_client_match_start = None
 
+try:
+    from mode_routing import PvpStageTracker
+    PVP_STAGE_TRACKER = PvpStageTracker()
+except Exception:
+    PvpStageTracker = None
+    PVP_STAGE_TRACKER = None
+
 LOG_PATHS = [
     '/sdcard/Android/data/com.tech.barbosa/files/srv139.log',
     '/sdcard/Download/srv139.log',
@@ -203,7 +210,7 @@ def rewrite_tcp_reply_server_addr(reply_hex):
 CONV = json.loads(zlib.decompress(base64.b64decode(TCP_CONV_B64)).decode())
 PENDING_MATCH_MODE_BY_IP = {}
 PENDING_MATCH_MODE_LOCK = threading.Lock()
-UDP_HELLO_COUNTS_BY_IP = {}
+UDP_HELLO_COUNTS_BY_IP = {}  # legacy test compatibility; no longer selects PvP stage
 
 
 def send_mode_tcp_schedule(conn, schedule, start_time, stop_event, send_lock):
@@ -536,13 +543,12 @@ UDP_BATTLE_STREAM = _classic_udp.get('battle_stream', [])
 
 
 def next_udp_stage(mode_data, client_ip):
-    """Choose a stage from the selected mode, not from UDP packet size."""
+    """Choose PvP stage from completed replay lifecycle, never HELLO count."""
     if mode_data['flow_type'] == 'direct_pve':
         return 'direct_pve'
-    with PENDING_MATCH_MODE_LOCK:
-        count = UDP_HELLO_COUNTS_BY_IP.get(client_ip, 0)
-        UDP_HELLO_COUNTS_BY_IP[client_ip] = count + 1
-    return 'waiting' if count == 0 else 'battle'
+    if PVP_STAGE_TRACKER is None:
+        return 'waiting'
+    return PVP_STAGE_TRACKER.current_stage(client_ip)
 
 
 def make_udp_session(addr, mode_value):
@@ -550,6 +556,10 @@ def make_udp_session(addr, mode_value):
     if mode_data is None:
         return None
     stage = next_udp_stage(mode_data, addr[0])
+    match_generation = (
+        PVP_STAGE_TRACKER.current_generation(addr[0])
+        if PVP_STAGE_TRACKER is not None else 0
+    )
     if mode_data['flow_type'] == 'direct_pve':
         welcome = mode_data['direct_welcome']
         stream = mode_data['direct_stream']
@@ -571,6 +581,7 @@ def make_udp_session(addr, mode_value):
         'mode_name': mode_data['mode_name'],
         'flow_type': mode_data['flow_type'],
         'stage': stage,
+        'match_generation': match_generation,
         'welcome': welcome,
         'stream': stream,
         'label': label,
@@ -613,6 +624,7 @@ def _mark_udp_acks(session, payload):
 def _replay_udp_stream(sock, addr, session, stream, label):
     start_time = time.monotonic()
     sent = 0
+    completed = False
     try:
         for delta_ms, packet in stream:
             if session.get('stop'):
@@ -630,11 +642,21 @@ def _replay_udp_stream(sock, addr, session, stream, label):
                     }
             sock.sendto(packet, addr)
             sent += 1
-        log('UDP %s replay finished: sent=%d' % (label, sent))
+        else:
+            completed = True
+        log('UDP %s replay finished: sent=%d complete=%s' % (label, sent, completed))
     except Exception:
         log('UDP %s replay failed: ' % label + traceback.format_exc())
     finally:
         session['stream_done'] = True
+        if (completed and session.get('stage') in ('waiting', 'battle')
+                and PVP_STAGE_TRACKER is not None):
+            advanced = PVP_STAGE_TRACKER.mark_stream_complete(
+                addr[0], session.get('match_generation', 0), session['stage']
+            )
+            log('UDP PvP stage completion: ip=%s stage=%s generation=%s advanced=%s' % (
+                addr[0], session['stage'], session.get('match_generation', 0), advanced
+            ))
 
 
 def _resend_udp_pending(sock, session, now):
@@ -899,7 +921,10 @@ def tcp_conn(conn):
                     if schedule:
                         with PENDING_MATCH_MODE_LOCK:
                             PENDING_MATCH_MODE_BY_IP[client_ip] = mode_value
-                            UDP_HELLO_COUNTS_BY_IP[client_ip] = 0
+                            if PVP_STAGE_TRACKER is not None:
+                                generation = PVP_STAGE_TRACKER.begin_match(client_ip)
+                            else:
+                                generation = 0
                         schedule_start = time.monotonic()
                         schedule_thread = threading.Thread(
                             target=send_mode_tcp_schedule,
@@ -907,8 +932,8 @@ def tcp_conn(conn):
                             daemon=True,
                         )
                         schedule_thread.start()
-                        log('TCP match mode=%d -> timed schedule (%d frames)' %
-                            (mode_value, len(schedule)))
+                        log('TCP match mode=%d generation=%d -> timed schedule (%d frames)' %
+                            (mode_value, generation, len(schedule)))
                     else:
                         with PENDING_MATCH_MODE_LOCK:
                             PENDING_MATCH_MODE_BY_IP.pop(client_ip, None)
