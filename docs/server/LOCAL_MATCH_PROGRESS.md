@@ -1075,3 +1075,31 @@ The incremental Barbosa candidate including the process-wide listener startup gu
 ### Direct local-player accessor found
 
 The `GameFacade` type layout exposes `CurrentLocalPlayer()` at `0x015F6198`, returning `Player*`, and `GetLocalPlayerOrObserver()` at `0x015F6858`. This is a stronger identity source than inferring locality from a factory flag. The Frida probe now hooks `GameFacade.CurrentLocalPlayer`, retains only its returned object pointer for in-memory comparison, and checks whether it matches one of the `Player.CreatePlayer` return pointers collected after match-found. No player IDs or raw identity structs are logged. At verdict time, the direct accessor match takes priority; `Player.IsLocalPlayer` remains a secondary cross-check. The event can now distinguish `LOCAL_PLAYER_CREATED` (direct pointer match or positive local-player method), `ONLY_REMOTE_PLAYERS_CREATED`, `ONLY_NULL_RETURNS`, `NO_CREATE_CALL`, `LOCAL_PLAYER_PRESENT_UNTRACKED` (accessor returns a Player not seen from the factory), and `PLAYER_OBJECTS_RETURNED_LOCALITY_UNKNOWN`. It also reports whether that local object has a FollowCamera with an actual Camera assigned.
+
+
+## 2026-12-29 — Phase 1 HTTP/login and menu-service audit
+
+Source review of the active-branch `docs/server/replies.json` and `docs/server/srv_139.py` confirms 41 captured HTTP method/path entries. The captured set includes the guest-token grant and token-inspection routes, `MajorLogin`, `GetLoginData`, `GetPlatformProfile`, `LoginGetDesc`, profile/backpack, gacha information and purchase, loadout selection, profile selection, broadcast, store and exchange-store routes. This is useful coverage for the intended first-install/menu features, but the existence of a captured response is not proof that the feature works or that state changes persist.
+
+### Confirmed current HTTP handler limitations
+
+- `H._handle()` reads and discards the entire POST request body. It does not parse the request payload or use it to select/modify a response.
+- `lookup_http_response()` prefers a method+path entry but falls back to path-only lookup. A method mismatch can therefore still receive a captured response for the same path.
+- Unknown paths receive an empty HTTP 200 response rather than an explicit diagnostic/error response to the client.
+- Responses are captured static payloads. There is no account/profile/item persistence layer in this handler; captured `SelectProfile`, `ChooseLoadout`, `PurchaseGacha`, etc. replies do not establish that a chosen name, equipped outfit, spin result or unlock is stored for the next launch.
+- `GET /live/ver.php` capture has an empty `billboard_msg`; current code only rewrites the remote version string to `1.39.0`. The requested Infernuzz billboard message is not implemented yet.
+- The guest-token response is a captured fixed identity, not a demonstrated per-install account-creation flow. OAuth expiry fields are refreshed locally, but that alone does not establish that the client accepts the full login sequence or that account data is unique/persistent.
+- `GetLoginData` is rewritten to route the secondary service endpoint to local `127.0.0.1:10702`; the primary lobby endpoint is local `10701`. This does not yet prove no other bootstrap/discovery service is contacted.
+
+### Implications and next implementation work
+
+1. Capture the actual first-install request/response order on a clean 1.39 install and correlate it with the existing Frida socket-port probe and `srv139.log`. Specifically distinguish local 8088/10701/10702/10112 traffic from any attempts to use captured discovery/config services such as 8012 or 6674. Do not guess which missing service causes the network-connection error.
+2. Build a request-aware HTTP compatibility layer only after recording the relevant request schemas. Preserve method-specific response selection, parse required POST fields, and return correct content types/statuses.
+3. Replace the fixed guest identity with a deterministic local guest profile/account store appropriate for an offline single-user install. Persist the chosen name and profile state locally; do not log or commit access/refresh tokens.
+4. Add a persistent local state model for inventory, clothing/collection unlocks, equipped slots, loadout and gacha outcomes. Captured responses may seed the initial catalog, but mutations must update the local state and survive process restart.
+5. Set the billboard in the version/bootstrap response using the exact requested text, then verify the client actually displays that field.
+6. Investigate FPS/shadow visibility in the 1.39 UI/native metadata separately; no source evidence reviewed in this audit proves those controls are currently exposed or safely forced on.
+
+### Evidence boundary
+
+This is a static source audit, not a device test. No new claim is made that guest login, account-name creation, gacha, loadout persistence, billboard display, FPS/shadow settings or full offline operation now work. Existing successful CI checks validate code/regression tests only. Device traces and gameplay validation remain required.
