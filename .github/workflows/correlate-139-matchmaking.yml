@@ -39,8 +39,8 @@ jobs:
             --capture "clash squad.pcap" \
             --capture "zbi.pcap" \
             --output build/matchmaking_udp_correlation.json
-          python3 tools/inventory_139_tcp_replay.py \\
-            --input docs/server/tcp_conv.b64 \\
+          python3 tools/inventory_139_tcp_replay.py \
+            --input docs/server/tcp_conv.b64 \
             --output build/tcp_replay_inventory.json
       - uses: actions/upload-artifact@v4
         with:
