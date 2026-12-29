@@ -291,3 +291,8 @@ Latest server-side milestone remains the MajorLogin field-10 rewrite to local HT
 - Candidate native ABIs are armeabi, armeabi-v7a, x86; no arm64-v8a. It cannot run on the user's 64-bit-only Galaxy M56. ARM64 remains deferred as a separate compatibility task; do not suggest installing this candidate on M56.
 
 Next: finish the remaining 1.39 native analysis of waiting-room spawn and UI resource resolution, then arrange runtime testing on a compatible 32-bit-capable device/environment. Do not claim lobby, modes, matchmaking, or full match success based on CI alone.
+
+
+### Candidate with debug-info override built
+
+Run 128 `52636026574` succeeded at commit `3858f064c5de29477af7b952cbffaafbc1687b28`. Artifact `18193756569` contains the signed APK (719,292,115 bytes). 39 tests passed; nested Chaquopy verification passed; final APK report confirms `debugInfoOverride=true` and `debugInfoDisplay=true`. APK SHA-256: `24220a2d95bae2193f8c68c840ba7003a2c47413942ec4422aa9cc4df270cb26`. This candidate has not been device-tested; UI tab reachability and login handoff remain runtime gates.
