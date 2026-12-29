@@ -1606,3 +1606,6 @@ This is a likely gate for BR/CS/PvE menu visibility. The active static HTTP repl
 Separately, `GameModeSettingManager.GetModeSetting(map_id, mode_id, isWaitingRoom)` at `0x015FC360` loads local per-mode gameplay rules (inventory, ammo, vehicles, HP, etc.) from resource configuration. The probe now records the requested map/mode and whether a local settings object is returned. This is distinct from the server-fed opening schedule and should not be conflated with mode visibility.
 
 No mode-opening response or UI visibility has been device-verified yet.
+
+
+The mode-opening probe was extended to dump bounded, value-safe list summaries from the actual runtime objects: up to 32 `MapModeData` tuples (`match_mode/game_mode/map_mode/config_id/sort_id`) and `MapOpeningInfo` records (`MatchMode/InfoUniqueID/limits/permanent/auto-match/sort`). It also records the selected/default map tuple and the resolved PVE config tuple. This should identify the exact three mode records to include in a local opening-info response without guessing their identifiers.
