@@ -735,6 +735,26 @@ function install() {
                 'error=' + args[1].toInt32() +
                 ' response_is_null=' + args[2].isNull());
         });
+    attach(mod.base, 'UIModelGacha.ExchangeGachaExtraReward', 0x010ED908,
+        function(args) {
+            emit('UIModelGacha.ExchangeGachaExtraReward',
+                'chest_id=' + args[1].toUInt32() +
+                ' condition_num=' + args[2].toUInt32());
+        });
+    attach(mod.base, 'UIModelGacha.ExchangeGachaExtraReward.callback', 0x010F62A4,
+        function(args) {
+            emit('UIModelGacha.ExchangeGachaExtraReward.callback',
+                'error=' + args[1].toInt32() +
+                ' response_is_null=' + args[2].isNull());
+        });
+    attach(mod.base, 'UIModelGacha.GetGachaResultInfo', 0x010EA224,
+        function(args) {
+            emit('UIModelGacha.GetGachaResultInfo',
+                'chest_id=' + args[1].toUInt32());
+        }, function(retval) {
+            emit('UIModelGacha.GetGachaResultInfo.result',
+                'result_is_null=' + retval.isNull());
+        });
     attach(mod.base, 'UIModelAvatarProfile.RequestLoginGetProfile', 0x0118A470,
         function(args) {
             lastProfileRequestAt = Date.now();
