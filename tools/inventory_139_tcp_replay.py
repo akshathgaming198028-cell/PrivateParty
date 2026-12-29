@@ -1,0 +1,61 @@
+#!/usr/bin/env python3
+"""Inventory the bundled 1.39 TCP replay conversation without exposing opaque values."""
+from __future__ import annotations
+import argparse,base64,json,struct,zlib
+from pathlib import Path
+
+def varint(data,pos):
+    v=0;s=0
+    while pos<len(data) and s<70:
+        b=data[pos];pos+=1;v|=(b&127)<<s
+        if b<128:return v,pos
+        s+=7
+    raise ValueError("bad varint")
+
+def proto_shape(data,depth=0):
+    if depth>5:return []
+    out=[];pos=0
+    try:
+        while pos<len(data):
+            tag,pos=varint(data,pos); f=tag>>3;w=tag&7
+            if not f:raise ValueError("zero field")
+            if w==0:
+                v,pos=varint(data,pos);out.append({"field":f,"wire":0,"value":v})
+            elif w==1:
+                if pos+8>len(data):raise ValueError("short fixed64")
+                pos+=8;out.append({"field":f,"wire":1})
+            elif w==2:
+                n,pos=varint(data,pos);v=data[pos:pos+n];pos+=n
+                if len(v)!=n:raise ValueError("short bytes")
+                nested=proto_shape(v,depth+1)
+                out.append({"field":f,"wire":2,"length":n,"children":nested} if nested else {"field":f,"wire":2,"length":n})
+            elif w==5:
+                if pos+4>len(data):raise ValueError("short fixed32")
+                pos+=4;out.append({"field":f,"wire":5})
+            else:raise ValueError("bad wire")
+        return out
+    except Exception as e:
+        return [{"parse_error":str(e),"remaining":len(data)-pos}]
+
+def frame_info(hx):
+    b=bytes.fromhex(hx)
+    if len(b)>=5 and b[:2]==b"\x03\x00":
+        n=int.from_bytes(b[2:5],"big")
+        body=b[5:5+n] if 5+n<=len(b) else b""
+        return {"bytes":len(b),"cmd":b[0],"region":b[1],"body_len":n,"complete":len(body)==n,"protobuf_shape":proto_shape(body) if body else []}
+    return {"bytes":len(b),"prefix_hex":b[:8].hex()}
+
+def main():
+    p=argparse.ArgumentParser();p.add_argument("--input",required=True,type=Path);p.add_argument("--output",required=True,type=Path);a=p.parse_args()
+    conv=json.loads(zlib.decompress(base64.b64decode(a.input.read_text())).decode())
+    rows=[]
+    for i,e in enumerate(conv):
+        row={"index":i,"keys":sorted(e.keys()),"replies":[frame_info(x) for x in e.get("replies",[])]}
+        for k in ("request","request_hex","data","frame"):
+            if k in e and isinstance(e[k],str):
+                try:
+                    b=bytes.fromhex(e[k]);row["request"]={"key":k,"bytes":len(b),"prefix_hex":b[:8].hex()}
+                except Exception:pass
+        rows.append(row)
+    a.output.parent.mkdir(parents=True,exist_ok=True);a.output.write_text(json.dumps(rows,indent=2)+"\n");print(json.dumps(rows,indent=2))
+if __name__=="__main__":main()
