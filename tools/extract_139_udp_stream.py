@@ -13,7 +13,7 @@ from pathlib import Path
 
 
 SERVER_PORT = 10112
-EXPECTED_PCAP = "SENT 1.39 waitin island and modes fix.pcap"
+DEFAULT_PCAP = "SENT 1.39 waitin island and modes fix.pcap"
 
 
 def read_udp_packets(pcap_data: bytes):
@@ -22,11 +22,15 @@ def read_udp_packets(pcap_data: bytes):
         endian = "<"
     elif magic == bytes.fromhex("a1b2c3d4"):
         endian = ">"
+    elif magic == bytes.fromhex("4d3cb2a1"):
+        endian = "<"
+    elif magic == bytes.fromhex("a1b23c4d"):
+        endian = ">"
     else:
         raise ValueError("unsupported PCAP magic")
     _, _, _, _, _, linktype = struct.unpack(endian + "HHIIII", pcap_data[4:24])
-    if linktype != 101:
-        raise ValueError("expected raw IPv4 PCAP (linktype 101), got %d" % linktype)
+    if linktype not in (1, 101):
+        raise ValueError("unsupported PCAP link type %d" % linktype)
 
     packets = []
     pos = 24
@@ -35,10 +39,18 @@ def read_udp_packets(pcap_data: bytes):
         pos += 16
         frame = pcap_data[pos:pos + included]
         pos += included
+        if len(frame) != included:
+            raise ValueError("truncated PCAP packet")
+        if linktype == 1:
+            if len(frame) < 14 or int.from_bytes(frame[12:14], "big") != 0x0800:
+                continue
+            frame = frame[14:]
         if len(frame) < 20 or frame[0] >> 4 != 4:
             continue
         ihl = (frame[0] & 0x0f) * 4
         if frame[9] != 17 or len(frame) < ihl + 8:
+            continue
+        if int.from_bytes(frame[6:8], "big") & 0x1fff:
             continue
         src = socket.inet_ntoa(frame[12:16])
         dst = socket.inet_ntoa(frame[16:20])
@@ -197,10 +209,11 @@ def extract(pcap_data: bytes):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--pcap-zip", required=True, type=Path)
+    parser.add_argument("--pcap-name", default=DEFAULT_PCAP)
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
     with zipfile.ZipFile(args.pcap_zip) as archive:
-        pcap_name = next((n for n in archive.namelist() if n.endswith(EXPECTED_PCAP)), None)
+        pcap_name = next((n for n in archive.namelist() if n.endswith(args.pcap_name)), None)
         if not pcap_name:
             raise SystemExit("required 1.39 PCAP not found in archive")
         module, summary = extract(archive.read(pcap_name))
