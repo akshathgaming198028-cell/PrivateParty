@@ -758,3 +758,17 @@ Validated schedules:
 Each schedule is ordered by capture timestamp relative to its matching client request. The Classic schedule starts with the 14-byte cmd=3 ACK at +353 ms, then cmd=8 status frames at +1.241 s and +9.235 s, then the 777-byte success notification at +15.256 s, followed by status frames roughly every 8 seconds. Clash Squad and Zombie have their own captured status-frame payloads and success notifications; they are not synthesized from the BR response. The client `02 01` keepalive ACKs are deliberately excluded because `tcp_conn` now generates them individually.
 
 CI extraction and schedule validation passed on commit `5b286156d1ab4d557414b1a3f653ce1ceaf51461` (run 52473378133). The schedule is **not yet wired into runtime**. Next step is to add a per-connection timed sender in `tcp_conn`, select the schedule from the decoded request mode, protect concurrent sends with a connection send lock, and preserve the current dynamic keepalive ACK path. Only after that integration and tests will we consider a new candidate APK.
+
+
+## Runtime mode-aware TCP/UDP routing wired — 2026-12-29
+
+`docs/server/srv_139.py` now imports the generated `MODE_TCP_SCHEDULES` and embedded `matchmaking_protocol.py`. A 105-byte client match-start request is decoded by its nested field-2 mode value; a per-connection sender replays the selected captured schedule against absolute monotonic deadlines. A later mode request cancels the earlier schedule (needed for the observed default-mode-1 request followed by mode-15 Clash Squad). All socket writes share a per-connection lock, and dynamic `02 01` keepalive ACKs remain independent of the schedule. Unsupported modes fail closed rather than receiving a BR response.
+
+The UDP server now loads `MODE_STREAMS` and selects the session using the pending TCP mode, not the 780/868-byte packet size:
+- Classic BR and Clash Squad: first UDP session = Waiting Island; second session = battle.
+- Zombie PvE: first session = direct PvE; no Waiting Island stage.
+- Packet length is checked against the selected stage but never decides which stream to replay.
+
+The pending mode is keyed by the loopback client IP and the PvP session counter resets whenever a new TCP match-start request arrives. Added tests cover timed TCP sender deadlines/cancellation and mode-aware UDP waiting/battle/direct-PvE selection. Protocol regression CI passed on commit `6217516205a8156de9e286b623564015f147afb6` (run 52474950487).
+
+The schedule extractor is now restricted to the actual matchmaking TCP port 10701. Its corrected summary confirms the CS first ACK at +340 ms and Zombie first ACK at +347 ms; all three notification delays and lengths remain as above. The current incremental APK build is still an intermediate candidate: runtime routing is code-integrated and CI-tested, but not yet validated on-device, and the character-spawn/UI path still needs runtime traces. Do not install this build as a finished candidate yet.
