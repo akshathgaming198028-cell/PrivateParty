@@ -226,6 +226,22 @@ function install() {
     attach(mod.base, 'WaitingResponseHandler.ctor', 0x01D875E4);
     attach(mod.base, 'WaitingResponseHandler.Init', 0x01D87690);
 
+    // Distinguish modes that skip the waiting-room scene from PvP modes.
+    attach(mod.base, 'GameFacade.IsNoWaitingRoomGame', 0x015FA2B0,
+        null, function(retval) {
+            emit('GameFacade.IsNoWaitingRoomGame', 'value=' + retval.toInt32());
+        });
+    attach(mod.base, 'GameModeSettingManager.GetModeSetting', 0x015FC360,
+        function(args) {
+            emit('GameModeSettingManager.GetModeSetting',
+                'map=' + args[1].toInt32() +
+                ' mode=' + args[2].toInt32() +
+                ' is_waiting_room=' + args[3].toInt32());
+        }, function(retval) {
+            emit('GameModeSettingManager.GetModeSetting.return',
+                'is_null=' + retval.isNull() + ' setting=' + retval);
+        });
+
     // Zombie PvE world, wave, AI and boss lifecycle.
     attach(mod.base, 'PVEAISpawnPoint.ctor', 0x02344EB4);
     attach(mod.base, 'PVEAISpawnPoint.Awake', 0x02344F70);
@@ -310,7 +326,12 @@ function install() {
     attach(mod.base, 'RoomJoinNtf.ctor', 0x0232D2E8);
     attach(mod.base, 'RoomJoinNtf.get_join_player_list', 0x0232D39C,
         null, function(retval) {
-            emit('RoomJoinNtf.get_join_player_list', 'list=' + retval);
+            let count = 'unknown';
+            try {
+                if (!retval.isNull()) count = retval.add(0x0c).readU32();
+            } catch (e) {}
+            emit('RoomJoinNtf.get_join_player_list',
+                'list=' + retval + ' count=' + count);
         });
     attach(mod.base, 'RoomStateNtf.ctor', 0x0232DAEC);
     attach(mod.base, 'RoomStateNtf.get_state', 0x0232DB0C,
@@ -342,6 +363,7 @@ function install() {
                 'returned_null=' + retval.isNull() +
                 ' player=' + retval);
         });
+    attach(mod.base, 'PlayerNetwork.ctor', 0x009514B8);
     attach(mod.base, 'PlayerNetwork.InitProperties', 0x0094EB08,
         function(args) {
             emit('PlayerNetwork.InitProperties',
