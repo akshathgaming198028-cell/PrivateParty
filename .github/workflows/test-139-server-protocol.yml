@@ -1,0 +1,28 @@
+name: Test 1.39 server protocol research
+
+on:
+  push:
+    branches:
+      - feature/legendary-139-aux-tcp
+    paths:
+      - "docs/server/**"
+      - ".github/workflows/test-139-server-protocol.yml"
+  pull_request:
+    paths:
+      - "docs/server/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  protocol-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile protocol research modules
+        run: python3 -m py_compile docs/server/matchmaking_protocol.py docs/server/test_matchmaking_protocol.py
+      - name: Run protocol regression tests
+        working-directory: docs/server
+        run: python3 -m unittest -v test_matchmaking_protocol
