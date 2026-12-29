@@ -1449,3 +1449,24 @@ The exact lobby mode-selection path also exists in the 1.39 client:
 - Button handlers include `OnBtnEnterGamePVEClick` (`0x00C55AC8`) and `OnBtnEnterGameCSClick` (`0x00C564BC`), plus other mode-specific buttons.
 
 The Frida probe now logs the high-FPS/shadow gates and selected enum values, speed-mode selection, map-mode availability, PVE/CS button clicks and the numeric `RequestCreateGroup` selection. This should show whether the wrong mode is being selected by default, whether intended modes are marked closed, or whether the UI hides them after map-opening checks. No device return values have been collected yet.
+
+
+## 2026-12-30 — Profile-response schema correction and avatar unlock path
+
+The expanded type-layout pass identifies the exact `LoginGetProfile` response model:
+
+- `LoginProfileRes` contains `profile_res` (`CSGetProfileListRes`), `skill_res` (`CSGetSkillListRes`) and `pet_info` (`PetInfo`).
+- `CSGetProfileListRes` contains repeated `AvatarProfile` records.
+- `AvatarProfile` contains `avatar_id`, `unlocked_level`, `skin_color`, `clothes` (uint array), `equiped_skills`, `is_selected` and `pve_primary_weapon`.
+
+Correction to the earlier response comparison: the 40-byte static `LoginGetProfile` response is sparse, but its nested structure is plausibly a minimal `LoginProfileRes` with one `AvatarProfile`; it is not proven to be an incompatible schema. The 241-byte HAR response contains a much richer profile/skill/pet snapshot. Do not rewrite a nested field 3 as nickname: inside `AvatarProfile`, field 3 is `skin_color`. The main nickname rewrite remains on `LoginRes.nickname` in `GetLoginData` field 4.
+
+The exact client also exposes:
+- `UIModelAvatarProfile_ChangeSelectedAvatar` at `0x0118B20C`.
+- `UIModelAvatarProfile_RequestUnlockProfile` at `0x0118C4A0`, taking avatar ID and currency type.
+- `UIModelAvatarProfile_RequestUseUpgradeCard` at `0x0118C778`.
+- `UIModelAvatarProfile_RequestUnLockSkillSlot` at `0x0118D370).
+
+The Frida probe now logs those avatar-profile mutations, response callback outcomes, and (during the profile response window) avatar IDs, equipped-clothes array counts and selected-state booleans. It does not log clothing IDs, nicknames or credentials. This should help distinguish an incomplete profile snapshot from a missing unlock/equip mutation path.
+
+The exact `LoginProfileRes`, `CSGetProfileListRes`, `AvatarProfile` and graphics-setting type-layout extraction completed successfully in workflow run `52603694041`. No runtime profile or clothing state has been device-verified.
