@@ -1013,3 +1013,12 @@ CI was updated to run `node --check tools/frida_spawn_probe_139.js` whenever the
 ### Incremental candidate build checkpoint — 2026-12-29
 
 The tracker-integrated candidate build completed successfully on commit `16d6c104f384ab4c940d977fe2a835baab5ca568` (workflow run `52579853093`, artifact `18170620292`). The build includes the lifecycle-based `PvpStageTracker` in `srv_139.py` and embeds `mode_routing.py`; CI syntax/protocol tests, capture extraction, incremental patching, zipalign and signing all completed successfully. This remains a candidate, not a device-validated release. The newer spawn-verdict Frida probe is a separate diagnostic script and does not require an APK rebuild.
+
+
+### Exact 1.39 player creation metadata verified
+
+Il2CppInspector completed against the exact Barbosa 1.39 ARM32 `libil2cpp.v7a.so` and metadata (workflow run `52580072072`, artifact `18169773297`). It confirms `Player.CreatePlayer` at `0x01002B6C` returns `Player*`, with signature `(this, Transform*, UInt64, playerType, bool, Object*, MethodInfo*)`. The probe's non-null return test is therefore grounded in the actual 1.39 metadata, not a guessed void method. The ARM32 `UInt64` consumes r2/r3, so playerType/bool/extra object are stack arguments as the hook currently records.
+
+The same exact metadata confirms `Player.MainCameraTransform` at object offset `0x30`, `CharacterController` at `0x68`, and `FollowCamera` at `0xD8`. `PlayerNetwork` derives from `Player`; its constructor is `0x009514B8`, `InitProperties` is `0x0094EB08`, `SetIsInWaitingRoom` is `0x0094D248`, and `UpdateKinematics` is `0x00948490`. The one-run verdict was expanded to report these three camera/controller pointer null states on the returned Player object, plus counts for PlayerNetwork construction, InitProperties, waiting-room state and kinematics updates. The observation window is 50 seconds after match-found, covering the longest retained waiting-island capture window (about 44.4 seconds).
+
+`PlayerSpawnRegion` has `m_Transform` at `0x0C` and `m_Radius` at `0x10`; `PlayerRoundSpawnPoints` holds a list of points and a spawn-type enum (`SpawnTypePVE=0`, `SpawnTypeCS=1`, `SpawnTypeNone=2`). These are static component layouts only; they do not prove that the BR scene instantiates or selects those components. Runtime hits will decide that. The probe's JavaScript syntax validation passed in workflow run `52580072072`; the latest camera-field extension is queued for the same validation workflow.
