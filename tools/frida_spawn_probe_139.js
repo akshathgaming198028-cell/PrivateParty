@@ -104,6 +104,9 @@ function install() {
             emit('OnMsgMatchMaking.status', 'message_ptr=' + args[1]);
         });
 
+    attach(mod.base, 'LobbyServiceConnectionHandler.OnMsgMatchMaking.callback',
+        0x01CFBF58);
+
     // Matchmaking UI lifecycle: selection, waiting screen, and end transition.
     attach(mod.base, 'UIModelMatch.RequestStartMatchMaking', 0x00F84684,
         function(args) {
