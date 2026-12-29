@@ -5,6 +5,8 @@ import base64
 import io
 import sys
 import struct
+import threading
+from unittest import mock
 import tempfile
 import types
 import unittest
@@ -234,6 +236,68 @@ class AuxiliaryTcpTests(unittest.TestCase):
             b"\x02",
         ])
 
+
+
+    def test_mode_tcp_schedule_uses_absolute_deadlines_and_preserves_order(self):
+        class Clock:
+            now = 10.0
+            def monotonic(self):
+                return self.now
+
+        class StopEvent:
+            stopped = False
+            def __init__(self, clock):
+                self.clock = clock
+            def wait(self, timeout):
+                self.clock.now += max(0.0, timeout)
+                return self.stopped
+            def is_set(self):
+                return self.stopped
+            def set(self):
+                self.stopped = True
+
+        class FakeSocket:
+            def __init__(self):
+                self.sent = []
+            def sendall(self, payload):
+                self.sent.append(payload)
+
+        clock = Clock()
+        stop = StopEvent(clock)
+        conn = FakeSocket()
+        lock = threading.Lock()
+        first = b"\\x08\\x00\\x00\\x00\\x10" + b"\\x08\\x01\\x10\\x08\\x20\\x02\\x2a\\x05hello"
+        second = b"\\x08\\x00\\x00\\x00\\x10" + b"\\x08\\x02\\x10\\x08\\x20\\x02\\x2a\\x05world"
+        schedule = [(100, first), (300, second)]
+        with mock.patch.object(self.srv.time, "monotonic", side_effect=clock.monotonic):
+            self.srv.send_mode_tcp_schedule(conn, schedule, 10.0, stop, lock)
+        self.assertEqual(conn.sent, [first, second])
+        self.assertAlmostEqual(clock.now, 10.3, places=6)
+
+    def test_mode_tcp_schedule_stops_when_connection_is_cancelled(self):
+        class Clock:
+            def monotonic(self):
+                return 0.0
+
+        class StopEvent:
+            def wait(self, _timeout):
+                return True
+            def is_set(self):
+                return True
+
+        class FakeSocket:
+            def __init__(self):
+                self.sent = []
+            def sendall(self, payload):
+                self.sent.append(payload)
+
+        conn = FakeSocket()
+        with mock.patch.object(self.srv.time, "monotonic", side_effect=Clock().monotonic):
+            self.srv.send_mode_tcp_schedule(
+                conn, [(100, b"\\x08\\x00\\x00\\x00\\x10abcde")],
+                0.0, StopEvent(), threading.Lock(),
+            )
+        self.assertEqual(conn.sent, [])
 
     def test_main_tcp_keepalive_ack_and_frame_order(self):
         body = b"captured-match-start"
