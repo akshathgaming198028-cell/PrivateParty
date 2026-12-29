@@ -509,6 +509,16 @@ function install() {
                 ' request_type=' + args[4].toInt32() +
                 ' data_is_null=' + args[3].isNull());
         });
+    // Generic RequestPost<T> is a separate shared IL2CPP entry point.
+    // It covers PlatformRegisterRes, MajorLoginRes, CSLotteryRes and other typed HTTP calls.
+    attach(mod.base, 'HttpManager.RequestPost<T>', 0x01BACA40,
+        function(args) {
+            emit('HttpManager.RequestPost<T>',
+                'cmd=' + safeIl2CppString(args[2]) +
+                ' data_is_null=' + args[3].isNull() +
+                ' request_type=' + args[7].toInt32() +
+                ' response_type=' + args[8].toInt32());
+        });
     attach(mod.base, 'HttpManager.CreatePostReq', 0x021F1390,
         function(args) {
             emit('HttpManager.CreatePostReq',
@@ -516,6 +526,14 @@ function install() {
                 ' request_type=' + args[4].toInt32() +
                 ' response_type=' + args[5].toInt32());
         });
+
+    // Offline login and model initialization state.
+    attach(mod.base, 'UIModelUser.LoginOffline', 0x01579740,
+        function(args) { emit('UIModelUser.LoginOffline', 'started'); });
+    attach(mod.base, 'UIBaseModel.LoginOffline', 0x01A3F5D8,
+        function(args) { emit('UIBaseModel.LoginOffline', 'started'); });
+    attach(mod.base, 'UIModelManager.LoginOffline', 0x01A4B854,
+        function(args) { emit('UIModelManager.LoginOffline', 'started'); });
 
     // Guest login stages and the separate protobuf LoginReq/LoginRes path.
     attach(mod.base, 'UIModelLogin.RequestServerStatus', 0x00F53BE4,
