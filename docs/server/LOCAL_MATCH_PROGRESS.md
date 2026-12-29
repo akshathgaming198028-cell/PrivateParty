@@ -1956,3 +1956,18 @@ This gives us the exact 1.39 UI implementation evidence needed to identify the r
 ### Next extraction increment
 
 Added `tools/extract_reference_source.py` and updated `.github/workflows/inspect-smokey-reference.yml` to emit bounded, reviewable source excerpts for the server bootstrap/startup, auth/login, profile/backpack/loadout, TCP framing/matchmaking, protocol docs, and 1.39 debug/login UI classes. Workflow run 52631172518 is queued for commit 6c3e45c4c7da03354102cf05c68c0ab7d2e72d32. No source excerpts have been reviewed yet; do not claim the debug button is enabled or that the server can be transplanted. Next compare the extracted 1.39 project notes and schemas with the current Python/Chaquopy service, and identify only compatible architecture/behavior.
+
+
+## Workflow correction and exact source paths — 2026-12-30
+
+The first targeted-extraction workflow attempt (run 52631172518) failed before extraction because the YAML shell block contained a literal `\\n` between two Python commands. The APK downloads themselves completed successfully; the earlier successful inventory artifact remains valid. Corrected the workflow command to two actual YAML block lines in commit `38ec72097d0d6870d12db51e58d010d9d7fcd7c5`. A separate run from the intermediate workflow commit may still fail; the corrected run is 52631494679 (queued at the last check).
+
+The first extraction path list also contained some guessed filenames that do not exist. It has now been corrected against the actual archive inventory:
+- Server startup: `src/server.js`, `src/servers/_start.js`, `src/servers/connect.js`, `src/servers/main.js`, `src/servers/login.js`, `src/servers/tcp.js`, `src/servers/matchmaker.js`.
+- Actual TCP implementation: `src/tcp/framing.js`, `router.js`, `protocol.js`, `gateway.js`, `matchmaker.js`, and `handlers/GameOpeningInfo.js`, `MatchmakingStart.js`, `MatchmakingGroupStart.js`, `RoomStart.js`.
+- Actual HTTP handlers include `MajorLogin.js`, `MajorRegister.js`, `PlatformLogin.js`, `Login.js`, `GetLoginData.js`, `LoginGetDesc.js`, `LoginGetProfile.js`, `GetBackpack.js`, `ChooseLoadout.js`, and `SelectProfile.js`.
+- Actual 1.39 export paths include C# and IL for `COW/DebugInfoUI`, `UIDebugInfoController`, `UIDebugLoginController`, `UIDebugSettingView`, `UILoginController`, plus C# for `GameOpeningInfoRes`, `GameOpeningInfoDesc`, `GameOpeningInfoReq`, `MatchmakingStartReq`, `MatchmakingSussNtf`, `CSChooseLoadoutReq`, `CSGetBackpackReq`, `CSSelectProfileReq`, and `MajorLoginRes`.
+
+The debug-string report contains 1.39 strings including `UIDebugSetting`, `DebugInfoOn`, `DebugInfoOff`, `DebugInfoTab`, and `DegbugInfoButton` (spelling as stored in export). These strings establish that debug UI-related identifiers exist in the 1.39 binary/export; they do not yet establish which GameObject/button is exposed in the login or lobby UI, its activation condition, or whether the control is enabled in our build. Next inspect the actual C#/IL class bodies and the login controller's call sites before changing a patch.
+
+No client APK was modified by this reference-only workflow. Do not install anything yet.
