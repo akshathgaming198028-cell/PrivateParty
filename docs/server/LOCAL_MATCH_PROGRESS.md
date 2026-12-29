@@ -1745,3 +1745,25 @@ The exact 1.39 metadata extractor already includes `CSGetBackpackRes`, `BackPack
 ### Mode-opening and protocol investigation correction
 
 The latest static metadata finding is that mode visibility is driven by lobby TCP `GameOpeningInfoRes` notification handling at `LobbyServiceConnectionHandler.OnMsgGameOpeningInfoNtf` (`0x01CF90C8`), not a known HTTP endpoint. The Frida probe currently hooks the notification handler and request/update methods, but the TCP command ID/framing and actual response delivery still need capture/runtime correlation. Do not continue searching only the HTTP reply table for this response.
+
+
+## 2026-12-30 — Durable local profile state foundation added
+
+The embedded docs/server/srv_139.py profile persistence was expanded from a two-field {nickname, avatar_id} record into a versioned local profile document:
+
+- schema_version, nickname and avatar ID;
+- profile identity selections (banner/head picture/profile selection);
+- equipment (four clothes slots, pet and pet skin, weapon skins, loadouts and PVE primary weapon);
+- inventory (owned-item collection and currency balances);
+- progression (gacha draw state, pass state and collections);
+- preferences (high-FPS and shadow settings).
+
+The store has a legacy migration path for the existing nickname/avatar JSON, atomic temp-file replacement, and section-level updates that preserve unrelated saved sections. The identity-save path now merges nickname/avatar into existing state instead of overwriting future equipment/inventory/progression. No HAR account values or captured item IDs are seeded into the new default state.
+
+Regression coverage was added to tools/test_srv139_aux_tcp.py for schema creation, legacy migration, section persistence/reload, and ensuring a later identity update does not wipe equipment or currency state.
+
+IMPORTANT BOUNDARY: this is the durable storage foundation only. The client protocol handlers are not yet mapped to all these fields; guest registration route/field tags remain runtime-trace pending, and no menu action currently proves that clothes, pets, weapons, banners, Royale draws, pass claims or currencies mutate this store. Do not claim full persistence or ask for a full feature acceptance test yet. The existing registration request parser's field assumptions remain provisional until runtime protobuf-tag evidence is obtained.
+
+Source commits made during this work: 582d09ee235aab129d9858b9522b6d41956ba729 (profile schema/store) and a43b616a7355f62df50467e8ed5c156b9bb1a2f8 / d11bb71e1492cb939fa45eb0540e6aba0e2073aa (regression coverage). Automated GitHub Actions status for these exact commits was not available through the connector at the time of this note; treat the tests as added, not yet verified passing.
+
+Next: obtain a successful run of the active incremental candidate workflow, then map the exact registration/profile/loadout/gacha request and response fields before wiring any mutation handler to this store. Also inspect the embedded app's Python runtime version and Chaquopy storage permissions on-device before relying on the private path.
