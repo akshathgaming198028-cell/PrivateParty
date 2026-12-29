@@ -706,3 +706,10 @@ Implemented on the research branch:
 **CI passed** for protocol, mode routing, embedded server, and Frida probe syntax on commit `4514cd6ee1c6ed85d6b234cddfd101ee060deeb0` (run 52471422049).
 
 Remaining main-TCP issues: the 21-byte cmd=8 server heartbeat frames in the fixed replay are still sent immediately as a burst rather than at the observed ~8-second cadence; the conversation is still selected by fixed index and remains BR-only; mode-specific notification/token and request-to-notification delays are not yet integrated. The automatically triggered incremental build from this small keepalive fix is not a test-ready candidate and must not be installed as the multi-mode build.
+
+
+### Request-mode routing helper added
+
+`docs/server/mode_routing.py` now maps the client cmd=3 nested field-2 values directly: 1 → Classic BR, 15 → Clash Squad, and 101 → Zombie PvE. It also validates that the later `MatchmakingSussNtf` tuple agrees with the original request before accepting the mode. Unknown values and request/notification mismatches fail closed. This remains a standalone helper; it has not yet been wired into `srv_139.py`.
+
+The combined protocol regression suite passed on commit `3b39a4c4252a2b9e3b3f66e98269ad5e7e30afa7` (run 52471798716), including the new request-mode consistency checks and main TCP keepalive tests.
