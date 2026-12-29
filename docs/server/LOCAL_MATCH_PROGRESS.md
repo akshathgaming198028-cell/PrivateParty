@@ -813,3 +813,24 @@ The redacted HTTP analyzer found no TCP flows on port 8088 in the retained PCAPd
 A read-only inventory of `replies_data.py` inside the existing Barbosa base APK found 41 method/path entries across 39 unique paths. `/GetAttendance` and `/GetFriend` each have distinct GET and POST response bodies. The previous `BY_PATH.setdefault(path, body)` flattening silently served whichever method appeared first, discarding the HTTP verb. `srv_139.py` now retains `BY_METHOD_PATH[(method, path)]` and prefers an exact method/path response, with the old path-only fallback retained for unknown method variants. A regression test covers both collisions and fallback behavior.
 
 The embedded login endpoints are present: `GET /live/ver.php`, `POST /oauth/guest/token/grant`, `GET /oauth/token/inspect`, `POST /MajorLogin`, and `POST /GetLoginData`, followed by profile/lobby initialization calls. The guest grant response advertises `expires_in=1296000` (15 days). The two method collisions are post-login endpoints, so this fixes a real server correctness defect but is not yet established as the cause of the guest login/main-screen failure.
+
+
+### Match-found notification to UDP session correlation — 2026-12-29
+
+The original retained PCAPs have now been correlated by TCP flow, decoded match-found notification, UDP endpoint, client IP/port tuple, HELLO timestamp, and first cmd=100 request. The 105-byte Classic BR fixture was compared against the actual SENT 1.39 waiting-island capture request and is an exact byte-for-byte match (fixture_exact: true). Other captures contain equivalent decoded mode values but different opaque request bytes, so they are not incorrectly asserted to be byte-identical.
+
+The IL2CPP method metadata independently names MatchmakingSussNtf_get_map_id, MatchmakingSussNtf_get_game_mode, and MatchmakingSussNtf_get_match_mode; notification nested fields 6, 7, and 8 are therefore mapped to those properties. Captured values:
+- Classic BR: (map_id=1, game_mode=1, match_mode=1).
+- Clash Squad: (1, 15, 1).
+- Zombie PvE: (6, 101, 1).
+
+Observed UDP correlation:
+- Classic BR island capture: notification endpoint 129.121.41.138:10112; first client UDP tuple 10.215.173.1:39289 → 129.121.41.138:10112. Its 28-byte HELLO follows the 777-byte notification by 884.37 ms. Its first cmd=100 is 780 bytes, 16.128 s after HELLO. A second tuple 10.215.173.1:40019 → 129.121.41.138:10112 begins 62.297 s after the notification and sends an 868-byte cmd=100 29.506 s after its HELLO.
+- Clash Squad capture: first tuple 10.215.173.1:38468 → 129.121.41.138:10112; HELLO is 1.215 s after the 772-byte notification; first cmd=100 is 780 bytes. A later tuple uses client port 39745; HELLO is 49.733 s after notification and its first cmd=100 is 868 bytes.
+- Zombie direct-PvE capture: notification metadata (6,101,1); tuple 10.215.173.1:52940 → 129.121.41.138:10112; HELLO is 3.069 s after the 775-byte notification and first cmd=100 is 868 bytes, 6.783 s after HELLO. No preceding 780-byte waiting-island cmd=100 appears in this capture.
+
+This is strong capture-level evidence that the match-found notification leads first to the 780-byte PvP waiting-island session for BR/CS, then a later 868-byte PvP battle session; Zombie goes directly to the 868-byte direct-PvE session. The 868-byte size alone is not a mode discriminator; the TCP notification's decoded mode tuple and UDP session timing/order are required. The correlation tool now labels these observed session roles accordingly.
+
+Protocol regression CI passed on commit b89d92b925177f83941f2036bb9504667f6f73b4, including Classic/CS request parsing, strict envelope checks, notification metadata mapping, and a mode-101 parser case. The decrypted UDP analysis workflow also passed on that commit and produced artifact 18165325455. The login-network analyzer's mixed TCP/UDP row-shape bug was corrected in the same commit; its new output has no flows to the old hard-coded 93.127.212.2:8080 target, so that IP is not confirmed as an active login endpoint by these captures.
+
+Remaining limits: the correlation report does not prove that the first UDP packet alone creates the player; it establishes the network sequence. The character-not-spawning investigation still needs runtime dispatcher registration/invocation traces and a useful, correctly mapped disassembly of the client player-creation path. Current disassembly at several candidate addresses is not trustworthy enough to infer function behavior. No runtime mode routing has been integrated into srv_139.py, and no APK has been rebuilt from these findings.
