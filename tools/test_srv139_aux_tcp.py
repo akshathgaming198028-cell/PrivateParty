@@ -242,6 +242,31 @@ class AuxiliaryTcpTests(unittest.TestCase):
 
 
 
+    def test_http_lookup_prefers_method_specific_capture(self):
+        original_method = self.srv.BY_METHOD_PATH
+        original_path = self.srv.BY_PATH
+        self.srv.BY_METHOD_PATH = {
+            ("GET", "/GetAttendance"): b"get-response",
+            ("POST", "/GetAttendance"): b"post-response",
+        }
+        self.srv.BY_PATH = {"/GetAttendance": b"get-response"}
+        try:
+            self.assertEqual(
+                self.srv.lookup_http_response("GET", "/GetAttendance"),
+                b"get-response",
+            )
+            self.assertEqual(
+                self.srv.lookup_http_response("POST", "/GetAttendance"),
+                b"post-response",
+            )
+            self.assertEqual(
+                self.srv.lookup_http_response("PUT", "/GetAttendance"),
+                b"get-response",
+            )
+        finally:
+            self.srv.BY_METHOD_PATH = original_method
+            self.srv.BY_PATH = original_path
+
     def test_mode_udp_sessions_route_pvp_waiting_then_battle(self):
         original = self.srv.MODE_UDP_STREAMS_BY_GAME_MODE
         self.srv.MODE_UDP_STREAMS_BY_GAME_MODE = {
