@@ -2098,3 +2098,38 @@ Two fresh CI jobs are now confirmed running on the active branch:
 - Run `52632588257` (run number 88): 1.39 native spawn/waiting-room analysis workflow, now also using the expanded debug UI method target list from `tools/disassemble_139_methods.py`. Frida syntax validation, checkout, native library/metadata download, and .NET setup succeeded; Il2CppInspector build was in progress. Method resolution and artifact upload have not yet completed.
 
 These runs were confirmed through GitHub Actions job status, not assumed from the commits. Recheck both before reporting any disassembly or login-tag result. Latest durable handoff docs are updated through commit `7fe5fcfea60434897cfba17659614e9e81f9685f` on the active branch.
+
+
+## Expanded login extraction and native debug analysis results — 2026-12-30
+
+Both CI runs have now completed successfully and their artifacts were retrieved and inspected.
+
+### Login / registration export
+
+Run `52632505628` completed successfully. Artifact `18191786584` contains the reference inventory, debug-string hits, and 34 selected 1.39 export files. Coverage includes C# and IL exports for `LoginReq`, `LoginRes`, `LoginDescRes`, `LoginProfileRes`, `MajorLoginRes`, `PlatformRegisterReq`, and `PlatformRegisterRes`, as well as the debug UI controller C#/IL files.
+
+The 1.39 export confirms the named fields/properties at a type level. Examples:
+- `MajorLoginRes`: `account_id`, `lock_region`, `noti_region`, `ip_region`, `agora_environment`, `new_active_region`, `recommend_regions`, `token`, `ttl`, `server_url`.
+- `LoginReq`: device/client metadata, account/game/region fields, login token, platform fields, and additional device/emulator/storage fields.
+- `LoginRes`: account/profile/economy/server/queue/rank/region fields.
+- `PlatformRegisterReq`: nickname, access_token, open_id, region, avatar_id, platform_type, platform_sdk_id, source.
+
+Important limitation: the export's C# and IL bodies are obfuscated/stubbed (for example, property getters return placeholder values, setters contain NativeIntrinsics assembly placeholders, and fields appear as generic object references). The extracted text does not expose reliable ProtoMember field-number attributes or serializer metadata. Therefore exact protobuf tags and wire types are still **unresolved**; do not map tags from property order or invent a registration schema. The next schema step must inspect the matching original metadata/serializer registration or use a controlled runtime serialization trace.
+
+### Native debug UI / spawn analysis
+
+Run `52632588257` completed successfully. Artifact `18191469983` contains Il2CppInspector output. The inspector successfully parsed an ARM32 ELF and IL2CPP metadata version 23, discovered the API, and generated a method map with 43,953 matches. The method map resolves the target names to the expected addresses, including:
+- `UIDebugInfoController.GetResourceID` 0x01331960
+- `UIDebugInfoController.OnUIInit` 0x013319E0
+- `UIDebugInfoController.OnDebugInfoClick` 0x01331D00
+- `UIDebugLoginController.GetResourceID` 0x0133207C
+- `UIDebugLoginController.OnUIInit` 0x013320FC
+- `UIDebugLoginController.OnConfirmClick` 0x013328FC
+- `UIDebugSettingView.OnInit` 0x013329CC
+- `UILoginController.InitLoginButtons` 0x00C692F0
+
+However, the generated disassembly report is **not yet trustworthy**: decoding at several reported method addresses produced implausible ARM/Thumb instructions and no useful direct callers. The workflow's successful exit proves extraction and method-name resolution, not valid function disassembly or verified visibility conditions. No debug patch has been applied. Before using any RVA, confirm the exact binary identity and address mapping, then disassemble using the correct Thumb state / ELF virtual-address-to-file mapping and validate function prologues against the binary. Resource IDs, prefab references, button visibility, and the actual click route remain unknown.
+
+### Current status
+
+The two investigations are complete as CI jobs, but the project is not finished. The guest-to-lobby handoff remains the main blocker; exact login protobuf tags and visible debug-button enablement are also unresolved. No installable candidate was produced by these two analysis runs, and no device test has occurred.
