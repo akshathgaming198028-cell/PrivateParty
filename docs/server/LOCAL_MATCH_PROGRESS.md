@@ -980,3 +980,10 @@ Regression tests now cover repeated HELLOs remaining in waiting, waiting-to-batt
 
 
 The 8012 response now has a stronger structural candidate: it contains many repeated field-3 nested messages, each with three length-delimited values. The exact `GameServerNodeManagerDesc` metadata has fields `region`, `node_name`, `server_ip`, `is_default`, and `warn_capacity`, and `LoginRes` owns a list of those descriptors. That is consistent with the repeated nested messages being the game-server-node-manager list, though the protobuf tag mapping is not yet proven field-for-field. The analyzer now extracts only valid IPv4 string values from these nested messages (never account/device/token strings) to compare the returned node list with the 6674 discovery endpoints.
+
+
+### Runtime probe now captures actual socket destinations
+
+Added a filtered `libc.connect` hook to the Frida probe. It records only destination port, address family, and broad scope (`loopback`, `private`, `public`, or IPv6), and only for the known 1.39 service-port set (HTTP/CDN, 6674/8012, 8006/11006/12006/13006, 10701/10702/10112 and their advertised adjacent ports). It does not log full IPs, request payloads, tokens, device identifiers or player identity. This will settle whether the local client actually attempts the old 6674/8012/backend chain or uses only the embedded 10701/10702/10112 route.
+
+The probe also now records `LoginRes.get_region_id_mapping()` and `get_ping_addr_list()` counts in addition to the game-server-node-manager count. These three list counts can tell whether the 8012 response's region and endpoint configuration is consumed before the client reaches the main menu. The probe's prior syntax check passed in CI run 52579051985; the newest LoginRes list-hook update is queued for CI.
