@@ -1866,3 +1866,7 @@ The prior artifact contained a ZIP with the APK plus a `build/` directory. The b
 - Rebuild and repeat the narrow guest → Start Game test. Do not resume full match feature work until this lobby handoff passes.
 
 A new source increment adds HTTP request routing logs and TCP/auxiliary accept logs, plus explicit mode-TCP-schedule import diagnostics. This is diagnostic instrumentation only; it does not yet fix the Start Game failure.
+
+### Follow-up packaging audit enhancement — 2026-12-30
+
+The APK verifier was tightened to require `alpha_srv.py` itself (the actual Chaquopy entry module), in addition to the generated data/protocol modules. Its report now includes every `localConfig.json` key and all network-related config fields, rather than a guessed shortlist. This is intended to expose whether the packaged config still contains remote Barbosa server/CDN/version endpoints. It is an inspection report only; it does not rewrite unknown endpoint fields without evidence.
