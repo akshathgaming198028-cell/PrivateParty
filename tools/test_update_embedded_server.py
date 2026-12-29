@@ -67,6 +67,8 @@ class IncrementalApkUpdaterTests(unittest.TestCase):
                 self.assertEqual(config["BillboardDesc"], "Welcome to Infernuzz's Offline Game")
                 self.assertTrue(config["legacyGuest"])
                 self.assertTrue(config["skipVersionCheck"])
+                self.assertIs(config["debugInfoOverride"], True)
+                self.assertIs(config["debugInfoDisplay"], True)
                 embedded = apk.read("assets/chaquopy/app.imy")
 
             with zipfile.ZipFile(io.BytesIO(embedded), "r") as app:
