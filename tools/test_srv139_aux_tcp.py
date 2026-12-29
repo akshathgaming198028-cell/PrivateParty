@@ -215,13 +215,17 @@ class AuxiliaryTcpTests(unittest.TestCase):
         )
         self.assertEqual(set(session["pending"]), {4})
 
-    def test_udp_stage_alternates_for_repeated_matches(self):
-        counts = {}
+    def test_udp_stage_alternates_only_within_pvp_modes(self):
+        self.srv.UDP_HELLO_COUNTS_BY_IP.clear()
+        mode_data = {"flow_type": "pvp_waiting_island"}
         stages = [
-            self.srv.next_udp_stage(counts, "127.0.0.1")
+            self.srv.next_udp_stage(mode_data, "127.0.0.1")
             for _ in range(6)
         ]
-        self.assertEqual(stages, [0, 1, 0, 1, 0, 1])
+        self.assertEqual(stages, [
+            "waiting", "battle", "battle", "battle", "battle", "battle"
+        ])
+        self.srv.UDP_HELLO_COUNTS_BY_IP.clear()
 
     def test_observed_10702_hello_notify_and_keepalive(self):
         hello = b"\x01\x01" + (553).to_bytes(4, "big") + b"A" * 553
