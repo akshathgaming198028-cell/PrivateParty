@@ -7,6 +7,7 @@ on:
     paths:
       - ".github/workflows/inventory-139-tcp-replay.yml"
       - "tools/inventory_139_tcp_replay.py"
+      - "tools/analyze_139_game_opening_replay.py"
   workflow_dispatch:
 
 permissions:
@@ -26,6 +27,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: 139-tcp-replay-inventory
-          path: build/tcp_replay_inventory.json
+          path: |
+            build/tcp_replay_inventory.json
+            build/game_opening_schedule.json
           if-no-files-found: error
           retention-days: 30
