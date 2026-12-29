@@ -161,3 +161,19 @@ A targeted extraction step was added in commit `79d2d2234ccf7f35406656880e457647
 ### Latest workflow correction (2026-12-30)
 
 Reference archive inventory has now supplied the exact server and 1.39 export paths; the extraction script no longer relies on guessed debug-controller locations. The first source-extraction run failed because a literal escaped newline was inserted into the workflow shell command (APK downloads and initial inventory had succeeded). This was corrected and verified in the committed workflow. Corrected run: `52631494679` (queued at last check). Its intended artifact contains selected source text for the Smokey service startup/auth/TCP/matchmaking paths and 1.39 debug/login/protobuf classes. Review it before deciding any patch or protocol reuse. See the newest workflow-correction section in `LOCAL_MATCH_PROGRESS.md`.
+
+
+## Latest research update — 2026-12-30
+
+- Smokey/Research extraction workflow `52631494679` completed the inspection step and produced artifact `18191561610` (`smokey-2022-reference-analysis`). Downloaded report contains archive inventory, debug string hits, and selected source excerpts.
+- Exact selected-source coverage: 33/33 Smokey server files and 21/21 1.39 IL2CPP export files present.
+- Smokey's recovered server is a **1.70 Node.js** stack. Its embedded bootstrap uses one process, SQLite, and local HTTP/TCP/connect services. Its TCP gateway uses AES-128-CBC and 1.70 framing; this is an architectural reference only, not a compatible 1.39 protocol implementation.
+- 1.39 debug UI classes and symbols exist, including `UIDebugInfoController`, `UIDebugSettingView`, `DebugInfoOn`, `DebugInfoOff`, and `DegbugInfoButton`. The export's managed bodies are mostly native stubs, so runtime visibility/default state remains unresolved. No visible-debug-button patch has been made or verified.
+- Continue from `LOCAL_MATCH_PROGRESS.md` → “Smokey 2022 reference extraction — 2026-12-30” for evidence, caveats, and next actions.
+
+## Immediate next actions
+
+1. Inspect the Smokey APK's actual embedded asset/runtime layout and native unpack path; confirm which files are encrypted payloads versus recovered source.
+2. Correlate the 1.39 debug UI method RVAs and resource references against the exact 1.39 IL2CPP binary/metadata to identify the real visibility gate.
+3. Continue tracing the 1.39 client after `/MajorLogin` (destination, TCP connect, and next HTTP call) before changing guest/login replies.
+4. Preserve the 1.39 protocol implementation; do not copy 1.70 AES framing or server ports.
