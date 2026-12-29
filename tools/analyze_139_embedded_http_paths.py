@@ -195,7 +195,6 @@ def main():
         "embedded_login_data": login_data,
         "local_config": local_config,
         "resource_asset_inventory": resource_inventory,
-        "resource_asset_inventory": resource_inventory,
     }
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
@@ -206,6 +205,7 @@ def main():
         "different_body_collisions": report["different_body_collisions"],
         "login_data": login_data,
         "local_config": local_config,
+        "resource_asset_inventory": resource_inventory,
     }, indent=2))
 
 
