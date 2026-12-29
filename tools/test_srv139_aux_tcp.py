@@ -172,12 +172,61 @@ class AuxiliaryTcpTests(unittest.TestCase):
             self.srv.PROFILE_PATHS = [str(Path(tmp) / "profile.json")]
             try:
                 self.assertTrue(self.srv.save_local_profile("Guest_42", 7))
-                self.assertEqual(
-                    self.srv.load_local_profile(),
-                    {"nickname": "Guest_42", "avatar_id": 7},
-                )
+                loaded = self.srv.load_local_profile()
+                self.assertEqual(loaded["nickname"], "Guest_42")
+                self.assertEqual(loaded["avatar_id"], 7)
+                self.assertEqual(loaded["schema_version"], 1)
                 saved = json.loads(Path(self.srv.PROFILE_PATHS[0]).read_text())
-                self.assertEqual(set(saved), {"nickname", "avatar_id"})
+                self.assertEqual(saved["nickname"], "Guest_42")
+                self.assertIn("equipment", saved)
+                self.assertIn("inventory", saved)
+
+    def test_local_profile_state_survives_identity_update_and_reload(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            old_paths = self.srv.PROFILE_PATHS
+            self.srv.PROFILE_PATHS = [str(Path(tmp) / "profile.json")]
+            try:
+                self.assertTrue(self.srv.save_local_profile("OfflineBoss", 7))
+                self.assertTrue(self.srv.update_local_profile_state(
+                    "equipment", {
+                        "clothes_ids": [101, 202, 303, 404],
+                        "pet_id": 9,
+                        "pet_skin_id": 12,
+                        "weapon_skins": {"primary": 555},
+                        "loadouts": [1, 2, 3],
+                    }
+                ))
+                self.assertTrue(self.srv.update_local_profile_state(
+                    "inventory", {
+                        "owned_items": [101, 202, 303, 404, 555],
+                        "currencies": {"gold": 5000, "diamonds": 250},
+                    }
+                ))
+                # Simulate a fresh module read after process restart.
+                reloaded = self.srv.load_local_profile()
+                self.assertEqual(reloaded["nickname"], "OfflineBoss")
+                self.assertEqual(reloaded["avatar_id"], 7)
+                self.assertEqual(reloaded["equipment"]["clothes_ids"], [101, 202, 303, 404])
+                self.assertEqual(reloaded["equipment"]["pet_id"], 9)
+                self.assertEqual(reloaded["equipment"]["weapon_skins"], {"primary": 555})
+                self.assertEqual(reloaded["inventory"]["currencies"]["gold"], 5000)
+            finally:
+                self.srv.PROFILE_PATHS = old_paths
+
+    def test_legacy_profile_migrates_without_losing_identity(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            old_paths = self.srv.PROFILE_PATHS
+            path = Path(tmp) / "profile.json"
+            path.write_text(json.dumps({"nickname": "LegacyGuest", "avatar_id": 3}))
+            self.srv.PROFILE_PATHS = [str(path)]
+            try:
+                migrated = self.srv.load_local_profile()
+                self.assertEqual(migrated["nickname"], "LegacyGuest")
+                self.assertEqual(migrated["avatar_id"], 3)
+                self.assertEqual(migrated["schema_version"], 1)
+                self.assertEqual(migrated["equipment"]["clothes_ids"], [0, 0, 0, 0])
+            finally:
+                self.srv.PROFILE_PATHS = old_paths
             finally:
                 self.srv.PROFILE_PATHS = old_paths
 
