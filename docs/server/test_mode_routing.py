@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import unittest
-from mode_routing import mode_from_metadata, udp_stage_for_mode
+from mode_routing import (mode_from_metadata, mode_from_request_value,
+                          validate_request_notification_mode, udp_stage_for_mode)
 
 class ModeRoutingTests(unittest.TestCase):
 
@@ -18,7 +19,8 @@ class ModeRoutingTests(unittest.TestCase):
         )
         with self.assertRaisesRegex(ValueError, "conflicts"):
             validate_request_notification_mode(15, 1, 1, 1)
-\n    def test_verified_metadata_maps_to_three_modes(self):
+
+    def test_verified_metadata_maps_to_three_modes(self):
         self.assertEqual(mode_from_metadata(1, 1, 1), "classic_br")
         self.assertEqual(mode_from_metadata(1, 15, 1), "clash_squad")
         self.assertEqual(mode_from_metadata(6, 101, 1), "zombie_pve")
