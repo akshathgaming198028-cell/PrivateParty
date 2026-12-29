@@ -8,6 +8,7 @@ on:
       - ".github/workflows/analyze-139-http-request-shapes.yml"
       - "tools/analyze_139_http_request_shapes.py"
       - "tools/analyze_139_http_login.py"
+      - "tools/analyze_139_all_network_flows.py"
       - "tools/correlate_139_matchmaking.py"
       - "docs/server/matchmaking_protocol.py"
   workflow_dispatch:
@@ -32,14 +33,20 @@ jobs:
       - name: Analyze request schemas without exposing values
         run: |
           set -euo pipefail
-          python3 -m py_compile tools/analyze_139_http_request_shapes.py
+          python3 -m py_compile tools/analyze_139_http_request_shapes.py tools/analyze_139_all_network_flows.py
           python3 tools/analyze_139_http_request_shapes.py \
             --pcap-zip input/research/PCAPdroid.zip \
             --output build/http-request-shapes.json
+          python3 tools/analyze_139_all_network_flows.py \
+            --pcap-zip input/research/PCAPdroid.zip \
+            --output build/all-network-flows.json
           cat build/http-request-shapes.json
+          python3 -c 'import json; d=json.load(open("build/all-network-flows.json")); print(json.dumps({"flow_count":len(d["flows"]),"top_port_pairs":d["top_port_pairs"][:40]},indent=2))'
       - uses: actions/upload-artifact@v4
         with:
           name: 139-http-request-shapes
-          path: build/http-request-shapes.json
+          path: |
+            build/http-request-shapes.json
+            build/all-network-flows.json
           if-no-files-found: error
           retention-days: 30
