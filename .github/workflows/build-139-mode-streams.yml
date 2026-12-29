@@ -9,6 +9,7 @@ on:
       - "tools/extract_139_udp_stream.py"
       - "tools/extract_139_mode_streams.py"
       - "tools/test_139_mode_stream_schema.py"
+      - "docs/server/LOCAL_MATCH_PROGRESS.md"
   workflow_dispatch:
 
 permissions:
