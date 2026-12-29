@@ -57,6 +57,7 @@ let createdPlayerObjects = Object.create(null);
 let followCameraGetterNonNullByPlayer = Object.create(null);
 let lastGachaPurchaseAt = 0;
 let lastLoadoutChangeAt = 0;
+let lastMapOpeningRequestAt = 0;
 let lastProfileRequestAt = 0;
 let lastMapOpeningUpdateAt = 0;
 const protoTypeNameByPointer = Object.create(null);
@@ -288,12 +289,15 @@ function install() {
             const now = Date.now();
             const sinceGacha = lastGachaPurchaseAt ? now - lastGachaPurchaseAt : -1;
             const sinceLoadout = lastLoadoutChangeAt ? now - lastLoadoutChangeAt : -1;
+            const sinceMapOpening = lastMapOpeningRequestAt ? now - lastMapOpeningRequestAt : -1;
             if ((sinceGacha >= 0 && sinceGacha < 2000) ||
-                (sinceLoadout >= 0 && sinceLoadout < 2000)) {
+                (sinceLoadout >= 0 && sinceLoadout < 2000) ||
+                (sinceMapOpening >= 0 && sinceMapOpening < 2000)) {
                 emit('NetworkClient.Send.feature_request',
                     'msg_type=' + args[1].toInt32() +
                     ' since_gacha_ms=' + sinceGacha +
-                    ' since_loadout_ms=' + sinceLoadout);
+                    ' since_loadout_ms=' + sinceLoadout +
+                    ' since_map_opening_ms=' + sinceMapOpening);
             }
         });
 
@@ -737,8 +741,32 @@ function install() {
         function(args) {
             emit('UIModelMapOpeningInfo.Login', 'called');
         });
+    attach(mod.base, 'GameOpeningInfoReq.ctor', 0x025B30B8,
+        function(args) {
+            emit('GameOpeningInfoReq.ctor', 'created');
+        });
+    attach(mod.base, 'GameOpeningInfoReq.set_region', 0x025B319C,
+        function(args) {
+            let length = 'null';
+            try { if (!args[1].isNull()) length = args[1].add(0x08).readU32(); } catch (e) {}
+            emit('GameOpeningInfoReq.set_region', 'string_length=' + length);
+        });
+    attach(mod.base, 'GameOpeningInfoReq.set_language', 0x025B31A4,
+        function(args) {
+            let length = 'null';
+            try { if (!args[1].isNull()) length = args[1].add(0x08).readU32(); } catch (e) {}
+            emit('GameOpeningInfoReq.set_language', 'string_length=' + length);
+        });
+    attach(mod.base, 'LobbyServiceConnectionHandler.OnMsgGameOpeningInfoNtf', 0x01CF90C8,
+        function(args) {
+            let dataLength = -1;
+            try { if (!args[2].isNull()) dataLength = args[2].add(0x0c).readU32(); } catch (e) {}
+            emit('LobbyServiceConnectionHandler.OnMsgGameOpeningInfoNtf',
+                'ret=' + args[1].toUInt32() + ' data_length=' + dataLength);
+        });
     attach(mod.base, 'UIModelMapOpeningInfo.RequestMapOpeningInfo', 0x00F7A3D0,
         function(args) {
+            lastMapOpeningRequestAt = Date.now();
             emit('UIModelMapOpeningInfo.RequestMapOpeningInfo', 'requested');
         });
     attach(mod.base, 'UIModelMapOpeningInfo.UpdateMapOpeningInfo', 0x00F7A620,
