@@ -134,3 +134,18 @@ Compatibility warning: the candidate APK contains only armeabi, armeabi-v7a and 
 Smokey 2022 remains a behavioural/packaging reference. Its actual APK/ZIP is not currently accessible in the connected repo or Library, so its internals have not yet been decoded. Once the reference archive is available, compare its manifest/ABIs, embedded service payload, startup lifecycle, endpoint configuration, service topology, state storage and version-specific protocol contracts. Reuse proven architecture patterns, not unverified 2022 binaries/protocols in 1.39.
 
 The full evidence and next actions are in the latest appended section of `docs/server/LOCAL_MATCH_PROGRESS.md`. Always read that section before continuing.
+
+
+## Latest handoff — Smokey reference inspection and debug button (2026-12-30)
+
+User clarified that ARM64 is not an immediate blocker; prioritize current 1.39 functionality. The exact reference release has now been found: **Smoky 2022 version Offline + LAN Reference** (tag `Smokey`), with current `Smokey.2022.arm64.v8a.apk` and `Smokey.2022.v7a.apk`. **Research-Assets** is tag `Research` and includes `2022.Server.stuff.zip`, `PCAPdroid.zip`, `il2cpp.Studio.Export.1.39.zip`, `Laptop.Reliant.Test.kit_v5.zip`, HARs, Frida traces and other supporting files.
+
+Reference inspector created:
+- `tools/inspect_smokey_reference.py`
+- `.github/workflows/inspect-smokey-reference.yml`
+
+Workflow run 52630822687 is currently in progress; a second run 52630855892 was queued by the follow-up workflow touch. Inspect the first completed run/artifact before editing the 1.39 service architecture. The report inventories nested APK/ZIP payloads and scans textual, DEX, metadata and native library content for debug-related strings. Do not assume Smokey's 2022 protocol or binaries are compatible with 1.39.
+
+User also requested the visible debug button be enabled in the builds. Existing `debugSkipRoomCheck=true` is only a room-check bypass flag, not proof of a visible debug UI switch. Repository search did not find a confirmed toggle. Use Smokey and Research assets to locate the actual debug UI and controlling condition; patch the 1.39 client only after locating the relevant control/flag and verifying the effect. Do not claim it is enabled yet.
+
+Full asset inventory and architecture notes are in the latest appended section of `LOCAL_MATCH_PROGRESS.md` (commit `1fc0814125ae190f0be95435e3cd2a01972ee247`).
