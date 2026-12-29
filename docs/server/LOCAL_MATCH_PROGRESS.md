@@ -1008,3 +1008,8 @@ The Frida probe now emits one consolidated event 40 seconds after the first `OnM
 The counters reset at match-found so a main-lobby player creation cannot contaminate the island verdict. The event also includes call and return counts. Keep the trace running for at least 40 seconds after match-found; use a PvP BR run, not Zombie, because Zombie intentionally bypasses the waiting island. This single verdict answers the immediate created-vs-not-created question; it does not by itself prove the camera or visible avatar rendered correctly.
 
 CI was updated to run `node --check tools/frida_spawn_probe_139.js` whenever the probe changes. Method-address extraction is also running against the exact Barbosa 1.39 ARM32 library and metadata; its report will validate the offsets/signatures before we treat the Frida trace as conclusive.
+
+
+### Incremental candidate build checkpoint — 2026-12-29
+
+The tracker-integrated candidate build completed successfully on commit `16d6c104f384ab4c940d977fe2a835baab5ca568` (workflow run `52579853093`, artifact `18170620292`). The build includes the lifecycle-based `PvpStageTracker` in `srv_139.py` and embeds `mode_routing.py`; CI syntax/protocol tests, capture extraction, incremental patching, zipalign and signing all completed successfully. This remains a candidate, not a device-validated release. The newer spawn-verdict Frida probe is a separate diagnostic script and does not require an APK rebuild.
