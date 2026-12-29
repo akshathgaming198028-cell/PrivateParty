@@ -309,3 +309,6 @@ Settings-page evidence: 1.39 `UISettingView` exposes `DebugInfoTab` and `DegbugI
 
 
 Additional confirmation: generated 1.39 type layout resolves `GameConfig.LocalConfig.debugInfoOverride` at offset 0x27 and `debugInfoDisplay` at 0x28, exactly matching the native getter's reads. The localConfig keys now embedded as true are confirmed by both field names and native offsets.
+
+
+Settings type layout now confirms `UISettingView.DebugInfoTab` is a GameObject at 0x158, `DegbugInfoButton` is a UIToggleButton at 0x15C, and `UISettingController.m_debuginfoController` is a `UIDebugInfoController` field at 0x68. The debug page is integrated into the regular settings controller. Full ARM call/visibility analysis is pending.
