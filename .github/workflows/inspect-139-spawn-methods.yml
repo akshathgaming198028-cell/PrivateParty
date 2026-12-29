@@ -7,6 +7,7 @@ on:
     paths:
       - ".github/workflows/inspect-139-spawn-methods.yml"
       - "tools/report_methods.py"
+      - "tools/disassemble_139_methods.py"
   workflow_dispatch:
 
 permissions:
@@ -53,7 +54,10 @@ jobs:
             > build/inspector.log 2>&1
           python3 tools/report_methods.py build/metadata.json build/spawn-method-report.txt
           python3 tools/map_139_spawn_stack.py build/metadata.json build/spawn-stack-map.txt
+          python3 -m pip install --quiet capstone pyelftools
+          python3 tools/disassemble_139_methods.py input/libil2cpp.v7a.so build/metadata.json build/spawn-disassembly.txt
           cat build/spawn-stack-map.txt
+          cat build/spawn-disassembly.txt
           cat build/spawn-method-report.txt
           tail -40 build/inspector.log
       - uses: actions/upload-artifact@v4
@@ -62,6 +66,7 @@ jobs:
           path: |
             build/spawn-method-report.txt
             build/spawn-stack-map.txt
+            build/spawn-disassembly.txt
             build/inspector.log
           if-no-files-found: error
           retention-days: 30
