@@ -6,14 +6,14 @@ from pathlib import Path
 
 TARGETS = (
     "PlayerSpawnRegion", "PlayerSpawnPoint", "PlayerRoundSpawnPoints",
-    "FollowCamera",
+    "FollowCamera", "CameraControllerBase", "QWiJtu0081D",
     "WaitingResponseHandler", "PlayerNetwork", "Player",
     "RoomJoinNtf", "RoomStateNtf", "RoomPlayerInfo",
     "LoginReq", "LoginRes", "MajorLoginRes", "GameServerNodeManagerDesc",
     "MatchmakingSussNtf", "RegionIDMapping",
 )
 DECL = re.compile(
-    r"\b(?:class|struct)\s+(" + "|".join(map(re.escape, TARGETS)) + r")\b"
+    r"\b(?:class|struct|enum)\s+(" + "|".join(map(re.escape, TARGETS)) + r")\b"
 )
 
 
