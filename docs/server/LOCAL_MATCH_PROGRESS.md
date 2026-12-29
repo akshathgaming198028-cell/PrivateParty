@@ -958,3 +958,13 @@ The 18080 HTTP traffic is plain GET downloads of promotional UI images (for exam
 ### HTTP MajorLogin versus TCP LoginRes are distinct protocol layers
 
 The exact type metadata confirms two separate protobuf models: `MajorLoginRes` (HTTP `/MajorLogin`, containing account/region/token/TTL/server_url fields) and `LoginReq`/`LoginRes` (the separate login request/profile response types, including device/network fields and a game-server-node-manager list). Do not treat the HTTP guest grant or `MajorLoginRes` as interchangeable with the 8012 `LoginRes` exchange. The Frida probe now records constructor hits for `LoginReq`, `LoginRes`, `MajorLoginRes`, the HTTP `MajorLoginRes.server_url` length/TTL, and sanitized `LoginRes` fields. This will show whether legacy guest login bypasses the 8012 path or still constructs these types.
+
+
+### Captured matchmaking timing confirmed
+
+The extracted TCP schedules preserve the real delay and intermediate status traffic instead of sending match-found immediately:
+- Classic BR mode 1, tuple `(1,1,1)`: 105-byte request; 777-byte success notification after 15,256 ms; 20 status frames plus the initial ACK.
+- Clash Squad mode 15, tuple `(1,15,1)`: 105-byte request; 772-byte success notification after 72,995 ms; 30 status frames plus the initial ACK.
+- Zombie PvE mode 101, tuple `(6,101,1)`: 105-byte request; 775-byte success notification after 73,045 ms; 30 status frames plus the initial ACK. Its UDP route is direct PvE, not a waiting-island/battle pair.
+
+This is why the old content-only TCP replay was misleading: it returned the BR-style match-success conversation immediately and did not preserve each mode's captured matchmaking wait. The mode-aware runtime now schedules the correct captured exchange and selects the corresponding UDP stream; this is implemented in the candidate build but still awaits a fresh device run to verify the visual scene and avatar spawn.
