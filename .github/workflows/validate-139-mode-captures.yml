@@ -1,0 +1,61 @@
+name: Validate additional 1.39 mode captures
+
+on:
+  push:
+    branches:
+      - feature/legendary-139-aux-tcp
+    paths:
+      - ".github/workflows/validate-139-mode-captures.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download research PCAPs and extract candidate mode streams
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir -p input/research build/modes
+          gh release download Research --pattern "PCAPdroid.zip" --dir input/research --repo "$GH_REPO"
+          python3 -m py_compile tools/extract_139_udp_stream.py
+          python3 - <<'PY'
+          import json, sys, zipfile
+          from pathlib import Path
+          sys.path.insert(0, "tools")
+          from extract_139_udp_stream import extract
+          archive_path = Path("input/research/PCAPdroid.zip")
+          captures = [
+              "SENT 1.39 waitin island and modes fix.pcap",
+              "br phuss.pcap",
+              "clash squad.pcap",
+          ]
+          results = []
+          with zipfile.ZipFile(archive_path) as archive:
+              for name in captures:
+                  try:
+                      member = next(x for x in archive.namelist() if x.endswith(name))
+                      module, summary = extract(archive.read(member))
+                      out = Path("build/modes") / (Path(name).stem.replace(" ", "_") + "_udp.py")
+                      out.write_text(module)
+                      results.append({"capture": name, "status": "extracted", "summary": summary, "output": str(out)})
+                  except Exception as exc:
+                      results.append({"capture": name, "status": "failed", "error": str(exc)})
+          Path("build/mode_extraction_results.json").write_text(json.dumps(results, indent=2) + "\n")
+          print(json.dumps(results, indent=2))
+          if not any(x["status"] == "extracted" for x in results):
+              raise SystemExit("No capture yielded a complete waiting+battle extraction")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 139-mode-stream-analysis
+          path: build/
+          if-no-files-found: error
+          retention-days: 30
