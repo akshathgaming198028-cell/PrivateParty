@@ -32,6 +32,10 @@ let kinematicsUpdateCalls = 0;
 let playerCameraFieldState = 'unknown';
 let lastPlayerObject = ptr(0);
 let followCameraGetterCalls = 0;
+let playerCreateFlagTrueCalls = 0;
+let playerCreateFlagFalseCalls = 0;
+let playerNetworkCtorInsideCreateCalls = 0;
+const activeCreateDepth = Object.create(null);
 
 function emit(name, details) {
     counts[name] = (counts[name] || 0) + 1;
@@ -280,6 +284,9 @@ function install() {
                         ' calls=' + playerCreateCalls +
                         ' nonnull_returns=' + playerCreateNonNullReturns +
                         ' null_returns=' + playerCreateNullReturns +
+                        ' flag_true=' + playerCreateFlagTrueCalls +
+                        ' flag_false=' + playerCreateFlagFalseCalls +
+                        ' network_ctor_inside_create=' + playerNetworkCtorInsideCreateCalls +
                         ' network_ctor=' + playerNetworkCtorCalls +
                         ' init_properties=' + initPropertiesCalls +
                         ' waiting_room_state=' + waitingRoomStateCalls +
@@ -561,12 +568,20 @@ function install() {
     attach(mod.base, 'Player.CreatePlayer', 0x01002B6C,
         function(args) {
             playerCreateCalls++;
+            const tid = Process.getCurrentThreadId();
+            this.createThread = tid;
+            activeCreateDepth[tid] = (activeCreateDepth[tid] || 0) + 1;
+            if (args[5].toInt32()) playerCreateFlagTrueCalls++;
+            else playerCreateFlagFalseCalls++;
             emit('Player.CreatePlayer.enter',
                 'transform=' + args[1] +
-                ' player_type=' + args[4].toInt32() +
                 ' flag=' + args[5].toInt32() +
                 ' extra_object=' + args[6]);
         }, function(retval) {
+            const tid = this.createThread;
+            if (tid !== undefined) {
+                activeCreateDepth[tid] = Math.max(0, (activeCreateDepth[tid] || 1) - 1);
+            }
             if (retval.isNull()) {
                 playerCreateNullReturns++;
             } else {
@@ -605,6 +620,8 @@ function install() {
     attach(mod.base, 'PlayerNetwork.ctor', 0x009514B8,
         function(args) {
             playerNetworkCtorCalls++;
+            const tid = Process.getCurrentThreadId();
+            if (activeCreateDepth[tid] > 0) playerNetworkCtorInsideCreateCalls++;
             emit('PlayerNetwork.ctor', 'this=' + args[0]);
         });
     attach(mod.base, 'PlayerNetwork.InitProperties', 0x0094EB08,
