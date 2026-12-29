@@ -321,3 +321,10 @@ Disassembly caveat: `UISettingController.OnUIInit` contains an inline data pool 
 
 
 Callback correction: `UISettingController._OnUIInit_m__E/F` are high-FPS settings callbacks, not debug-tab callbacks. Continue tracing the full OnUIInit body and the actual DebugInfoTab/DegbugInfoButton event binding; do not treat E/F as the debug route.
+
+
+### Spawn investigation: identified the real path
+
+Artifact 18194840472 resolves `GameFacade.LoadMPWaitingGame` (0x015F9470), `IsNoWaitingRoomGame` (0x015FA2B0), local-player getters, `ArenaPlayerManager.CreatePlayers` (0x01EFA650), and Unity network spawn callbacks (`ClientScene.OnLocalClientObjectSpawn` 0x00EE7ED8; `OnObjectSpawnFinished` 0x00EE6870). Crucial correction: `ArenaPlayerManager.CreatePlayers` iterates the arena NPC suit list and calls `ArenaNPCPlayer.CreatePlayer`; it is not the normal local-player creation path. The actual avatar likely depends on the Unity network object pipeline: `ClientScene.OnObjectSpawn`/`OnLocalClientObjectSpawn`, `AddPlayer`/`InternalAddPlayer`, and `NetworkIdentity.SetLocalPlayer`.
+
+`GameFacade.IsNoWaitingRoomGame` compares current mode field offset 0x5C with 101. This is a mode-specific branch, not a general spawn switch. No spawn patch applied. Latest source adds Unity ownership and AddPlayer methods to the next disassembly target list; await the resulting CI artifact before proposing a fix.
