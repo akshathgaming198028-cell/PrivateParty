@@ -58,6 +58,19 @@ let followCameraGetterNonNullByPlayer = Object.create(null);
 let lastGachaPurchaseAt = 0;
 let lastLoadoutChangeAt = 0;
 let lastProfileRequestAt = 0;
+const protoMemberNameByObject = Object.create(null);
+const interestingProtoMemberNames = {
+    nickname: true, avatar_id: true, unlocked_level: true, skin_color: true,
+    clothes: true, equiped_skills: true, is_selected: true, pve_primary_weapon: true,
+    id: true, level: true, exp: true, skin_id: true, actions: true, skills: true,
+    chest_id: true, lottery_count_weekly: true, exchanged_reward_list: true,
+    next_free_time: true, not_got_num: true, limit_purchase_count_one: true,
+    limit_purchase_count_ten: true, first_draw_reward_num: true,
+    lottery_goods: true, reward_goods: true, extra_one_goods: true,
+    has_big_reward: true, item_id: true, is_show: true, repeated_item_id: true,
+    repeated_item_num: true, item_type: true, item_num: true, reward_level: true,
+    turntable_props_type: true, drop_up_ratio: true, account_id: true
+};
 
 function emit(name, details) {
     counts[name] = (counts[name] || 0) + 1;
@@ -520,6 +533,25 @@ function install() {
                 ' request_type=' + args[4].toInt32() +
                 ' data_is_null=' + args[3].isNull());
         });
+    // protobuf-net metadata: correlate property names with their actual wire tags.
+    attach(mod.base, 'ValueMember.SetName', 0x015242F8,
+        function(args) {
+            const name = safeIl2CppString(args[1]);
+            if (interestingProtoMemberNames[name]) {
+                protoMemberNameByObject[args[0].toString()] = name;
+            }
+        });
+    attach(mod.base, 'ValueMember.get_FieldNumber', 0x0151D84C,
+        function(args) {
+            this.valueMemberKey = args[0].toString();
+        }, function(retval) {
+            const name = protoMemberNameByObject[this.valueMemberKey];
+            if (name) {
+                emit('ProtoMember.field_tag',
+                    'property=' + name + ' tag=' + retval.toInt32());
+            }
+        });
+
     // Generic RequestPost<T> is a separate shared IL2CPP entry point.
     // It covers PlatformRegisterRes, MajorLoginRes, CSLotteryRes and other typed HTTP calls.
     attach(mod.base, 'HttpManager.RequestPost<T>', 0x01BACA40,
