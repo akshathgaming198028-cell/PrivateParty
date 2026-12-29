@@ -1103,3 +1103,22 @@ Source review of the active-branch `docs/server/replies.json` and `docs/server/s
 ### Evidence boundary
 
 This is a static source audit, not a device test. No new claim is made that guest login, account-name creation, gacha, loadout persistence, billboard display, FPS/shadow settings or full offline operation now work. Existing successful CI checks validate code/regression tests only. Device traces and gameplay validation remain required.
+
+
+## 2026-12-30 — Offline billboard implementation
+
+Implemented the requested billboard value in the 1.39 local version response:
+
+- Added `BILLBOARD_MESSAGE = "Welcome to Infernuzz's Offline Game"`.
+- Added `rewrite_version_response()`, which parses the captured `/live/ver.php` JSON and explicitly sets both remote version fields to `1.39.0` plus the billboard field to the requested text.
+- Added a regression test that verifies the exact message, both version fields, and preservation of an unrelated response field.
+- The change is in `docs/server/srv_139.py` and `tools/test_srv139_aux_tcp.py`.
+
+Validation:
+- Protocol workflow for commit `24fd3a9095d36297ecfc407f6f29324847390de4` completed successfully: Python compilation, Frida JS syntax check, matchmaking/mode tests and server regression tests all passed.
+- The incremental APK candidate workflow for the same commit is still running at the time of this note. It must finish before an APK artifact can be considered available.
+- This is a server-response implementation and unit-test result only. The client billboard display has not been device-verified.
+
+## Candidate pipeline finding
+
+The active-branch candidate workflow `.github/workflows/update-139-aux-tcp.yml` is the appropriate incremental build path: it starts from the existing integrated `build139/Barbosa139-srv.apk`, extracts the Research PCAPdroid capture archive, regenerates UDP and mode-specific TCP/UDP schedule modules, embeds the active-branch server/protocol modules, then signs and uploads an artifact. It does not rebuild the Unity lobby or use the stale `claude-139-plan` workflow. However, the workflow still depends on the existing integrated base APK from the `build139` release; the artifact is only as current as that base client integration. Do not equate a successful incremental patch with full feature completion or device validation.
