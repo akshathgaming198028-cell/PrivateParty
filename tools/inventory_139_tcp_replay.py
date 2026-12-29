@@ -20,7 +20,7 @@ def proto_shape(data,depth=0):
             tag,pos=varint(data,pos); f=tag>>3;w=tag&7
             if not f:raise ValueError("zero field")
             if w==0:
-                v,pos=varint(data,pos);out.append({"field":f,"wire":0,"value":v})
+                v,pos=varint(data,pos);out.append({"field":f,"wire":0})
             elif w==1:
                 if pos+8>len(data):raise ValueError("short fixed64")
                 pos+=8;out.append({"field":f,"wire":1})
@@ -43,7 +43,7 @@ def frame_info(hx):
         n=int.from_bytes(b[2:5],"big")
         body=b[5:5+n] if 5+n<=len(b) else b""
         return {"bytes":len(b),"sha256":hashlib.sha256(b).hexdigest(),"cmd":b[0],"region":b[1],"body_len":n,"complete":len(body)==n,"protobuf_shape":proto_shape(body) if body else []}
-    return {"bytes":len(b),"sha256":hashlib.sha256(b).hexdigest(),"prefix_hex":b[:8].hex()}
+    return {"bytes":len(b),"sha256":hashlib.sha256(b).hexdigest(),"frame_prefix_bytes":min(len(b),8)}
 
 def main():
     p=argparse.ArgumentParser();p.add_argument("--input",required=True,type=Path);p.add_argument("--output",required=True,type=Path);a=p.parse_args()
