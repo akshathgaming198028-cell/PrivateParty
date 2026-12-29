@@ -123,3 +123,14 @@ Important: generated files in the artifact's `build/` directory are build inputs
 The latest source increment adds privacy-safe HTTP request routing, TCP/auxiliary accept, and mode TCP schedule import diagnostics. Next: add an APK packaging assertion/report, then rebuild and use the new log to identify the first failed Start Game endpoint. Do not claim remote Barbosa links are active until the next request/host is observed; do not continue full match work until guest → Start Game → main lobby passes.
 
 Packaging verifier follow-up: `tools/verify_embedded_139_apk.py` now requires the actual `alpha_srv.py` Chaquopy entry module as well as the generated data modules. Its report also records all localConfig keys and network-related values, so remote server/CDN/version endpoints can be inspected rather than guessed. No user installation is required while this CI candidate is being rebuilt.
+
+
+## Superseding status — embedded packaging and endpoint audit (2026-12-30)
+
+The latest completed candidate workflow is 52626174489 (source commit ea09ca06e265772e83a79bb41a45355a236051e6), with successful signed artifact 18189925537. Its pre-sign APK audit confirms the Python server modules are inside `assets/chaquopy/app.imy`, not loose APK assets. The built localConfig endpoints `serverUrl`, `CDNAddr` and `verAddr` all point to 127.0.0.1:8088; known localConfig values are therefore not remote Barbosa endpoints. Start Game is still failing after MajorLogin, and the current log has no TCP accept or next local HTTP route. The next investigation is the actual post-login client destination and protocol stage.
+
+Compatibility warning: the candidate APK contains only armeabi, armeabi-v7a and x86 native libraries, with no arm64-v8a. This needs resolution for the 64-bit-only Galaxy M56 before this APK line can be called compatible. Do not assume the previous smoke-test device was the M56.
+
+Smokey 2022 remains a behavioural/packaging reference. Its actual APK/ZIP is not currently accessible in the connected repo or Library, so its internals have not yet been decoded. Once the reference archive is available, compare its manifest/ABIs, embedded service payload, startup lifecycle, endpoint configuration, service topology, state storage and version-specific protocol contracts. Reuse proven architecture patterns, not unverified 2022 binaries/protocols in 1.39.
+
+The full evidence and next actions are in the latest appended section of `docs/server/LOCAL_MATCH_PROGRESS.md`. Always read that section before continuing.
