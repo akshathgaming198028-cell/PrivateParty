@@ -4,7 +4,7 @@ import json
 import sys
 from collections import defaultdict
 
-from capstone import Cs, CS_ARCH_ARM, CS_MODE_ARM, CS_MODE_THUMB, CS_MODE_LITTLE_ENDIAN
+from capstone import Cs, CS_ARCH_ARM, CS_MODE_THUMB, CS_MODE_LITTLE_ENDIAN
 from elftools.elf.elffile import ELFFile
 
 TARGETS = [
@@ -78,7 +78,7 @@ def walk(node, out):
     elif isinstance(node, list):
         for value in node: walk(value, out)
 
-def main(lib_path, metadata_path, output_path):
+def main(lib_path, metadata_path, output_path, xor_key=0x4B):
     methods=[]
     walk(json.load(open(metadata_path, encoding="utf-8")), methods)
     methods=sorted(set(methods))
@@ -114,7 +114,7 @@ def main(lib_path, metadata_path, output_path):
         for ins in list(arm.disasm(chunk,address))[:40]:
             lines.append(f"0x{ins.address:08X}: {ins.mnemonic:8} {ins.op_str}")
         lines.append("")
-    # Scan both ARM and Thumb decodings for direct BL/BLX references.
+    # Scan the decrypted Thumb text for direct BL/BLX references.
     target_by_addr={addr:name for name,addr in targets.items()}
     xrefs=defaultdict(list)
     for decoder in (thumb, arm):
@@ -136,4 +136,4 @@ def main(lib_path, metadata_path, output_path):
     print(f"Disassembled {len(targets)} targets; indexed {len(in_text)} method entries")
 
 if __name__=="__main__":
-    main(*sys.argv[1:4])
+    args=sys.argv[1:]\n    key=int(args[3],0) if len(args)>3 else 0x4B\n    main(*args[:3], xor_key=key)
