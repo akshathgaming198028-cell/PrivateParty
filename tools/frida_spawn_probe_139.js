@@ -67,6 +67,37 @@ function install() {
     console.log('[SPAWN139] module=' + MODULE_NAME +
         ' base=' + mod.base + ' arch=' + Process.arch);
 
+    // MessageNotify fields used by the periodic cmd=8 matchmaking handler.
+    attach(mod.base, 'MessageNotify.get_protocol', 0x024E77BC,
+        function(args) {}, function(retval) {
+            emit('MessageNotify.get_protocol', 'value=' + retval.toInt32());
+        });
+    attach(mod.base, 'MessageNotify.get_ret', 0x024E77CC,
+        function(args) {}, function(retval) {
+            emit('MessageNotify.get_ret', 'value=' + retval.toInt32());
+        });
+    attach(mod.base, 'MessageNotify.get_cmd', 0x024E77DC,
+        function(args) {}, function(retval) {
+            emit('MessageNotify.get_cmd', 'value=' + retval.toInt32());
+        });
+    attach(mod.base, 'MessageNotify.get_content', 0x024E77EC,
+        function(args) {}, function(retval) {
+            try {
+                if (retval.isNull()) {
+                    emit('MessageNotify.get_content', 'null');
+                    return;
+                }
+                const length = retval.add(0x0c).readU32();
+                const count = Math.min(length, 8);
+                const bytes = count ? new Uint8Array(retval.add(0x10).readByteArray(count)) : [];
+                const prefix = Array.from(bytes).map(x => x.toString(16).padStart(2, '0')).join('');
+                emit('MessageNotify.get_content',
+                    'length=' + length + ' prefix=' + prefix);
+            } catch (e) {
+                emit('MessageNotify.get_content', 'read failed: ' + e);
+            }
+        });
+
     // Periodic matchmaking status message handler (server cmd=8).
     attach(mod.base, 'LobbyServiceConnectionHandler.OnMsgMatchMaking',
         0x01CF7B68, function(args) {
