@@ -7,8 +7,10 @@ from capstone import Cs, CS_ARCH_ARM, CS_MODE_ARM, CS_MODE_THUMB, CS_MODE_LITTLE
 from elftools.elf.elffile import ELFFile
 
 TARGETS = [
-    "GameFacade_CurrentLocalPlayer", "GameFacade_LoadMPWaitingGame",
-    "GameFacade_IsNoWaitingRoomGame", "GameFacade_GetLocalPlayerOrObServer",
+    "GameFacade_CurrentLocalPlayer", "GameFacade_CurrentGameModeSetting",
+    "GameFacade_GetLocalPlayerUserID", "GameFacade_GetLocalPlayerOrObServer",
+    "GameFacade_GetLocalPlayerOrObserverTarget", "GameFacade_IsNoWaitingRoomGame",
+    "ArenaNPCPlayer_CreatePlayer", "GameFacade_LoadMPWaitingGame",
     "GameFacade_GetLocalPlayerOrObserverTarget", "GameFacade_GetLocalPlayerUserID",
     "ArenaPlayerManager_CreatePlayers", "PlayerNetwork_InitProperties",
     "PlayerNetwork_OnUpdate", "ClientScene_OnLocalClientObjectSpawn",
