@@ -31,7 +31,7 @@ Restore original Barbosa Free Fire 1.39 as a standalone offline game: first-inst
 - Backpack, gacha draw, profile selection and manual-collection fetch have typed HTTP response mappings.
 - A new Frida probe logs safe generic HTTP command names/type flags and login/register/profile stages without request bodies, tokens or nickname text.
 - The current `POST /PlatformRegister` local handler is provisional: the route and protobuf field numbers still need runtime confirmation.
-- `LoginProfileRes` is mapped as profile list + skill list + pet info; the retained HAR has five profile records while the current static reply has one minimal profile record. See the latest ledger section for nested field/length evidence.
+- `LoginProfileRes` is now mapped through `CSGetProfileListRes`, `AvatarProfile`, `AvatarSkillSlot`, `CSGetSkillListRes` and `PetInfo`. The retained HAR has five profile records while the current static reply has one minimal profile record. Exact ProtoMember tag numbers still need mapping; do not infer them from property order.
 - The client contains the warning `AVATAR CUSTOMIZE IS DISABLED IN OFFLINE VERSION, PLEASE LOGIN!`; investigate the offline customization gate before claiming cosmetics work.
 - 8012/6674 discovery and additional match-service ports remain unimplemented locally and require dependency analysis.
 - The local billboard value is patched into embedded `assets/localConfig.json` and the version response; client display remains device-unverified.
@@ -39,7 +39,7 @@ Restore original Barbosa Free Fire 1.39 as a standalone offline game: first-inst
 ## Immediate next actions
 
 1. Recheck the latest branch HEAD, candidate build workflow and all checks.
-2. Finish the expanded `CSGetSkillListRes`, `PetInfo` and `AvatarSkillSlot` type layouts; then repair `LoginGetProfile` without copying account-specific HAR values.
+2. Map exact ProtoMember tag numbers for `AvatarProfile` and `PetInfo`; then build a local default profile response without copying account-specific HAR values.
 3. Confirm the exact platform-registration route and protobuf field numbers with the safe runtime probe.
 4. Investigate the offline avatar customization gate and actual wardrobe/loadout mutation path.
 5. Continue mapping 8012/6674 and the later match-service dependencies.
