@@ -1631,3 +1631,51 @@ The extracted nested `ELottery.Type` enum resolves the earlier uncertainty:
 The `ClientChestType.type` property is field 45. The catalog's chest ID **9** has field 45 = 1 and `forge_tab_id = 3`, so chest ID 9 is definitively the `Type_TURNTABLE` entry. This matches the dedicated `UIGachaTurntableContent` UI, including `OnHatchingDoorClick`; this is the 1.39 incubator/turntable path. The catalog includes 12 prize records for chest 9 and a separate special-exchange description service.
 
 This confirms that the original incubator content exists in the captured static catalog and the client. It does not yet prove that the local server returns the right purchase result, that spins choose a random valid prize, or that rewards persist in the player's inventory.
+
+
+## 2026-12-30 — Map-opening mode schedule is a lobby TCP notification, not HTTP
+
+A deeper exact-metadata check corrected the earlier transport uncertainty:
+
+- `LobbyServiceConnectionHandler.OnMsgGameOpeningInfoNtf` is at `0x01CF90C8`.
+- It deserializes `GameOpeningInfoRes` through `TCPClientMessageUtil.UnSerialize<GameOpeningInfoRes>` at `0x00BBEAB0`.
+- `GameOpeningInfoReq` exists and contains `region` and `language` fields (constructor `0x025B30B8`; setters `0x025B319C` and `0x025B31A4`).
+- The model still exposes `UIModelMapOpeningInfo.RequestMapOpeningInfo` and `UpdateMapOpeningInfo(GameOpeningInfoRes)`, but the actual server-fed opening schedule arrives through the lobby TCP notification handler. It is not an HTTP `/GetMapOpeningInfo` route.
+
+This means the earlier note that no HTTP route was found is not the actionable blocker: the local lobby TCP service/replay must deliver a valid `GameOpeningInfoRes` notification, with the correct message ID/framing. The exact command ID and whether the retained lobby captures already contain this notification remain unresolved. The new Frida probe records `GameOpeningInfoReq` construction, region/language string lengths, `NetworkClient.Send` message IDs shortly after `RequestMapOpeningInfo`, and the incoming notification's result code/data length. Existing bounded mode-list probes then record the actual BR/CS/PvE mode tuples without exposing account data.
+
+Next: inspect the retained TCP lobby PCAP/replay streams for this notification and map the handler's command ID; if absent, derive the exact request/notification framing before adding a local synthetic response. Do not synthesize a map-opening payload from guessed mode IDs.
+
+## 2026-12-30 — Incubator catalog and prize tiers
+
+The latest safe gacha catalog analyzer now reports prize categories and reward-tier counts without printing reward item IDs:
+
+- Chest 88: normal, 16 prize records, 5 extra-reward records; all 16 are `item_type=1`, two have `reward_level=3`.
+- Chest 89: normal, 18 prize records, 5 extra-reward records; all 18 are `item_type=1`, one has `reward_level=3`.
+- Chest 87: normal, 18 prize records, 5 extra-reward records; all 18 are `item_type=1`, one has `reward_level=3`.
+- Chest 9: `Type_TURNTABLE`, 12 prize records, no extra-reward records; all 12 are `item_type=1`, with `turntable_props_type` values 1 and 2 represented once each.
+- Chest 86: normal, 15 prize records, no extra-reward records; all 15 are `item_type=1`, one has `reward_level=3`.
+
+This confirms chest 9 is the incubator/turntable catalogue entry and that its 12 rewards use turntable-specific property categories. It does not yet prove the purchase result returns a valid 12-slot turntable result or that those rewards are added to the persistent backpack. The static `PurchaseGacha` response remains a single captured response, not a random prize generator.
+
+The exact `ELottery` enum also defines draw type, pool type, coin type, weight type, consume type, extra-reward state, lottery content type, rare type and limit-purchase type. The latest analyzer workflow `52609021120` completed successfully and produced artifact `18181347361`.
+
+## 2026-12-30 — Runtime protobuf tag mapping and gacha response telemetry
+
+Static disassembly of the generated `ProtoMemberAttribute_CustomAttributesCacheGenerator` stubs did not expose the numeric field tags; that experimental workflow step and helper were removed. The exact `ValueMember` layout gives a better runtime route:
+
+- `ValueMember.fieldNumber` offset `0x08`.
+- `ValueMember.parentType` offset `0x14`.
+- `ValueMember.SetName(string)` at `0x015242F8`.
+- `ValueMember.get_FieldNumber()` at `0x0151D84C`.
+- `MonoType.get_FullName()` at `0x01A32E00`.
+
+The Frida probe now correlates the actual runtime property name with its field number and parent type while protobuf-net builds its model. It filters to the relevant registration, profile, inventory, gacha and reward properties; it does not log account IDs, tokens, nicknames or reward item IDs. This should resolve the exact field tags for `PlatformRegisterReq`, `AvatarProfile`, `PetInfo`, `ClientChestType`, `GachaShowItem` and `CSLotteryRes` when the relevant serializers are initialized on-device. This probe is not yet device-tested.
+
+The probe also records only list counts and result flags from `CSGetGachaInfoRes`/`CSLotteryRes`, plus `ClientChestType.get_chest_id`, `get_type` and `get_forge_tab_id`. The UI's direct high-frame visibility gate `GameSettingData.ShowHighFrameOption` at `0x0126F3F8` is now instrumented alongside `HasHighFPSSetting`, `ShowShadowOption`, the setting getters/setter and actual frame-rate calls. No settings gates have been patched yet.
+
+### Current validation boundary
+
+- The latest gacha catalog analyzer succeeded (run `52609021120`).
+- Protocol tests passed on commit `642f33e37832c6b7ded5bcb49fbd51d9412a6d8e` (run `52608643735`) and earlier commits; the latest probe commit's protocol run `52609019032` was still running at this note.
+- No candidate has been physically installed. The signed candidate artifact `18179643312` is still a CI artifact only; no guest login, menu modes, incubator spin, billboard display, player spawn or match flow is device-verified.
