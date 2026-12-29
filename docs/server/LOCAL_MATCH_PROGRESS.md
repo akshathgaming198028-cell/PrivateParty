@@ -1911,3 +1911,25 @@ Reuse only version-neutral packaging patterns or components whose interfaces and
 - Resolve 64-bit-only Galaxy M56 compatibility. Determine whether the current 32-bit-only base client can run on that phone; if not, obtain/build a legitimate arm64-compatible 1.39 client/native dependency set rather than expecting Chaquopy changes to fix ABI absence.
 - Inspect the Smokey 2022 reference archive when supplied/accessible, then write a concrete component-by-component comparison before adapting any packaging pattern.
 - Keep the main menu, profile/progression, modes, matchmaking, waiting-island local character/camera, full matches and results as separate acceptance gates. No candidate is feature-complete or device-validated by CI success alone.
+
+
+## Smokey reference assets located and inspection queued — 2026-12-30
+
+The user identified the exact release names. Repository release metadata confirms:
+
+- Release **Smoky 2022 version Offline + LAN Reference** (tag `Smokey`) contains `Smokey.2022.arm64.v8a.apk` (907,471,410 bytes), `Smokey.2022.v7a.apk` (875,682,470 bytes), and two older APK variants.
+- Release **Research-Assets** (tag `Research`) contains `2022.Server.stuff.zip`, `PCAPdroid.zip`, `il2cpp.Studio.Export.1.39.zip`, `Laptop.Reliant.Test.kit_v5.zip`, several HAR captures, prefs, Frida/spawn traces, metadata and native library files.
+
+A new reference-only CI inspector was added:
+- `tools/inspect_smokey_reference.py` inventories APK/ZIP entries, nested archives (including app.imy when present), file sizes/hashes, and debug/developer/console-related strings in relevant textual, DEX, metadata and library files.
+- `.github/workflows/inspect-smokey-reference.yml` downloads both current Smokey APK ABIs plus selected Research-Assets archives and emits a small report artifact; the large reference APKs themselves are not republished as workflow artifacts.
+
+This is the start of actual internal comparison, not yet a decoded result. Next inspect the completed report, identify Smokey's embedded server runtime and startup mechanism, compare it with Barbosa 1.39's Chaquopy packaging, and trace which patterns can be reused without importing 2022 protocol assumptions.
+
+### Debug button request
+
+The user requested enabling the debug button in the builds. Existing 1.39 localConfig includes `debugSkipRoomCheck=true`, but that is a room-check bypass flag, not evidence that the visible debug button is enabled. Repository search did not identify a confirmed debug-button switch or patch. The Smokey/Research inspection will scan relevant resources and DEX/IL2CPP metadata for debug UI names and activation flags. Do not claim the button is enabled until the actual UI control and controlling condition are identified and patched/tested.
+
+### Priority clarification
+
+ARM64 compatibility is not a current blocker by user direction. Prioritize making the current 1.39 build work first; keep the ABI finding recorded but do not divert the immediate workstream to an arm64 port.
