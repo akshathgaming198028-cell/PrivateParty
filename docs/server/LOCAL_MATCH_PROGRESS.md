@@ -1328,3 +1328,24 @@ Validation:
 - New candidate workflow run `52602078058` is building from commit `8a4ca88d178b302d1f9289dd75e238fe44c393b3`; the active replies-data embedding step and final APK artifact are not yet complete at the time of this note.
 
 These fixes improve the reliability of the next candidate but do not validate guest registration, persistent nickname state, profile/inventory mutations or device gameplay.
+
+
+## 2026-12-30 — Provisional local platform registration and nickname persistence
+
+Based on the exact 1.39 metadata method `UIModelLogin_RequestPlatformRegister(String nickname, UInt32 avatar_id)`, its `PlatformRegisterReq` message and `PlatformRegisterRes(success, reason)` response, a provisional local registration handler has been added.
+
+Current behavior:
+- Handles `POST /PlatformRegister` (route spelling is inferred from the client method/message names and remains pending device confirmation).
+- Parses only protobuf field 1 (nickname) and field 5 (avatar ID); access token, open ID, region and platform fields are deliberately discarded.
+- Persists only `nickname` and `avatar_id` in `privateparty-profile.json` under the app-specific external files directory, with the Chaquopy home directory as fallback.
+- Returns `PlatformRegisterRes(success=true)` after successful local persistence; returns a protobuf failure response if the request is invalid or storage fails.
+- On subsequent `POST /GetLoginData`, rewrites `LoginRes.nickname` (field 4) to the persisted player-selected nickname. The existing captured response and all unrelated fields are preserved.
+- No auth token, open ID, account ID, device identifier or raw nickname is written to logs.
+
+Regression coverage now includes synthetic `PlatformRegisterReq` parsing, persistent file round-trip, response encoding, nickname rewrite and a simulated `POST /PlatformRegister` followed by `POST /GetLoginData`. The test fixture loads the actual active-branch `replies.json`, so the module import also exercises the real response table and catches initialization-order regressions.
+
+Validation:
+- Protocol workflow run `52603117834` completed successfully, including Python compilation, server regression tests, updater tests and Frida syntax validation.
+- Candidate workflow run `52603117918` is building from commit `3d188ec248be1e5f0c69c87ed02c918f0a53c387`; final artifact status is pending.
+- The route name and request field tags are strongly supported by the metadata but still need a device-side `HttpManager.RequestPost` trace. The runtime probe now records the safe command string to confirm the actual path and request/response types.
+- No claim is made that guest login or name creation is device-verified. The handler may not be invoked if `legacyGuest` bypasses platform registration in this build.
