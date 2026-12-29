@@ -1349,3 +1349,62 @@ Validation:
 - Candidate workflow run `52603117918` is building from commit `3d188ec248be1e5f0c69c87ed02c918f0a53c387`; final artifact status is pending.
 - The route name and request field tags are strongly supported by the metadata but still need a device-side `HttpManager.RequestPost` trace. The runtime probe now records the safe command string to confirm the actual path and request/response types.
 - No claim is made that guest login or name creation is device-verified. The handler may not be invoked if `legacyGuest` bypasses platform registration in this build.
+
+
+## 2026-12-30 — Typed HTTP route map, offline customization gate and candidate artifact
+
+### Client-side HTTP routing is now much clearer
+
+The exact 1.39 metadata identifies these shared generic HTTP entry points:
+
+- `HttpManager.RequestPost<T>` shared implementation at `0x01BACA40`. Constructed generic instantiations include `MajorLoginRes`, `PlatformProfileRes`, `PlatformRegisterRes`, `PlatformGuestBindRes`, and other menu/profile responses.
+- `GameFacade.SendServerRequest<T>` shared implementation at `0x01BA6050`. Constructed generic instantiations include `CSGetBackpackRes`, `CSLotteryRes`, `CSSelectProfileRes`, `CSUnlockProfileRes`, and `CSGetManualCollectInfoRes`.
+
+This confirms that the main backpack fetch, gacha draw, profile selection and manual-collection fetch paths are typed HTTP requests, not the UDP matchmaking channel. The static HTTP route table therefore is relevant for these operations, but static replies still do not implement mutations or persistent inventory.
+
+The exact `UIModelLogin` metadata also exposes:
+- `PropID_LoginRetNewUser = 4`
+- `PropID_RegisterSuccess = 256`
+- `PropID_GuestBindSuccess = 8`
+- `PropID_LoginRetOK = 2`
+- Dedicated `RequestPlatformRegister(String nickname, UInt32 avatar_id)`, with a `PlatformRegisterRes(success, reason)` callback.
+- A nested registration callback and two follow-up callbacks, including a `randomName` field. This indicates the client has a built-in registration retry/name-generation path; the exact runtime sequence still needs observation.
+
+The expanded Frida probe now hooks the generic `HttpManager.RequestPost<T>` entry point at `0x01BACA40` and records only the safe command string, data-null flag and request/response type flags. It also records region-selection and platform-profile request stages, plus offline-login model entry points. No request body, access token, open ID, account ID or nickname text is logged. This is the key hook needed to confirm whether the inferred `/PlatformRegister` route is actually used.
+
+### Important offline cosmetics warning
+
+The exact 1.39 string table contains:
+
+`AVATAR CUSTOMIZE IS DISABLED IN OFFLINE VERSION, PLEASE LOGIN!`
+
+The metadata also exposes `GameFacade.OfflineMode` and separate `UIModelUser.LoginOffline`, `UIBaseModel.LoginOffline` and `UIModelManager.LoginOffline` methods. This is a concrete warning that some avatar-customization UI may be explicitly gated when the client enters its built-in offline-login path. It does not prove that every wardrobe or cosmetic path is disabled, but it means the offline cosmetics requirement needs a focused gate investigation before we claim it works.
+
+### Profile message research expanded
+
+The selected-type extractor now includes `LoginProfileRes`, `CSGetProfileListRes`, `BaseProfileInfo`, `AccountInfoBasicBundleRes` and related profile models, in addition to the registration, inventory and gacha structures. The matching metadata workflow is running for the latest expanded target list. Its output will be used to fix the severe `LoginGetProfile` HAR/static shape mismatch rather than copying account-specific HAR data blindly.
+
+### Candidate build and install status
+
+A complete incremental candidate was successfully built from commit `3d188ec248be1e5f0c69c87ed02c918f0a53c387`:
+
+- Workflow run `52603117918`: success.
+- Artifact `legendary-barbosa-139-match-replay-candidate`, ID `18178468640`.
+- APK SHA-256: `2a6654f8f9cb3db8e560e682622a2b9d041f47551e8a78c6362fcc182607640d`.
+- Package `com.tech.barbosa`, version `1.39.0`, versionCode `2019081302`.
+- Minimum SDK 15, target SDK 28; native ABIs `armeabi`, `armeabi-v7a`, `x86`.
+- Incremental patch, active-branch reply-data generation, signing, manifest inspection and artifact upload all passed.
+
+However, that candidate predates the subsequent app-private profile-storage adjustment. The newer candidate build from commit `6575f7690769fe6fa8e7841c7074b9abbb8b8c58` was still running at the time of this note (workflow `52603572396`). Do not treat the older artifact as the latest candidate, and do not install it as a validation release yet. Neither candidate has been tested on a physical device.
+
+The updater's verification checks the embedded `localConfig.json` billboard value and current reply-data module. One console message in `tools/update_embedded_server.py` still incorrectly says only `app.imy` was replaced; the actual patcher also replaces `localConfig.json` and the embedded reply-data module. Correct this stale diagnostic message during the next updater edit.
+
+### Current limitations and next steps
+
+1. Confirm the actual first-time registration command/path and request/response data types using the new generic HTTP hook; the current `/PlatformRegister` handler is provisional.
+2. Confirm the protobuf field numbers used for nickname and avatar ID. The current local handler assumes field 1 and field 5; the unit test is synthetic and is not a captured request.
+3. Complete the expanded profile type-layout workflow, then repair `LoginGetProfile` with a schema-correct response.
+4. Investigate the offline avatar-customization gate and distinguish wardrobe browsing/equipping from the separate profile/customization feature.
+5. Correlate `UIModelInventory.ChooseLoadOut` with generic HTTP or `NetworkClient.Send`; do not assume the old `/ChooseLoadout` static route is the live mutation path.
+6. Continue the 8012/6674 discovery and match-service dependency investigation.
+7. Only after the current candidate build is complete and the login/service path is sufficiently covered should we schedule a device install/trace. A successful CI APK build is not proof of guest login, lobby spawn, cosmetics or match play.
