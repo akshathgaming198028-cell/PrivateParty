@@ -714,7 +714,7 @@ function install() {
                 ' map_mode=' + args[3].toUInt32());
         }, function(retval) {
             emit('UIModelMapOpeningInfo.GetMapModeData.result',
-                'data_is_null=' + retval.isNull());
+                summarizeMapModeData(retval));
         });
     attach(mod.base, 'UIModelMapOpeningInfo.GetOpeningInfo', 0x00F7CE88,
         function(args) {
@@ -746,7 +746,7 @@ function install() {
                 'config_id=' + args[1].toUInt32());
         }, function(retval) {
             emit('UIModelMapOpeningInfo.GetPVEMapModeDataByConfigID.result',
-                'data_is_null=' + retval.isNull());
+                summarizeMapModeData(retval));
         });
     attach(mod.base, 'UIModelMapOpeningInfo.GetPVEMapDifficultyByConfigID', 0x00F7D474,
         function(args) {
