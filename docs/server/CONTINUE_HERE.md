@@ -77,3 +77,13 @@ The same selected avatar/equipment must carry from main menu into PvP waiting is
 - Mode availability is driven by lobby TCP `GameOpeningInfoRes` notification at `LobbyServiceConnectionHandler.OnMsgGameOpeningInfoNtf` (`0x01CF90C8`), not an identified HTTP route. Resolve TCP command ID/framing and delivery before synthesizing mode availability.
 - Next: map `InventoryItemInfo`, `SelectedItems`, `LoadoutInfo`, `AccountWallet`, and clothes/loadout request/response fields against exact 1.39 metadata and observed payload shape; verify protobuf-net field tags. Then investigate the local state/persistence implementation. Avoid guessing item IDs, field meanings, draw logic or mode-opening schedule.
 - Current branch must always be rechecked before work; concurrent commits are arriving rapidly. The previous status above is a snapshot, not a stable branch SHA.
+
+
+## Latest implementation increment — durable profile state foundation (2026-12-30)
+
+- The server's old nickname/avatar-only JSON persistence now migrates into a versioned profile schema with profile selections, clothing/pet/weapon/loadout equipment, inventory/currencies, gacha/pass/collection progression and preferences.
+- Atomic save and section-update helpers preserve unrelated state; a later nickname/avatar update no longer overwrites future equipment/inventory/progression.
+- Regression tests were added for schema creation, legacy migration, reload persistence and identity-update preservation.
+- Source commits: 582d09ee235aab129d9858b9522b6d41956ba729, a43b616a7355f62df50467e8ed5c156b9bb1a2f8, d11bb71e1492cb939fa45eb0540e6aba0e2073aa; ledger documentation commit: d35ed6c84c952c7af91256d6840a406fde2cb44c.
+
+This is a storage foundation, not completed client integration: registration route/tags are still provisional, and no cosmetic, pet, weapon, Royale, pass or currency action is yet proven to mutate the store. The automated workflow status for these exact changes was not available through the connector at handoff; do not call tests passing. Read the latest LOCAL_MATCH_PROGRESS.md entry before continuing.
