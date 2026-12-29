@@ -68,13 +68,13 @@ class MatchmakingProtocolTests(unittest.TestCase):
 
     def test_client_mode_101_is_decoded(self):
         nested = (
-            fld_bytes(1, b"\\x01")
+            fld_bytes(1, b"\x01")
             + fld_varint(2, 101)
             + fld_varint(4, 1)
             + fld_bytes(6, b"opaque-id")
         )
         body = fld_varint(1, 1) + fld_bytes(2, nested)
-        frame = b"\\x03\\x01" + len(body).to_bytes(4, "big") + body
+        frame = b"\x03\x01" + len(body).to_bytes(4, "big") + body
         self.assertEqual(parse_client_match_start(frame)["mode_value"], 101)
 
     def test_notification_fields_6_7_8_map_to_mode_tuple(self):
@@ -91,7 +91,7 @@ class MatchmakingProtocolTests(unittest.TestCase):
                     + fld_varint(8, expected[2])
                 )
                 body = fld_bytes(5, inner)
-                frame = b"\\x03\\x00" + len(body).to_bytes(3, "big") + body
+                frame = b"\x03\x00" + len(body).to_bytes(3, "big") + body
                 decoded = parse_matchmaking_success(frame)
                 self.assertEqual(
                     (decoded["mode_metadata"]["map_id"],
