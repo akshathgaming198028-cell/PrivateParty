@@ -206,6 +206,80 @@ def extract(pcap_data: bytes):
     }
 
 
+
+def extract_direct_pve(pcap_data: bytes):
+    """Extract a single direct-start PvE session (no Waiting Island PvP stage)."""
+    packets = read_udp_packets(pcap_data)
+    requests = []
+    for ts, src, sport, dst, dport, payload in packets:
+        if dport != SERVER_PORT:
+            continue
+        header = parse_header(payload)
+        if header and header[1] == 100 and len(payload) == 868:
+            requests.append((ts, src, sport, dst, dport, payload, header))
+    if not requests:
+        raise ValueError("could not locate 868-byte direct PvE cmd=100 request")
+    request = requests[0]
+    request_time, client_ip, client_port, server_ip = request[:4]
+
+    hellos = [
+        p for p in packets
+        if p[1] == client_ip and p[2] == client_port and p[4] == SERVER_PORT
+        and p[0] < request_time and len(p[5]) == 28
+        and parse_header(p[5]) and parse_header(p[5])[1] == 1
+    ]
+    welcomes = [
+        p for p in packets
+        if p[1] == server_ip and p[2] == SERVER_PORT and p[3] == client_ip
+        and p[4] == client_port and p[0] < request_time and len(p[5]) == 40
+        and parse_header(p[5]) and parse_header(p[5])[1] == 1
+    ]
+    if not hellos or not welcomes:
+        raise ValueError("missing direct PvE HELLO/WELCOME handshake")
+    welcome = welcomes[-1][5]
+    if crc7(welcome[2:]) != welcome[1]:
+        raise ValueError("direct PvE WELCOME CRC7 mismatch")
+
+    stream = []
+    for ts, src, sport, dst, dport, payload in packets:
+        if not (src == server_ip and sport == SERVER_PORT and dst == client_ip and dport == client_port):
+            continue
+        if ts < request_time:
+            continue
+        header = parse_header(payload)
+        if not header:
+            continue
+        _, cmd, _, payload_len, _ = header
+        if cmd == 2 and payload_len == 4:
+            continue
+        if crc7(payload[2:]) != payload[1]:
+            raise ValueError("direct PvE UDP stream CRC7 mismatch")
+        stream.append((round((ts - request_time) * 1000), payload))
+    if not stream:
+        raise ValueError("direct PvE server stream is empty")
+
+    commands = {parse_header(packet)[1] for _, packet in stream}
+    required = {100, 101, 118, 130, 500, 501}
+    if not required.issubset(commands):
+        raise ValueError("direct PvE stream missing required commands: %s" %
+                         sorted(required - commands))
+    module = "\\n".join([
+        '"""Generated from the private 1.39 direct-start Zombie PvE capture."""',
+        "DIRECT_WELCOME_HEX = %r" % welcome.hex(),
+        "DIRECT_STREAM_B64 = %r" % encode_stream(stream),
+        "DIRECT_STREAM_COUNT = %d" % len(stream),
+        "DIRECT_STREAM_DURATION_MS = %d" % max(x[0] for x in stream),
+        "",
+    ])
+    return module, {
+        "direct_packets": len(stream),
+        "direct_duration_ms": max(x[0] for x in stream),
+        "direct_welcome_crc": welcome[1],
+        "module_bytes": len(module.encode()),
+        "commands": sorted(commands),
+    }
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--pcap-zip", required=True, type=Path)
