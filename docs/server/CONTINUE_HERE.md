@@ -18,11 +18,10 @@ Restore original Barbosa Free Fire 1.39 as a standalone offline game: first-inst
 
 ## Current status — 2026-12-30
 
-- A CI candidate was successfully built from commit `3d188ec248be1e5f0c69c87ed02c918f0a53c387`, workflow `52603117918`, artifact `18178468640`. APK SHA-256: `2a6654f8f9cb3db8e560e682622a2b9d041f47551e8a78c6362fcc182607640d`.
-- That APK is not the latest source candidate: a newer candidate build from commit `6575f7690769fe6fa8e7841c7074b9abbb8b8c58` was running under workflow `52603572396` at the time of the last status check.
-- Protocol tests passed on commit `3d188ec248be1e5f0c69c87ed02c918f0a53c387` (run `52603117834`). Newer Frida/type-layout changes were pushed afterward; recheck their workflows before relying on them.
-- No candidate has been validated on a physical device. Do not call guest login, billboard display, character spawn, cosmetics, matchmaking or full gameplay working until device evidence exists.
-- Do not ask the user to install the older 3d188 candidate as the final test build. First confirm the newest candidate workflow has completed and review the current blockers in the detailed ledger.
+- Latest signed candidate was built from commit `6575f7690769fe6fa8e7841c7074b9abbb8b8c58`, workflow `52603572396`, artifact `18179643312`. APK SHA-256: `71ca63b2f9f7d0751551be4071572f18c3c90f11ee9a7f2cde994dd01777ca14`. Package `com.tech.barbosa`, version `1.39.0`, min SDK 15 / target SDK 28, ABIs `armeabi`, `armeabi-v7a`, `x86`.
+- Protocol tests passed on latest code commit `2fff49c7d2b3d78594603fc86dbe8df668cfb891` (run `52604373910`). Expanded type-layout extraction for nested skill/pet/profile-slot types is running under workflow `52604373948`.
+- No candidate has been validated on a physical device. The signed APK is a diagnostic candidate, not a guest-login/cosmetics/match-ready release. Do not call guest login, billboard display, character spawn, cosmetics, matchmaking or full gameplay working until device evidence exists.
+- No install is requested yet: first confirm the registration command/field numbers, finish profile type extraction and review the remaining 8012/6674 and offline-customization blockers.
 
 ## Key confirmed research
 
@@ -30,8 +29,9 @@ Restore original Barbosa Free Fire 1.39 as a standalone offline game: first-inst
 - `UIModelLogin.RequestPlatformRegister(String nickname, UInt32 avatar_id)` and `PlatformRegisterReq/Res` exist.
 - Generic typed HTTP requests use shared `HttpManager.RequestPost<T>` at `0x01BACA40`; `GameFacade.SendServerRequest<T>` is at `0x01BA6050`.
 - Backpack, gacha draw, profile selection and manual-collection fetch have typed HTTP response mappings.
-- A new Frida probe logs safe HTTP command names/type flags and login/register stages without request bodies, tokens or nickname text.
+- A new Frida probe logs safe generic HTTP command names/type flags and login/register/profile stages without request bodies, tokens or nickname text.
 - The current `POST /PlatformRegister` local handler is provisional: the route and protobuf field numbers still need runtime confirmation.
+- `LoginProfileRes` is mapped as profile list + skill list + pet info; the retained HAR has five profile records while the current static reply has one minimal profile record. See the latest ledger section for nested field/length evidence.
 - The client contains the warning `AVATAR CUSTOMIZE IS DISABLED IN OFFLINE VERSION, PLEASE LOGIN!`; investigate the offline customization gate before claiming cosmetics work.
 - 8012/6674 discovery and additional match-service ports remain unimplemented locally and require dependency analysis.
 - The local billboard value is patched into embedded `assets/localConfig.json` and the version response; client display remains device-unverified.
@@ -39,12 +39,12 @@ Restore original Barbosa Free Fire 1.39 as a standalone offline game: first-inst
 ## Immediate next actions
 
 1. Recheck the latest branch HEAD, candidate build workflow and all checks.
-2. Finish the expanded profile type-layout output and use it to repair the `LoginGetProfile` response shape.
+2. Finish the expanded `CSGetSkillListRes`, `PetInfo` and `AvatarSkillSlot` type layouts; then repair `LoginGetProfile` without copying account-specific HAR values.
 3. Confirm the exact platform-registration route and protobuf field numbers with the safe runtime probe.
 4. Investigate the offline avatar customization gate and actual wardrobe/loadout mutation path.
 5. Continue mapping 8012/6674 and the later match-service dependencies.
 6. Update `LOCAL_MATCH_PROGRESS.md` with every meaningful finding and keep this handoff file concise/current.
-7. Only request device installation when the current candidate is the right build for a focused validation step.
+7. Only request device installation when a focused test can answer a concrete unresolved question; the signed candidate is not feature-complete.
 
 ## New-chat resume instruction
 
