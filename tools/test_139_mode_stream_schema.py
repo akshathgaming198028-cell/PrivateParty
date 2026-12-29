@@ -12,7 +12,7 @@ class ModeFlowSchemaTests(unittest.TestCase):
         row = {
             "map_id": 1, "game_mode": 1, "match_mode": 1,
             "flow_type": "pvp_waiting_island",
-            "WAIT_WELCOME_HEX": "aa", "BATTLE_WELCOME_HEX": "bb",
+            "WAIT_WELCOME_HEX": "0011223344556677", "BATTLE_WELCOME_HEX": "0011223344556677",
             "WAIT_STREAM_B64": "eA==", "BATTLE_STREAM_B64": "eA==",
             "WAIT_STREAM_COUNT": 2, "BATTLE_STREAM_COUNT": 3,
             "WAIT_STREAM_DURATION_MS": 1000, "BATTLE_STREAM_DURATION_MS": 2000,
