@@ -1570,3 +1570,22 @@ The parent `UIGachaController` maps chest IDs to tabs (`ChestID2TabIdx`, `TabIdx
 The Frida probe now logs chest-ID/tab mapping, lottery type, incubator hatching-door clicks, one-/ten-draw button actions, purchase success, draw-result display, turntable result data presence and rare-probability UI. The type-layout workflow also includes `ClientChestType`, `ELottery.Type`, `GachaResultInfo`, `GachaShowItem`, `ExtraRewardDesc` and related special-exchange messages.
 
 Still unknown: which captured `GachaDesc.chest_type` maps to the incubator, whether its tab is hidden by opening/config data, and whether the static `GetGachaDesc`/purchase replies return compatible current prize data. The next trace should correlate the selected chest ID with the HTTP command and purchase result. No actual spin or incubator animation has been device-tested.
+
+
+## 2026-12-30 — Static gacha catalog identifies a likely turntable chest
+
+A safe structural analyzer now summarizes the active `replies.json` gacha catalog without emitting reward item IDs or account values. It found five `GetGachaDesc` entries:
+
+| Chest ID | ClientChestType.priority | ClientChestType.type (field 45) | Prize records | Extra reward records |
+|---:|---:|---:|---:|---:|
+| 88 | 3 | default 0 | 16 | 5 |
+| 89 | 2 | default 0 | 18 | 5 |
+| 87 | 1 | default 0 | 18 | 5 |
+| 9 | 4 | 1 | 12 | 0 |
+| 86 | 5 | default 0 | 15 | 0 |
+
+The important schema detail: `GachaDesc.chest_type` is a nested `ClientChestType` message, not a scalar enum. In that message, field 45 is `ELottery.Type type` and field 46 is `forge_tab_id`. Chest ID 9 is the only catalog entry with explicit field 45 value 1 and field 46 value 3. This makes chest 9 / lottery type 1 a strong candidate for the special turntable/incubator content, but the exact enum-name mapping is still pending. The client has a dedicated `UIGachaTurntableContent` implementation with an `OnHatchingDoorClick` handler, and `UIGachaController.GetGachaContent(ELottery.Type)` chooses the content implementation.
+
+The same catalog has five `GetGachaInfo` status records for chest IDs 88, 89, 87, 9 and 86. The static records include fields 1, 6 and 7; the HAR capture additionally contains field 5 (`not_got_num`) and field 8 (`first_draw_reward_num`) in some records. The client `GachaInfo` model confirms these are real state fields, so the static reply is sparse and does not demonstrate dynamic free-draw/purchase state.
+
+The `GetGachaSpecialExchangeDesc` static response contains six repeated records, consistent with a separate exchange/prize catalogue. No reward item IDs were copied into the report. The next validation is to observe `ChestID2TabIdx`, `GetGachaContent`, selected tab and HTTP purchase command on device to confirm whether chest 9 is the incubator and whether the turntable content is actually selected.
