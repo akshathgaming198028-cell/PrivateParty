@@ -91,3 +91,23 @@ The same 16-byte TEA secret was observed across these captures. This gives us us
 6. Replace captured movement/event replay with dynamic offline match simulation where needed.
 
 The old waiting-island failure remains a regression test, not the project scope. The overall target remains the full offline game restoration on the Barbosa build: preserve working systems, modify what is necessary, integrate local services, and restore playable modes/maps without rebuilding the original client from scratch.
+
+
+## Additional capture extraction results — 2026-12-29
+
+The PCAP inventory and multi-capture extractor now validate the following:
+
+| Capture | Map / game / match | Waiting packets | Battle packets | Waiting duration | Battle duration |
+| --- | --- | ---: | ---: | ---: | ---: |
+| br phuss.pcap | 1 / 1 / 1 | 4,681 | 47,798 | 32.7 s | 414.8 s |
+| clash squad.pcap | 1 / 15 / 1 | 2,349 | 33,553 | 32.4 s | 455.8 s |
+| SENT 1.39 waitin island and modes fix.pcap | 1 / 1 / 1 | 4,584 | 5,058 | 44.4 s | 53.4 s |
+
+- All three captures pass the extractor's HELLO/WELCOME CRC checks and required waiting/battle command checks.
+- A generated `MODE_STREAMS` module now contains separate Classic BR and Clash Squad waiting/battle streams. It is currently a CI artifact, not yet embedded in the APK or selected by the running server.
+- `zbi.pcap` has an 868-byte battle-stage request but no 780-byte waiting-stage request, so it is not yet a complete standalone Zombie mode pair.
+- `cs phuss.pcap` and `myeh booyah cs.pcap` contain ongoing Clash Squad traffic but no 780/868 cmd100 pair.
+- The encrypted cmd100 payload decrypts successfully with the known 1.39 TEA key, but its outer envelope is not a plain protobuf message. It contains opaque token material, so the inventory intentionally reports only bounded structural diagnostics and does not print token contents.
+- The bundled TCP replay contains a BR matchmaking request and a MatchmakingSussNtf response. The response's nested fields 6, 7 and 8 carry the captured map/game/match values. A corresponding CS matchmaking request/reply pair has not yet been isolated, so mode selection must not be guessed from the BR-only conversation.
+
+The next implementation gate is to identify the actual mode-selection request path and its field mapping, then connect that verified mode choice to the generated `MODE_STREAMS` data. Until then the embedded APK remains the single-capture BR implementation.
