@@ -35,7 +35,7 @@ TARGETS = (
     "GameSettingData", "EHighFPS", "EHighFPS__Enum",
     "EShowShadow", "EShowShadow__Enum", "jGlZrw", "jGlZrw_", "wxfxZdk", "wxfxZdk_",
     "GameModeSetting", "GameModeSettingManager", "GameModeNameDesc",
-    "GameOpeningInfoRes", "GameOpeningInfoDesc", "GameModeNameList",
+    "GameOpeningInfoReq", "GameOpeningInfoRes", "GameOpeningInfoDesc", "GameOpeningInfoDescList", "GameModeNameList",
     "MapConfigData", "EMapDifficulty", "MapOpeningInfo", "MapModeData",
     "COWGameBase_GameMode__Enum", "UIModelMapOpeningInfo",
     "UILobbyNewController", "UIModelGroup",
