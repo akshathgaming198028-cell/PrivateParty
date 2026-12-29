@@ -1776,3 +1776,19 @@ The current srv_139.py now has a normalized per-install JSON state model with sc
 update_local_profile_state can merge one of the local sections, and save_local_profile preserves existing equipment/inventory/progression when the identity is updated. This is a persistence foundation, **not yet end-to-end game persistence**: the live HTTP handler still serves captured/static /GetBackpack, /ChooseLoadout and /SelectProfile replies, and no verified request route currently mutates the new equipment/inventory/progression sections. Do not claim clothes, pets, banners, Royale rewards, currencies or pass claims are usable or saved in-game until their exact request schemas are mapped, state mutations are connected to the handlers, and restart behavior is device-tested. The local JSON file is an atomic durable-storage implementation; SQLite is not currently used.
 
 A new regression assertion checks that changing the nickname/avatar after storing equipment and inventory does not reset pet skin or currencies. Its first CI run exposed malformed try/finally indentation in the test file (run 52611294153, failed during py_compile, before tests ran). The test structure was corrected in commit b2a420391fda55234b106b3d04421a1abff5d8b7; protocol workflow 52611468378 then completed successfully, including Python compilation, Frida syntax check and regression tests. Incremental APK build run 52611468250 was still in progress at the time of this note; it is a candidate build only, not device validation.
+
+
+## 2026-12-30 — CI caught and isolated profile-test syntax regression
+
+The first profile-state commits correctly reached the active workflows, but CI failed before running tests: the first profile persistence test's temporary-path cleanup finally block was missing in the tested commit. The failing line was the next test definition at tools/test_srv139_aux_tcp.py:184; this was a test-harness syntax issue, not a runtime server failure.
+
+The current active branch copy of tools/test_srv139_aux_tcp.py now includes the missing finally cleanup in that first test, and the subsequent state/migration tests each have their own cleanup. This correction must be confirmed by a fresh protocol-test run before treating the profile-state regression suite as passing. The candidate build was blocked at its syntax/regression step and did not produce a new APK from the profile-state changes.
+
+Relevant failed runs:
+- 52611194684 (incremental candidate, run 107): failed at syntax/regression step.
+- 52611235687 (protocol tests, run 265): failed compiling tools/test_srv139_aux_tcp.py.
+- 52611294153 (protocol tests, run 266): same syntax failure.
+- 52611380356 (protocol tests, run 267): same syntax failure.
+- 52611407104 (protocol tests, run 268): same syntax failure in commit f77db890; the active branch copy subsequently showed the cleanup block restored, so trigger/check a new run against the actual latest branch head.
+
+Do not mark profile-state tests passed until the new run reaches and passes the "Run protocol regression tests" step. Do not claim a new APK candidate exists from this work.
