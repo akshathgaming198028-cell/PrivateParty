@@ -2261,3 +2261,10 @@ The APK patcher now writes both `debugInfoOverride=true` and `debugInfoDisplay=t
 ### Login handoff status
 
 The candidate includes the MajorLogin field-10 rewrite to `http://127.0.0.1:8088/`; regression tests assert the remote Barbosa host is absent. This directly addresses the captured `MajorLoginRes.server_url` that previously pointed to `https://client.barbosasmobile.com`. It is still not a proven login fix until a runtime trace shows the client accepts the response and proceeds to the next request. Candidate 126 has not been device-tested.
+
+
+### Candidate built with debug override — 2026-12-30
+
+Build run `52636026574` (run 128), commit `3858f064c5de29477af7b952cbffaafbc1687b28`, completed successfully. Artifact `18193756569` (`legendary-barbosa-139-match-replay-candidate`, 719,292,115 bytes) contains the signed APK. The workflow ran 39 tests successfully, verified the nested Chaquopy server modules, and the final APK verifier reported both `debugInfoOverride: true` and `debugInfoDisplay: true`. APK SHA-256: `24220a2d95bae2193f8c68c840ba7003a2c47413942ec4422aa9cc4df270cb26`.
+
+This is the first packaged candidate with the evidence-based local debug-info override. It still needs device validation; do not claim the debug tab is visibly reachable or login reaches the lobby until tested. Further UI route analysis is ongoing.
