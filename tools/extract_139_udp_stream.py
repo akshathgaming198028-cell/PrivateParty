@@ -196,6 +196,22 @@ def extract(pcap_data: bytes):
         "BATTLE_STREAM_DURATION_MS = %d" % max(x[0] for x in battle_stream),
         "",
     ])
+    def command_summary(stream):
+        counts = collections.Counter(parse_header(packet)[1] for _, packet in stream)
+        times = collections.defaultdict(list)
+        for delta_ms, packet in stream:
+            times[parse_header(packet)[1]].append(delta_ms)
+        return {
+            "command_counts": dict(sorted(counts.items())),
+            "first_commands": [parse_header(packet)[1] for _, packet in stream[:40]],
+            "last_commands": [parse_header(packet)[1] for _, packet in stream[-40:]],
+            "sparse_command_events": {
+                str(command): [round(value / 1000.0, 2) for value in values]
+                for command, values in sorted(times.items())
+                if command not in (2, 3, 100) and counts[command] <= 50
+            },
+        }
+
     return module, {
         "waiting_packets": len(wait_stream),
         "battle_packets": len(battle_stream),
@@ -203,6 +219,8 @@ def extract(pcap_data: bytes):
         "battle_duration_ms": max(x[0] for x in battle_stream),
         "waiting_welcome_crc": wait_welcome[1],
         "battle_welcome_crc": battle_welcome[1],
+        "waiting": command_summary(wait_stream),
+        "battle": command_summary(battle_stream),
         "module_bytes": len(module.encode()),
     }
 
