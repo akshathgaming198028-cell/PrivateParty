@@ -280,6 +280,19 @@ function install() {
             emit('UIModelLogin.ProcessLoginError',
                 'error=' + args[1].toInt32());
         });
+    attach(mod.base, 'LoginReq.ctor', 0x024CA41C);
+    attach(mod.base, 'LoginRes.ctor', 0x024CAC50);
+    attach(mod.base, 'MajorLoginRes.ctor', 0x024CB764);
+    attach(mod.base, 'MajorLoginRes.get_server_url', 0x024CB96C,
+        null, function(retval) {
+            let length = 'null';
+            try { if (!retval.isNull()) length = retval.add(0x08).readU32(); } catch (e) {}
+            emit('MajorLoginRes.get_server_url', 'string_length=' + length);
+        });
+    attach(mod.base, 'MajorLoginRes.get_ttl', 0x024CB95C,
+        null, function(retval) {
+            emit('MajorLoginRes.get_ttl', 'value=' + retval.toInt32());
+        });
     attach(mod.base, 'LoginRes.get_region', 0x024CAEB0,
         null, function(retval) {
             let length = 'null';
