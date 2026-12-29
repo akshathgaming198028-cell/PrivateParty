@@ -2,6 +2,7 @@
 """Summarize retained lobby HAR request/response schemas without emitting values."""
 import argparse
 import base64
+import hashlib
 import json
 from pathlib import Path
 import sys
@@ -61,6 +62,12 @@ def main():
         parsed = urlsplit(req.get("url", ""))
         post = req.get("postData", {})
         raw = body_bytes(post)
+        response_content = resp.get("content", {})
+        response_raw = (
+            base64.b64decode(response_content.get("text") or "")
+            if response_content.get("encoding") == "base64"
+            else (response_content.get("text") or "").encode("utf-8")
+        )
         rows.append({
             "startedDateTime": entry.get("startedDateTime"),
             "method": req.get("method"),
@@ -76,14 +83,12 @@ def main():
                 p.get("name") for p in post.get("params", [])
                 if isinstance(p, dict) and p.get("name")
             }) if isinstance(post, dict) else [],
+            "request_body_sha256": hashlib.sha256(raw).hexdigest() if raw else None,
             "request_body_shape": json_shape(raw),
             "response_status": resp.get("status"),
-            "response_mime_type": resp.get("content", {}).get("mimeType"),
-            "response_body_shape": json_shape(
-                base64.b64decode(resp.get("content", {}).get("text") or "")
-                if resp.get("content", {}).get("encoding") == "base64"
-                else (resp.get("content", {}).get("text") or "").encode("utf-8")
-            ),
+            "response_mime_type": response_content.get("mimeType"),
+            "response_body_sha256": hashlib.sha256(response_raw).hexdigest() if response_raw else None,
+            "response_body_shape": json_shape(response_raw),
         })
     counts = {}
     for row in rows:
