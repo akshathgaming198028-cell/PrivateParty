@@ -25,6 +25,11 @@ let playerCreateCalls = 0;
 let playerCreateNonNullReturns = 0;
 let playerCreateNullReturns = 0;
 let spawnVerdictScheduled = false;
+let playerNetworkCtorCalls = 0;
+let initPropertiesCalls = 0;
+let waitingRoomStateCalls = 0;
+let kinematicsUpdateCalls = 0;
+let playerCameraFieldState = 'unknown';
 
 function emit(name, details) {
     counts[name] = (counts[name] || 0) + 1;
@@ -243,8 +248,13 @@ function install() {
                 playerCreateCalls = 0;
                 playerCreateNonNullReturns = 0;
                 playerCreateNullReturns = 0;
+                playerNetworkCtorCalls = 0;
+                initPropertiesCalls = 0;
+                waitingRoomStateCalls = 0;
+                kinematicsUpdateCalls = 0;
+                playerCameraFieldState = 'unknown';
                 emit('WAITING_ISLAND_SPAWN_WINDOW',
-                    'opened_after_match_found duration_ms=40000');
+                    'opened_after_match_found duration_ms=50000');
                 setTimeout(function() {
                     let result = 'NOT_CALLED';
                     if (playerCreateNonNullReturns > 0) result = 'CREATED';
@@ -254,8 +264,13 @@ function install() {
                         ' calls=' + playerCreateCalls +
                         ' nonnull_returns=' + playerCreateNonNullReturns +
                         ' null_returns=' + playerCreateNullReturns +
-                        ' observation_ms=40000');
-                }, 40000);
+                        ' network_ctor=' + playerNetworkCtorCalls +
+                        ' init_properties=' + initPropertiesCalls +
+                        ' waiting_room_state=' + waitingRoomStateCalls +
+                        ' kinematics_updates=' + kinematicsUpdateCalls +
+                        ' camera_fields=' + playerCameraFieldState +
+                        ' observation_ms=50000');
+                }, 50000);
             }
         });
     attach(mod.base, 'LobbyServiceConnectionHandler.OnMsgMatchMakingStartNtf',
@@ -535,24 +550,42 @@ function install() {
                 ' flag=' + args[5].toInt32() +
                 ' extra_object=' + args[6]);
         }, function(retval) {
-            if (retval.isNull()) playerCreateNullReturns++;
-            else playerCreateNonNullReturns++;
+            if (retval.isNull()) {
+                playerCreateNullReturns++;
+            } else {
+                playerCreateNonNullReturns++;
+                try {
+                    const mainCamera = retval.add(0x30).readPointer();
+                    const characterController = retval.add(0x68).readPointer();
+                    const followCamera = retval.add(0xD8).readPointer();
+                    playerCameraFieldState =
+                        'main_camera_null=' + mainCamera.isNull() +
+                        ',character_controller_null=' + characterController.isNull() +
+                        ',follow_camera_null=' + followCamera.isNull();
+                } catch (e) {
+                    playerCameraFieldState = 'read_error';
+                }
+            }
             emit('Player.CreatePlayer.exit',
                 'returned_null=' + retval.isNull() +
-                ' player=' + retval);
+                ' player=' + retval +
+                ' camera_fields=' + playerCameraFieldState);
         });
     attach(mod.base, 'PlayerNetwork.ctor', 0x009514B8,
         function(args) {
+            playerNetworkCtorCalls++;
             emit('PlayerNetwork.ctor', 'this=' + args[0]);
         });
     attach(mod.base, 'PlayerNetwork.InitProperties', 0x0094EB08,
         function(args) {
+            initPropertiesCalls++;
             emit('PlayerNetwork.InitProperties',
                 'this=' + args[0] +
                 ' properties=' + args[1] +
                 ' flag=' + args[2].toInt32());
         });
     attach(mod.base, 'PlayerNetwork.SetIsInWaitingRoom', 0x0094D248, function(args) {
+        waitingRoomStateCalls++;
         emit('PlayerNetwork.SetIsInWaitingRoom',
             'this=' + args[0] + ' value=' + args[1].toInt32());
     });
@@ -565,6 +598,7 @@ function install() {
     attach(mod.base, 'PlayerNetwork.UpdateKinematics', 0x00948490,
         function(args) {
             kinematicsCalls++;
+            kinematicsUpdateCalls++;
             if (kinematicsCalls === 1 || kinematicsCalls % 60 === 0)
                 emit('PlayerNetwork.UpdateKinematics', 'calls=' + kinematicsCalls);
         });
