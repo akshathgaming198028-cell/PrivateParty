@@ -61,6 +61,23 @@ jobs:
           python3 -m pip install --quiet capstone pyelftools
           python3 tools/map_139_spawn_stack.py build/metadata.json build/spawn-stack-map.txt
           python3 tools/disassemble_139_methods.py input/libil2cpp.v7a.so build/metadata.json build/spawn-disassembly.txt
+          python3 - <<'PY'
+          from pathlib import Path
+          report = Path("build/spawn-type-layouts.txt").read_text(encoding="utf-8")
+          wanted = {
+              "InventoryItemInfo", "SelectedItems", "LoadoutInfo", "AccountWallet",
+              "BackPackBaseInfo", "BackPackData", "CSGetBackpackRes",
+              "CSChooseLoadoutReq", "CSChooseLoadoutRes", "CSGetSelectedItemsRes",
+              "CSChangeClothesReq", "CSChangeClothesRes", "ValueMember",
+              "ProtoMemberAttribute", "MetaType", "RuntimeTypeModel",
+              "PlatformRegisterReq", "PlatformRegisterRes",
+              "GameOpeningInfoReq", "GameOpeningInfoRes",
+          }
+          for block in report.split("\n## "):
+              title = block.splitlines()[0].split(" ", 1)[0].strip("#")
+              if title in wanted:
+                  print("\n## " + block)
+          PY
           cat build/spawn-stack-map.txt
           cat build/spawn-disassembly.txt
           cat build/spawn-method-report.txt
