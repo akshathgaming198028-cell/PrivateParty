@@ -177,3 +177,10 @@ Reference archive inventory has now supplied the exact server and 1.39 export pa
 2. Correlate the 1.39 debug UI method RVAs and resource references against the exact 1.39 IL2CPP binary/metadata to identify the real visibility gate.
 3. Continue tracing the 1.39 client after `/MajorLogin` (destination, TCP connect, and next HTTP call) before changing guest/login replies.
 4. Preserve the 1.39 protocol implementation; do not copy 1.70 AES framing or server ports.
+
+
+## Smokey embedded-runtime layout update — 2026-12-30
+
+The APK inventory confirms both Smokey variants embed `libnode.so`, `libnodejni.so`, `libff22guard.so`, `libmatchserver.so`, the 14.9 MB `assets/ff22server.bin` encrypted server payload, and the 609.1 MB `assets/obb.bin` data asset. ARM64 and ARMv7 variants have matching runtime components for their respective ABIs. The server source archive is recovered source, not the same thing as the encrypted APK payload. Details and sizes are in `LOCAL_MATCH_PROGRESS.md` under “Smokey APK payload layout”.
+
+A header scan has been added to the source-extraction script to search the complete generated 1.39 `Assembly-CSharp.h` for native debug UI declarations. Run `52631821439` was queued for the first scan; the later nested-`.bin` OBB inspection change still needs run/artifact confirmation. Do not switch the 1.39 runtime to Node: keep Chaquopy as the active path while the post-`/MajorLogin` client destination and lobby connection are being traced.
