@@ -41,7 +41,8 @@ def validate_mode_streams(modes):
         raise ValueError("mode stream map must be a non-empty dictionary")
     for name, row in modes.items():
         for field in ("map_id", "game_mode", "match_mode"):
-            if not isinstance(row.get(field), int) or row[field] < 0:
+            value = row.get(field)
+            if isinstance(value, bool) or not isinstance(value, int) or value < 0:
                 raise ValueError("%s has invalid %s" % (name, field))
         flow = row.get("flow_type")
         if flow == "pvp_waiting_island":
@@ -64,9 +65,29 @@ def validate_mode_streams(modes):
         if present_forbidden:
             raise ValueError("%s mixes incompatible flow data: %s" %
                              (name, ", ".join(present_forbidden)))
-        count_key = "DIRECT_STREAM_COUNT" if flow == "direct_pve" else "WAIT_STREAM_COUNT"
-        if not isinstance(row[count_key], int) or row[count_key] <= 0:
-            raise ValueError("%s has invalid stream packet count" % name)
+        stream_fields = (
+            ("DIRECT_WELCOME_HEX", "DIRECT_STREAM_B64", "DIRECT_STREAM_COUNT",
+             "DIRECT_STREAM_DURATION_MS")
+            if flow == "direct_pve" else
+            ("WAIT_WELCOME_HEX", "BATTLE_WELCOME_HEX", "WAIT_STREAM_B64",
+             "BATTLE_STREAM_B64", "WAIT_STREAM_COUNT", "BATTLE_STREAM_COUNT",
+             "WAIT_STREAM_DURATION_MS", "BATTLE_STREAM_DURATION_MS")
+        )
+        for field in stream_fields:
+            value = row[field]
+            if field.endswith("_COUNT") or field.endswith("_DURATION_MS"):
+                if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+                    raise ValueError("%s has invalid positive integer %s" % (name, field))
+            elif not isinstance(value, str) or not value:
+                raise ValueError("%s has empty or invalid %s" % (name, field))
+        welcome_fields = ("DIRECT_WELCOME_HEX",) if flow == "direct_pve" else (
+            "WAIT_WELCOME_HEX", "BATTLE_WELCOME_HEX")
+        for field in welcome_fields:
+            try:
+                if len(bytes.fromhex(row[field])) < 8:
+                    raise ValueError()
+            except ValueError:
+                raise ValueError("%s has invalid hexadecimal %s" % (name, field))
     return True
 
 
