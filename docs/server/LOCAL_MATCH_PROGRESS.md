@@ -866,3 +866,10 @@ The captured guest grant advertises expires_in=1,296,000 seconds (15 days) and a
 ### Current gate
 
 Matchmaking request parsing, mode selection, mode-specific TCP schedule replay, UDP mode selection, and mode-specific capture streams are now integrated in source and have CI coverage. The remaining critical gate is runtime validation on the actual client: guest/main-screen stability, waiting-island scene entry, local player creation/appearance, second PvP battle session, direct Zombie wave progression/boss/results, and clean return to the main screen. No claim is made that those runtime paths are solved yet.
+
+
+### Spawn-probe argument audit — 2026-12-29
+
+The retained Il2CppInspector method report gives the exact generic `Player.CreatePlayer[PlayerNetwork]` signature: `(this, Transform*, UInt64, QWiJtu0081D playerType, bool, Object*, MethodInfo*)`. The prior Frida probe labelled `args[3]` as `player_type`, but on ARM32 that slot is the high word of the preceding 64-bit argument; the enum and bool follow it on the stack. The probe has been corrected to record the enum from `args[4]`, bool from `args[5]`, extra object pointer from `args[6]`, and whether the returned Player pointer is null. It also records `PlayerNetwork.InitProperties` inputs, RoomJoinNtf player-list pointer, RoomStateNtf state, RoomPlayerInfo ready/role getters, and the generic TCP UnSerialize byte-array length/MethodInfo pointer without logging player IDs or nicknames.
+
+This is a probe-quality correction, not a gameplay fix. The previous retained trace predates these hooks and therefore cannot establish whether `Player.CreatePlayer` ran or succeeded. Current CI is running against the updated probe; a fresh runtime trace is still needed before assigning the exact character-spawn failure point.
