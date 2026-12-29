@@ -274,3 +274,10 @@ New 1.39 metadata evidence identifies `GameConfig.get_ShowDebugInfo` (0x0255C898
 Native ARM analysis confirms `GameConfig.LocalConfig.debugInfoOverride` and `debugInfoDisplay` are the two fields used by `GameConfig.get_DisplayDebugInfo`; `GameConfig.get_ShowDebugInfo` honors that nullable override. `UIDebugInfoController.OnUIInit` reads ShowDebugInfo to select DebugInfoOn/Off, and the click handler calls the ShowDebugInfo setter.
 
 The updater now embeds both keys as true in `assets/localConfig.json`; updater and final-APK verifier enforce them, and the updater test asserts them. This enables the debug-info setting at config level. The visible debug panel's resource/open route and runtime appearance are not yet proven. Native patch not applied.
+
+
+### Latest debug-controller review
+
+Retrieved dual-decode artifact 18192549317 confirms ARM-state decoding is coherent after the 1.39 .text XOR transform; Thumb decoding is not. UIDebugInfoController_OnUIInit initializes and binds UI components; OnDebugInfoClick is a real click/toggle handler; the test-cloth checkbox writes GameConfig.TestChangeClothIngame. These findings do not yet prove the debug-button visibility gate or resource/prefab ID. The current corrected ARM-state method-boundary workflow (run 52635832122) is still running and includes GameConfig.ShowDebugInfo, DisplayDebugInfo, and local-config reader targets. No debug patch yet.
+
+Latest server-side milestone remains the MajorLogin field-10 rewrite to local HTTP 127.0.0.1:8088; protocol regression tests passed. The incremental candidate build run 52635985904 is still in progress. Wait for the signed artifact and nested payload verification, then arrange a controlled device trace before claiming guest login is fixed.
