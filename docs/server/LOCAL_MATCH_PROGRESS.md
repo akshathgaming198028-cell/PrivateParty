@@ -2318,3 +2318,22 @@ The first full-length ARM-state extraction reached `UISettingController.OnUIInit
 
 
 Correction to closure target interpretation: the resolved `UISettingController._OnUIInit_m__E` calls `GameSettingData.SetHighFPSSetting`, and `_OnUIInit_m__F` toggles the `HighFPS_off` view field. These two callbacks are high-FPS settings logic, not the debug-tab click route. They remain in the method report only as surrounding context. The debug route still needs to be located in the full `OnUIInit` body or another UI event binding.
+
+
+## 1.39 spawn-path separation: NPC manager vs actual network player — 2026-12-30
+
+The expanded ARM-state artifact `18194840472` resolves several previously missing methods:
+- `GameFacade.LoadMPWaitingGame` at `0x015F9470`
+- `GameFacade.IsNoWaitingRoomGame` at `0x015FA2B0`
+- `GameFacade.GetLocalPlayerOrObServer` at `0x015F6858`
+- `GameFacade.GetLocalPlayerOrObserverTarget` at `0x015F6F0C`
+- `ArenaPlayerManager.CreatePlayers` at `0x01EFA650`
+- Unity networking callbacks `ClientScene.OnLocalClientObjectSpawn` at `0x00EE7ED8` and `ClientScene.OnObjectSpawnFinished` at `0x00EE6870`.
+
+Important correction: `ArenaPlayerManager.CreatePlayers` is not the main local-player spawn routine. Its disassembly obtains the arena NPC suit list, iterates its entries, and ends by calling `ArenaNPCPlayer.CreatePlayer` (`0x01EF93D4`). It appears to populate arena NPCs, not the user's normal network-controlled character. Do not mistake this function for the missing waiting-island avatar fix.
+
+The likely normal player path is Unity's network object pipeline: `ClientScene.OnObjectSpawn`, `OnLocalClientObjectSpawn`, `OnObjectSpawnFinished`, `ClientScene.AddPlayer` / `InternalAddPlayer`, and `NetworkIdentity.SetLocalPlayer`. `GameFacade.CurrentLocalPlayer` is a distinct lookup used by the local-player getters. The current trace now includes these methods plus `NetworkIdentity.isLocalPlayer` and local-player ownership setters. This narrows the next check to whether the waiting-room server stream actually causes a network identity to be spawned and assigned as the local player, rather than whether the NPC manager is populated.
+
+Additional observation: `GameFacade.IsNoWaitingRoomGame` returns true only when the current game-mode field at object offset `0x5C` equals `0x65` (decimal 101). This is a mode-specific no-waiting-room branch; it is not a universal spawn toggle. The current matchmaking-success handler stores the decoded game mode and other notification values into the game context. We must preserve the correct mode value and test the resulting branch.
+
+No spawn code or protocol has been patched yet. Next analysis run adds the exact Unity networking ownership/spawn methods and maps their callers. The key runtime evidence remains whether the server sends the relevant object-spawn/add-player sequence and whether the client marks the spawned identity local.
