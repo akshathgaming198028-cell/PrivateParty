@@ -65,12 +65,19 @@ def summarize(stream, port, response=False):
             if pos+ack_size<=len(stream):
                 frames.append({"ack":stream[pos:pos+ack_size].hex()}); pos+=ack_size; continue
             break
-        if pos+6>len(stream): break
-        cmd,region=stream[pos],stream[pos+1]
-        size=int.from_bytes(stream[pos+2:pos+6],"big")
-        if size>2*1024*1024 or pos+6+size>len(stream): break
+        if response:
+            if pos+5>len(stream): break
+            cmd,region=stream[pos],stream[pos+1]
+            size=int.from_bytes(stream[pos+2:pos+5],"big")
+            header_size=5
+        else:
+            if pos+6>len(stream): break
+            cmd,region=stream[pos],stream[pos+1]
+            size=int.from_bytes(stream[pos+2:pos+6],"big")
+            header_size=6
+        if size>2*1024*1024 or pos+header_size+size>len(stream): break
         frames.append({"cmd":cmd,"region":region,"payload_len":size})
-        pos+=6+size
+        pos+=header_size+size
     return frames
 
 def main():
