@@ -21,6 +21,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "docs" / "server"))
 from matchmaking_protocol import parse_fields
 
 APP_IMY = "assets/chaquopy/app.imy"
+LOCAL_CONFIG = "assets/localConfig.json"
+LOCAL_CONFIG_KEYS = ("skipVersionCheck", "skipResourceDownload", "legacyGuest", "debugSkipRoomCheck", "testIAPBundleAllPurchasable", "serverUrl", "CDNAddr", "verAddr", "BillboardDesc")
 
 
 def safe_proto_shape(data, depth=0):
@@ -107,7 +109,14 @@ def main():
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
 
+    local_config = {"present": False}
     with zipfile.ZipFile(args.apk) as apk:
+        if LOCAL_CONFIG in apk.namelist():
+            try:
+                config = json.loads(apk.read(LOCAL_CONFIG).decode("utf-8"))
+                local_config = {"present": True, "values": {k: config.get(k) for k in LOCAL_CONFIG_KEYS if k in config}}
+            except Exception:
+                local_config = {"present": True, "parse": "invalid-json"}
         if APP_IMY not in apk.namelist():
             raise ValueError("base APK does not contain app.imy")
         with zipfile.ZipFile(io.BytesIO(apk.read(APP_IMY))) as app:
@@ -173,6 +182,7 @@ def main():
         "duplicate_paths": collisions,
         "different_body_collisions": sum(x["different_bodies"] for x in collisions),
         "embedded_login_data": login_data,
+        "local_config": local_config,
     }
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
@@ -182,6 +192,7 @@ def main():
         "duplicate_paths": len(collisions),
         "different_body_collisions": report["different_body_collisions"],
         "login_data": login_data,
+        "local_config": local_config,
     }, indent=2))
 
 
