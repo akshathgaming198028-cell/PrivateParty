@@ -1,4 +1,4 @@
-name: Inspect Smokey 2022 and Research reference assets # reference-only, no APK modification
+name: Inspect Smokey 2022 and Research reference assets # reference-only, no APK modification; extracts 1.39 login/native-header evidence
 
 on:
   workflow_dispatch:
