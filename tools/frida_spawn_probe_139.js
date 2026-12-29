@@ -242,6 +242,70 @@ function install() {
                 'is_null=' + retval.isNull() + ' setting=' + retval);
         });
 
+    // Guest login stages and the separate protobuf LoginReq/LoginRes path.
+    attach(mod.base, 'UIModelLogin.RequestServerStatus', 0x00F53BE4,
+        function(args) {
+            emit('UIModelLogin.RequestServerStatus',
+                'region_is_null=' + args[1].isNull());
+        });
+    attach(mod.base, 'UIModelLogin.RequestLogin', 0x00F54744,
+        function(args) {
+            emit('UIModelLogin.RequestLogin', 'started');
+        });
+    attach(mod.base, 'UIModelLogin.CreateLoginReqInfoData', 0x00F55D64,
+        function(args) {
+            this.requestOut = args[1];
+        }, function(retval) {
+            let created = false;
+            try { created = !this.requestOut.isNull() && !this.requestOut.readPointer().isNull(); } catch (e) {}
+            emit('UIModelLogin.CreateLoginReqInfoData',
+                'request_created=' + created);
+        });
+    attach(mod.base, 'UIModelLogin.ProcessMiddleLoginRes', 0x00F59838,
+        function(args) {
+            emit('UIModelLogin.ProcessMiddleLoginRes',
+                'error=' + args[1].toInt32() +
+                ' response_is_null=' + args[2].isNull() +
+                ' login_by=' + args[3].toInt32());
+        });
+    attach(mod.base, 'UIModelLogin.ProcessLastLoginRes', 0x00F59FB0,
+        function(args) {
+            emit('UIModelLogin.ProcessLastLoginRes',
+                'error=' + args[1].toInt32() +
+                ' response_is_null=' + args[2].isNull() +
+                ' response2_is_null=' + args[3].isNull());
+        });
+    attach(mod.base, 'UIModelLogin.ProcessLoginError', 0x00F58AA8,
+        function(args) {
+            emit('UIModelLogin.ProcessLoginError',
+                'error=' + args[1].toInt32());
+        });
+    attach(mod.base, 'LoginRes.get_region', 0x024CAEB0,
+        null, function(retval) {
+            let length = 'null';
+            try { if (!retval.isNull()) length = retval.add(0x0c).readU32(); } catch (e) {}
+            emit('LoginRes.get_region', 'string_length=' + length);
+        });
+    attach(mod.base, 'LoginRes.get_level', 0x024CAED8,
+        null, function(retval) {
+            emit('LoginRes.get_level', 'value=' + retval.toInt32());
+        });
+    attach(mod.base, 'LoginRes.get_chat_server', 0x024CAEF8,
+        null, function(retval) {
+            emit('LoginRes.get_chat_server', 'value=' + retval.toInt32());
+        });
+    attach(mod.base, 'LoginRes.get_voice_server', 0x024CAF30,
+        null, function(retval) {
+            emit('LoginRes.get_voice_server', 'value=' + retval.toInt32());
+        });
+    attach(mod.base, 'LoginRes.get_game_server_node_manager', 0x024CB08C,
+        null, function(retval) {
+            let count = 'unknown';
+            try { if (!retval.isNull()) count = retval.add(0x0c).readU32(); } catch (e) {}
+            emit('LoginRes.get_game_server_node_manager',
+                'is_null=' + retval.isNull() + ' count=' + count);
+        });
+
     // Zombie PvE world, wave, AI and boss lifecycle.
     attach(mod.base, 'PVEAISpawnPoint.ctor', 0x02344EB4);
     attach(mod.base, 'PVEAISpawnPoint.Awake', 0x02344F70);
