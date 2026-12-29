@@ -106,8 +106,9 @@ def disassemble_arm_function(decoder, code, text_addr, start, end):
                     break
             if (mnemonic == "bx" and "lr" in ins.op_str) or (mnemonic == "pop" and "pc" in ins.op_str):
                 break
-            if mnemonic.startswith("ldr") and "pc" in ins.op_str and not is_call:
-                break
+            # PC-relative literal loads are ordinary instructions, not function ends.
+            # Stop only at control-flow exits; otherwise the remainder of the method
+            # (including spawn/ownership logic after its first constant load) is lost.
             address = next_address
     return [decoded[key] for key in sorted(decoded)]
 
