@@ -158,6 +158,28 @@ class AuxiliaryTcpTests(unittest.TestCase):
             self.srv.LOG_PATHS,
         )
 
+    def test_version_response_sets_local_version_and_requested_billboard(self):
+        import json
+        captured = {
+            "code": 0,
+            "remote_version": "1.39.5",
+            "remote_option_version": "1.39.5",
+            "billboard_msg": "",
+            "systemon": True,
+        }
+        rewritten = json.loads(
+            self.srv.rewrite_version_response(
+                json.dumps(captured).encode("utf-8")
+            ).decode("utf-8")
+        )
+        self.assertEqual(rewritten["remote_version"], "1.39.0")
+        self.assertEqual(rewritten["remote_option_version"], "1.39.0")
+        self.assertEqual(
+            rewritten["billboard_msg"],
+            "Welcome to Infernuzz's Offline Game",
+        )
+        self.assertEqual(rewritten["systemon"], True)
+
     def test_login_data_aux_endpoint_is_local(self):
         body = self.srv.BY_PATH["/GetLoginData"]
         self.assertIn(b"127.0.0.1:10701", body)
