@@ -11,19 +11,42 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from correlate_139_matchmaking import read_packets, tcp_stream
 
 
-def parse_aux_frames(stream, ts_at):
+def parse_aux_frames(stream, ts_at, direction):
     events = []
     pos = 0
     while pos < len(stream):
-        if pos + 2 <= len(stream) and stream[pos:pos + 2] == b"\x02\x01":
+        if direction == "client" and pos + 2 <= len(stream) and stream[pos:pos + 2] == b"\x02\x01":
             events.append({
                 "offset": pos,
                 "time": ts_at(pos),
-                "kind": "keepalive",
+                "kind": "keepalive_request",
                 "frame_bytes": 2,
                 "sha256": hashlib.sha256(stream[pos:pos + 2]).hexdigest(),
             })
             pos += 2
+            continue
+        if direction == "server" and stream[pos:pos + 6] == b"\x02\x01\x00\x00\x00\x00":
+            events.append({
+                "offset": pos,
+                "time": ts_at(pos),
+                "kind": "empty_ack_frame",
+                "cmd": 2,
+                "region": 1,
+                "body_bytes": 0,
+                "frame_bytes": 6,
+                "sha256": hashlib.sha256(stream[pos:pos + 6]).hexdigest(),
+            })
+            pos += 6
+            continue
+        if direction == "server" and stream[pos:pos + 1] == b"\x02":
+            events.append({
+                "offset": pos,
+                "time": ts_at(pos),
+                "kind": "keepalive_ack",
+                "frame_bytes": 1,
+                "sha256": hashlib.sha256(stream[pos:pos + 1]).hexdigest(),
+            })
+            pos += 1
             continue
         if pos + 6 > len(stream):
             break
@@ -71,7 +94,7 @@ def main():
                 src, sport, dst, dport = key
                 direction = "client" if dport == 10702 else "server"
                 stream, ts_at = tcp_stream(segments)
-                events = parse_aux_frames(stream, ts_at)
+                events = parse_aux_frames(stream, ts_at, direction)
                 reports.append({
                     "capture": member,
                     "direction": direction,
