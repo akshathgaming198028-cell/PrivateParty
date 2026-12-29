@@ -87,6 +87,34 @@ function install() {
             }
         });
 
+    attach(mod.base, 'NetworkMessageDispatcher.RegisterHandler', 0x01BACD10,
+        function(args) {
+            const command = args[1].toUInt32();
+            if (trackedUdpCommands[command]) {
+                emit('NetworkMessageDispatcher.RegisterHandler',
+                    'cmd=' + command +
+                    ' handler=' + args[2] +
+                    ' methodInfo=' + args[3]);
+            }
+        });
+    attach(mod.base, 'NetworkMessageDispatcher.GetCmdType', 0x021FA254,
+        function(args) {
+            this.command = args[1].toUInt32();
+        }, function(retval) {
+            if (trackedUdpCommands[this.command]) {
+                emit('NetworkMessageDispatcher.GetCmdType',
+                    'cmd=' + this.command + ' type=' + retval);
+            }
+        });
+    attach(mod.base, 'NetworkMessageDispatcher.Invoke', 0x021FA324,
+        function(args) {
+            const command = args[1].toUInt32();
+            if (trackedUdpCommands[command]) {
+                emit('NetworkMessageDispatcher.Invoke',
+                    'cmd=' + command + ' message=' + args[2]);
+            }
+        });
+
     // MessageNotify fields used by the periodic cmd=8 matchmaking handler.
     attach(mod.base, 'MessageNotify.get_protocol', 0x024E77BC,
         function(args) {}, function(retval) {
