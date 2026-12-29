@@ -263,7 +263,7 @@ def extract_direct_pve(pcap_data: bytes):
     if not required.issubset(commands):
         raise ValueError("direct PvE stream missing required commands: %s" %
                          sorted(required - commands))
-    module = "\\n".join([
+    module = "\n".join([
         '"""Generated from the private 1.39 direct-start Zombie PvE capture."""',
         "DIRECT_WELCOME_HEX = %r" % welcome.hex(),
         "DIRECT_STREAM_B64 = %r" % encode_stream(stream),
