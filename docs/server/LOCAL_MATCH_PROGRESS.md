@@ -1828,3 +1828,14 @@ Important remaining limits:
 - The `ChooseLoadout` request path/method and field tags are metadata-supported but still need the runtime HTTP/protobuf trace. The handler supports both GET and POST paths; only a POST with a body mutates state.
 - The `SelectedItems.loadouts` saved-preset list, emotes, shows, ranking cards, collection selection and starter inventory catalog are not yet implemented. The current fresh account intentionally starts with no owned items; gacha/collection unlock handlers must populate the local inventory before those items appear in the backpack.
 - This is code plus CI regression coverage, not device validation. No claim is made yet that the client accepts the empty fresh inventory or that clothing changes persist in the live UI.
+
+
+## 2026-12-30 — Incremental candidate is built; focused first-install smoke test is worthwhile
+
+The newest recorded incremental candidate workflow, 52611863711 (source commit c66a7e51851771989d6d1347a540607387872e1c), has now been checked directly. The candidate job completed successfully, including protocol regression tests, downloading the integrated Barbosa build, extracting the captured waiting/battle streams, generating the active-branch HTTP/login/TCP reply module, incrementally patching the original APK with the local server and UDP match replay, aligning/signing the APK, and uploading the artifact.
+
+Uploaded artifact: 18183841525, `legendary-barbosa-139-match-replay-candidate` (about 719 MB). This proves a signed build artifact exists; it does NOT prove first-install guest registration, nickname persistence, lobby entry, or mode visibility on a physical device. The workflow's login module is generated from the current research branch, but the exact `/PlatformRegister` route and protobuf tags remain provisional and must be confirmed by a device trace.
+
+Decision: a tightly scoped early device smoke test is now useful rather than waiting for the entire 1.39 restoration. It should answer only: (1) clean install/launch, (2) guest registration and nickname submission, (3) whether the original main lobby is reached, and (4) whether the lobby displays the local billboard/profile data and exposes modes. If it fails, capture logcat and the safe Frida probe output around the registration/lobby stages. Do not test or judge cosmetics, Royale, full matchmaking, waiting-island character spawn, or full gameplay in this pass; those remain unfinished/unverified. Preserve the signed candidate as a diagnostic build and keep the full-game acceptance target unchanged.
+
+The protocol test workflow 52611863727 and candidate build workflow 52611863711 both completed successfully for source commit c66a7e5. This is CI/build evidence only, not device validation.
