@@ -2240,3 +2240,24 @@ Useful observations from the ARM listing:
 The current corrected disassembler uses ARM-state decoding, applies the XOR transform, and bounds each method by the next method address. The active native-analysis workflow `52635832122` is still running. It also targets `GameConfig.get_ShowDebugInfo`, `GameConfig.get_DisplayDebugInfo`, and the local-config reader so the actual setting/visibility path can be distinguished from `debugSkipRoomCheck`.
 
 No debug patch has been applied. Do not claim the visible menu is enabled until the getter semantics, resource ID/prefab, and actual visibility caller are verified.
+
+
+## Candidate 126 build and debug-config gate confirmation — 2026-12-30
+
+Candidate build run `52635985904` / run 126 completed successfully. Artifact `18192849977` (`legendary-barbosa-139-match-replay-candidate`) contains the signed APK and embedded-payload manifest. Workflow log confirms:
+- Syntax/protocol tests passed.
+- Captured 1.39 PCAP inventory found 11 captures, 4 waiting candidates, and 4 battle candidates, with no extraction errors.
+- Active-branch server, UDP capture, mode streams, TCP schedule, matchmaking protocol, and mode routing were patched into the existing nested Chaquopy payload.
+- Nested payload verification passed before signing.
+- APK signature verification passed (v1/v2/v3).
+- APK is 788 MB, package `com.tech.barbosa`, version `1.39.0`, min SDK 15, target SDK 28, native ABIs `armeabi`, `armeabi-v7a`, `x86`. It has no `arm64-v8a` library; therefore it is not compatible with a 64-bit-only device such as the Galaxy M56. ARM64 port remains a separate deferred task, not silently treated as solved.
+
+### Debug menu gate is now enabled in candidate configuration
+
+The exact 1.39 `GameConfig.LocalConfig` export contains fields `debugInfoOverride` and `debugInfoDisplay`. Native disassembly of `GameConfig.get_DisplayDebugInfo` checks the override flag and returns the configured display value as a nullable boolean; `GameConfig.get_ShowDebugInfo` uses that override when present. `UIDebugInfoController.OnUIInit` calls `GameConfig.get_ShowDebugInfo` at `0x0255C898` and branches on the returned value to configure the debug UI. This is the actual debug-visibility gate, distinct from `debugSkipRoomCheck`.
+
+The APK patcher now writes both `debugInfoOverride=true` and `debugInfoDisplay=true` into `assets/localConfig.json` and verifies both values after rebuilding. Its regression test also asserts both booleans. Candidate 126 passed nested-config verification. Thus the **debug display override is enabled in the built candidate at config level**; actual on-screen visibility still requires a runtime/device check and resource loading confirmation. No native binary patch is needed for this config gate.
+
+### Login handoff status
+
+The candidate includes the MajorLogin field-10 rewrite to `http://127.0.0.1:8088/`; regression tests assert the remote Barbosa host is absent. This directly addresses the captured `MajorLoginRes.server_url` that previously pointed to `https://client.barbosasmobile.com`. It is still not a proven login fix until a runtime trace shows the client accepts the response and proceeds to the next request. Candidate 126 has not been device-tested.
