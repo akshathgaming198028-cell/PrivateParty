@@ -88,7 +88,7 @@ def main():
                 src,sport,dst,dport=key
                 if sport not in (10701,10702,13006) and dport not in (10701,10702,13006): continue
                 frames=summarize(stream, response=(sport in (10701,10702,13006)))
-                rows.append({"src":src,"sport":sport,"dst":dst,"dport":dport,"stream_bytes":len(stream),"frames":frames[:160],"frame_count":len(frames)})
+                rows.append({"src":src,"sport":sport,"dst":dst,"dport":dport,"stream_bytes":len(stream),"prefix_hex":stream[:5].hex(),"frames":frames[:160],"frame_count":len(frames)})
             report.append({"capture":name,"flows":rows})
     a.output.parent.mkdir(parents=True,exist_ok=True)
     a.output.write_text(json.dumps(report,indent=2)+"\n")
