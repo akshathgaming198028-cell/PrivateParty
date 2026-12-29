@@ -2209,3 +2209,18 @@ The 1.39 metadata map and string/export evidence expose a more direct candidate 
 The 1.39 export's error log independently names `COW.GameConfig::get_DisplayDebugInfo`, and the string table contains `UIDebugSetting`, `DebugInfoOn`, `DebugInfoOff`, `TestChangeClothCheckBox`, `DebugInfoTab`, and `DegbugInfoButton`. This strongly suggests the debug UI visibility is connected to GameConfig state rather than the existing `debugSkipRoomCheck` flag alone. The `DisplayDebugInfo` nullable return and `ShowDebugInfo` bool may be separate gates; their exact semantics and caller chain are not yet proven.
 
 The ARM-state disassembler target list now includes these GameConfig methods, and the type-layout extractor now includes `GameConfig` and `GameConfig_LocalConfig`. Next: inspect their full ARM bodies and field layout, trace whether localConfig or the server-config response populates the nullable display flag, then patch only the confirmed gate. Do not treat `debugSkipRoomCheck=true` as enabling the visible debug button.
+
+
+### Debug visibility config now implemented in the build path — 2026-12-30
+
+Further native analysis resolved the intended override mechanism:
+- `GameConfig.LocalConfig` contains exact fields `debugInfoOverride` and `debugInfoDisplay` (alongside `debugSkipRoomCheck`).
+- `GameConfig.get_DisplayDebugInfo` checks the local config's override byte at object offset 0x27 and display byte at 0x28; when the override is set, it constructs and returns the nullable display value.
+- `GameConfig.get_ShowDebugInfo` first consults `DisplayDebugInfo`; when the nullable override has a value, that value takes precedence over the stored `_ShowDebugInfo` state.
+- `UIDebugInfoController.OnUIInit` calls `GameConfig.get_ShowDebugInfo` and selects the DebugInfoOn/DebugInfoOff toggle accordingly. It also calls `GameConfig.get_TestChangeClothIngame` for the separate clothing test checkbox.
+- `UIDebugInfoController.OnDebugInfoClick` reads the On/Off toggles and calls `GameConfig.set_ShowDebugInfo` with true/false. This confirms the toggle's setter path.
+- `UIDebugSettingView` fields are: `UIDebugSetting` (0x14), `DebugInfoOn` (0x18), `DebugInfoOff` (0x1C), `TestChangeClothCheckBox` (0x20).
+
+Based on this native evidence, `tools/update_embedded_server.py` now writes `debugInfoOverride=true` and `debugInfoDisplay=true` into the existing APK's `assets/localConfig.json`. The updater verifies both values after rebuilding, and `tools/verify_embedded_139_apk.py` now fails the build if either flag is absent. `tools/test_update_embedded_server.py` asserts both keys. This is an evidence-based config enablement, not a guessed native branch patch.
+
+Important distinction: this should make the game's `ShowDebugInfo` setting resolve to true and initialize the debug-info On toggle. Whether the DebugInfoUI overlay / debug settings controller is actually instantiated and visibly reachable in the running app still needs full resource/open-route analysis and device confirmation. No native code patch was applied.
