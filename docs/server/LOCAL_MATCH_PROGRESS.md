@@ -2025,3 +2025,34 @@ The recovered Smokey 1.70 `MajorLogin.js` documents a concrete post-auth handoff
 This is **1.70 reference behavior**, not yet proven 1.39 behavior. It does sharpen the 1.39 investigation because the 1.39 export independently contains `MajorLoginRes.server_url`, and the client log currently stops after `/MajorLogin`. We must inspect the actual 1.39 `LoginReq`, `MajorLoginRes`, `LoginRes`, `PlatformRegisterReq/Res`, and the client method that consumes `server_url` before deciding whether the next request should be `GetLoginData`, a different host, or a TCP connection. The source extraction script has been expanded to include those exact 1.39 login schema classes; its next successful report will include them.
 
 **Do not** port the Smokey 1.70 HTTP handler or 404/register behavior directly into 1.39. Use this as a sequence hypothesis to test against 1.39 request captures, field tags, and runtime logs.
+
+
+## Native debug-controller address map — 2026-12-30
+
+The expanded report artifact `18191507785` (workflow `52631821439`, successful) includes 27 matches from the full generated 1.39 `Assembly-CSharp.h`. These matches provide exact native method RVAs for the debug UI controllers:
+
+| 1.39 native method | RVA |
+| --- | ---: |
+| `UIDebugInfoController.GetResourceID` | `0x01331960` |
+| `UIDebugInfoController.OnUIInit` | `0x013319E0` |
+| `UIDebugInfoController.OnUIDestory` | `0x01331CF8` |
+| `UIDebugInfoController.OnDebugInfoClick` | `0x01331D00` |
+| `UIDebugInfoController.OnTestChangeClothCheckBox` | `0x01331FA0` |
+| `UIDebugLoginController.GetResourceID` | `0x0133207C` |
+| `UIDebugLoginController.OnUIInit` | `0x013320FC` |
+| `UIDebugLoginController.RefreshViewData` | `0x013323F0` |
+| `UIDebugLoginController.OnUIDestroy` | `0x013327EC` |
+| `UIDebugLoginController.OnInputChange` | `0x013325C0` |
+| `UIDebugLoginController.OnConfirmClick` | `0x013328FC` |
+| `UIDebugSettingView.OnInit` | `0x013329CC` |
+
+These are export-derived RVAs, not tested patch locations. The exported class/field layout contains obvious placeholder values such as `0x4B4B4Bxx` for some instance/field offsets, so those placeholder offsets must not be treated as real runtime layout. Method RVAs are useful for locating functions in the matching 1.39 `libil2cpp.so`, but still require binary identity/hash confirmation and disassembly/cross-reference validation before any patch.
+
+The login controller also has native method `UILoginController.InitLoginButtons` at RVA `0x00C692F0` and `UILoginController.GetResourceID` at `0x00C69270`. Its exported managed body is a stub, so this does not reveal whether the debug entry is created, hidden, or conditionally enabled. The next static step is to inspect the native function bodies and their call/xref relationships against the exact 1.39 `libil2cpp.so`, particularly `UIDebugInfoController.GetResourceID/OnUIInit`, `UIDebugLoginController.GetResourceID/OnUIInit`, and `UILoginController.InitLoginButtons`. Resource IDs and prefab assets still need to be resolved from the matching asset bundle/resource catalog.
+
+### Limits of the expanded report
+
+- 33/33 selected Smokey server source files and 21/21 selected 1.39 export files were extracted successfully.
+- The APK inventory confirms `assets/ff22server.bin` and `assets/obb.bin` are present in both ABIs. Neither `.bin` was identified as a ZIP by its leading signature; the report therefore has no nested archive entries. The OBB is an opaque 609 MB payload at this stage, not a confirmed ZIP archive.
+- The first expanded artifact predates the later extractor additions for 1.39 login schema classes. The source-extraction script now requests those additional classes, but the refreshed artifact still needs to be produced and inspected. Do not claim their tags are mapped.
+- No debug button is enabled by this research. No native patch or candidate APK was produced.
