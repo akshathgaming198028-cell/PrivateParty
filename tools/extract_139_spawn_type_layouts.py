@@ -22,6 +22,17 @@ TARGETS = (
     "AvatarProfile", "AvatarProfileData",
     "CSGetEPInfoRes", "CSGetManualCollectInfoRes", "ManualCollectInfo",
     "InventoryChangeMessage", "Item", "AwardData",
+    "UIModelLogin", "UIModelInventory", "UIModelGacha",
+    "PlatformGuestBindReq", "PlatformGuestBindRes",
+    "LoginReq", "LoginRes", "MajorLoginReq", "MajorLoginRes",
+    "AccountWallet", "SelectedItems", "GachaInfo", "GachaDesc",
+    "ExchangedAward", "CSChooseLoadoutReq", "CSChooseLoadoutRes",
+    "CSGetSelectedItemsRes", "CSChangeClothesReq", "CSChangeClothesRes",
+    "CSUnlockProfileReq", "CSUnlockProfileRes",
+    "CSGetGachaInfoRes", "CSGetGachaDescRes",
+    "CSLotteryExtraRewardReq", "CSExchangeGachaExtraRewardRes",
+    "CSGetEPInfoRes", "LoginDescRes",
+    "HttpManager", "HttpRequest",
 )
 DECL = re.compile(
     r"\b(?:class|struct|enum)\s+(" + "|".join(map(re.escape, TARGETS)) + r")\b"
