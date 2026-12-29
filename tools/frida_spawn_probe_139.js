@@ -572,9 +572,45 @@ function install() {
                 ' consume_type=' + args[3].toUInt32() +
                 ' repurchase=' + args[4].toInt32());
         });
+    attach(mod.base, 'UIModelGacha.Purchase.callback', 0x010F69E0,
+        function(args) {
+            emit('UIModelGacha.Purchase.callback',
+                'error=' + args[1].toInt32() +
+                ' response_is_null=' + args[2].isNull());
+        });
+    attach(mod.base, 'UIModelGacha.RequestGachaInfoRes.callback', 0x010F5DD0,
+        function(args) {
+            emit('UIModelGacha.RequestGachaInfoRes.callback',
+                'error=' + args[1].toInt32() +
+                ' response_is_null=' + args[2].isNull());
+        });
+    attach(mod.base, 'UIModelGacha.RequestGachaDescRes.callback', 0x010F5AF4,
+        function(args) {
+            emit('UIModelGacha.RequestGachaDescRes.callback',
+                'error=' + args[1].toInt32() +
+                ' response_is_null=' + args[2].isNull());
+        });
+    attach(mod.base, 'UIModelGacha.RequestDoGachaSpecialExchange', 0x010ECBCC,
+        function(args) {
+            emit('UIModelGacha.RequestDoGachaSpecialExchange',
+                'count=' + args[2].toUInt32());
+        });
+    attach(mod.base, 'UIModelGacha.RequestDoGachaSpecialExchange.callback', 0x010F75C4,
+        function(args) {
+            emit('UIModelGacha.RequestDoGachaSpecialExchange.callback',
+                'error=' + args[1].toInt32() +
+                ' response_is_null=' + args[2].isNull());
+        });
     attach(mod.base, 'UIModelInventory.RequestBackpack', 0x01105D8C,
         function(args) {
-            emit('UIModelInventory.RequestBackpack', 'started');
+            emit('UIModelInventory.RequestBackpack',
+                'http_option=' + args[1].toUInt32());
+        });
+    attach(mod.base, 'UIModelInventory.RequestBackpack.callback', 0x0110D250,
+        function(args) {
+            emit('UIModelInventory.RequestBackpack.callback',
+                'error=' + args[1].toInt32() +
+                ' response_is_null=' + args[2].isNull());
         });
     attach(mod.base, 'UIModelInventory.ChooseLoadOut', 0x0110AB14,
         function(args) {
@@ -587,6 +623,63 @@ function install() {
     attach(mod.base, 'UIModelCollection.RequestBackpackCollection', 0x010C9DB8,
         function(args) {
             emit('UIModelCollection.RequestBackpackCollection', 'started');
+        });
+    attach(mod.base, 'UIModelCollection.RequestBackpackCollection.callback', 0x010CC7BC,
+        function(args) {
+            emit('UIModelCollection.RequestBackpackCollection.callback',
+                'error=' + args[1].toInt32() +
+                ' response_is_null=' + args[2].isNull());
+        });
+    attach(mod.base, 'UIModelCollection.RequestChooseBanner', 0x010C8E38,
+        function(args) {
+            emit('UIModelCollection.RequestChooseBanner',
+                'banner_id=' + args[1].toUInt32());
+        });
+    attach(mod.base, 'UIModelCollection.RequestChooseBanner.callback', 0x010CCEB0,
+        function(args) {
+            emit('UIModelCollection.RequestChooseBanner.callback',
+                'error=' + args[1].toInt32() +
+                ' response_is_null=' + args[2].isNull());
+        });
+    attach(mod.base, 'UIModelCollection.RequestChooseHeadPic', 0x010C9594,
+        function(args) {
+            emit('UIModelCollection.RequestChooseHeadPic',
+                'headpic_id=' + args[1].toUInt32());
+        });
+    attach(mod.base, 'UIModelCollection.RequestChooseHeadPic.callback', 0x010CDD50,
+        function(args) {
+            emit('UIModelCollection.RequestChooseHeadPic.callback',
+                'error=' + args[1].toInt32() +
+                ' response_is_null=' + args[2].isNull());
+        });
+    attach(mod.base, 'UIModelCollection.RequestChooseEmote', 0x010C98F0,
+        function(args) {
+            emit('UIModelCollection.RequestChooseEmote',
+                'slot=' + args[1].toUInt32() +
+                ' emote_id=' + args[2].toUInt32());
+        });
+    attach(mod.base, 'UIModelCollection.RequestChooseEmote.callback', 0x010CD610,
+        function(args) {
+            emit('UIModelCollection.RequestChooseEmote.callback',
+                'error=' + args[1].toInt32() +
+                ' response_is_null=' + args[2].isNull());
+        });
+    attach(mod.base, 'UIModelCollection.RequestChooseSlots', 0x010CA1D4,
+        function(args) {
+            emit('UIModelCollection.RequestChooseSlots',
+                'previous_item=' + args[1].toUInt32() +
+                ' item_id=' + args[2].toUInt32());
+        });
+    attach(mod.base, 'UIModelCollection.RequestChooseSlots.callback', 0x010CE4C4,
+        function(args) {
+            emit('UIModelCollection.RequestChooseSlots.callback',
+                'error=' + args[1].toInt32() +
+                ' response_is_null=' + args[2].isNull());
+        });
+    attach(mod.base, 'UIModelCollection.RequestChooseShow', 0x010CAA48,
+        function(args) {
+            emit('UIModelCollection.RequestChooseShow',
+                'show_item_id=' + args[1].toUInt32());
         });
     attach(mod.base, 'UIModelLogin.CreateLoginReqInfoData', 0x00F55D64,
         function(args) {
