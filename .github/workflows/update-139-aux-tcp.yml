@@ -17,6 +17,7 @@ on:
       - "tools/validate_139_tcp_schedule.py"
       - "tools/correlate_139_matchmaking.py"
       - "docs/server/matchmaking_protocol.py"
+      - "docs/server/mode_routing.py"
   workflow_dispatch:
 
 permissions:
@@ -87,6 +88,7 @@ jobs:
             --mode-streams-data build/mode_streams_data.py \
             --mode-tcp-schedule-data build/mode_tcp_schedule_data.py \
             --matchmaking-protocol docs/server/matchmaking_protocol.py \
+            --mode-routing docs/server/mode_routing.py \
             --output candidate-unsigned.apk
           sha256sum input/Barbosa139-srv.apk candidate-unsigned.apk
 
