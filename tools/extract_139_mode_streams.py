@@ -8,6 +8,7 @@ from extract_139_udp_stream import extract, extract_direct_pve
 MODES = {
     "classic_br": {
         "capture": "br phuss.pcap",
+        "flow_type": "pvp_waiting_island",
         "map_id": 1, "game_mode": 1, "match_mode": 1,
     },
     "clash_squad": {
