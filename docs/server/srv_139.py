@@ -696,9 +696,9 @@ def parse_main_tcp_buffer(buf):
         if buf[0] == 2:
             if len(buf) < 2:
                 break
-            if buf[:2] != b'\\x02\\x01':
+            if buf[:2] != b'\x02\x01':
                 raise ValueError('unknown main TCP control frame: %s' % buf[:2].hex())
-            events.append(('keepalive', b'\\x02'))
+            events.append(('keepalive', b'\x02'))
             buf = buf[2:]
             continue
         if len(buf) < 6:
@@ -735,7 +735,7 @@ def tcp_conn(conn):
                         reply = bytes.fromhex(h)
                         # The one-byte 02 replies belong to individual 0201
                         # keepalives and are now generated when each arrives.
-                        if reply == b'\\x02':
+                        if reply == b'\x02':
                             continue
                         conn.sendall(reply)
                     idx += 1
