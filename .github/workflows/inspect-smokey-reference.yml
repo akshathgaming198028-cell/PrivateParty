@@ -39,7 +39,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p build/reference
-          python3 tools/inspect_smokey_reference.py --input reference --output build/reference/archive_inventory.json --hits build/reference/debug_string_hits.json\n          python3 tools/extract_reference_source.py --input reference --output build/reference/selected_source_extracts.json
+          python3 tools/inspect_smokey_reference.py --input reference --output build/reference/archive_inventory.json --hits build/reference/debug_string_hits.json
+          python3 tools/extract_reference_source.py --input reference --output build/reference/selected_source_extracts.json
           for apk in reference/Smokey.2022.*.apk; do
             echo "===== $apk ====="
             aapt dump badging "$apk" | grep -E "^(package:|sdkVersion:|targetSdkVersion:|native-code:)" || true
