@@ -312,3 +312,6 @@ Additional confirmation: generated 1.39 type layout resolves `GameConfig.LocalCo
 
 
 Settings type layout now confirms `UISettingView.DebugInfoTab` is a GameObject at 0x158, `DegbugInfoButton` is a UIToggleButton at 0x15C, and `UISettingController.m_debuginfoController` is a `UIDebugInfoController` field at 0x68. The debug page is integrated into the regular settings controller. Full ARM call/visibility analysis is pending.
+
+
+Latest server tests: run 352 `52636815397` passed 40 tests, including real HTTP handler route checks for `/MajorLogin` (local server_url) and `/GetLoginData` (local TCP endpoints 10701/10702). The signed candidate's runtime code is unchanged from this tested source; the new test addition only expands regression coverage.
