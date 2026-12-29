@@ -113,12 +113,20 @@ def parse_matchmaking_success(frame: bytes):
                     if field == 4 and wire == 2]
     if len(token_values) != 1:
         raise ValueError("expected exactly one opaque token field")
+    if any(metadata[number] is None for number in (6, 7, 8)):
+        raise ValueError("notification is missing verified mode metadata fields 6-8")
+    mode_metadata = {
+        "map_id": metadata[6],
+        "game_mode": metadata[7],
+        "match_mode": metadata[8],
+    }
     return {
         "command": frame[0],
         "region": frame[1],
         "endpoint": endpoint,
         "secret": secret,
         "metadata_fields": metadata,
+        "mode_metadata": mode_metadata,
         "opaque_token_length": len(token_values[0]),
         "outer_fields": outer,
     }
