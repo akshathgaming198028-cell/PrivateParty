@@ -3,7 +3,7 @@
 from __future__ import annotations
 import argparse, ast, json, pprint, zipfile
 from pathlib import Path
-from extract_139_udp_stream import extract
+from extract_139_udp_stream import extract, extract_direct_pve
 
 MODES = {
     "classic_br": {
@@ -12,7 +12,13 @@ MODES = {
     },
     "clash_squad": {
         "capture": "clash squad.pcap",
+        "flow_type": "pvp_waiting_island",
         "map_id": 1, "game_mode": 15, "match_mode": 1,
+    },
+    "zombie_pve": {
+        "capture": "zbi.pcap",
+        "flow_type": "direct_pve",
+        "map_id": 6, "game_mode": 101, "match_mode": 1,
     },
 }
 
@@ -33,10 +39,26 @@ def build(pcap_zip:Path):
         for mode,meta in MODES.items():
             member=next((n for n in archive.namelist() if n.endswith(meta["capture"])),None)
             if not member: raise ValueError("capture missing: "+meta["capture"])
-            source,summary=extract(archive.read(member))
+            capture_bytes=archive.read(member)
+            if meta["flow_type"] == "direct_pve":
+                source,summary=extract_direct_pve(capture_bytes)
+                values={}
+                tree=ast.parse(source)
+                values={node.targets[0].id:ast.literal_eval(node.value)
+                        for node in tree.body
+                        if isinstance(node,ast.Assign) and len(node.targets)==1
+                        and isinstance(node.targets[0],ast.Name)}
+                required={"DIRECT_WELCOME_HEX","DIRECT_STREAM_B64",
+                          "DIRECT_STREAM_COUNT","DIRECT_STREAM_DURATION_MS"}
+                missing=required-values.keys()
+                if missing: raise ValueError("direct PvE module missing "+", ".join(sorted(missing)))
+                stream_data={key:values[key] for key in sorted(required)}
+            else:
+                source,summary=extract(capture_bytes)
+                stream_data=constants_from_module(source)
             row={k:v for k,v in meta.items() if k!="capture"}
             row["capture"]=meta["capture"]
-            row.update(constants_from_module(source))
+            row.update(stream_data)
             row["summary"]=summary
             result[mode]=row
     return result
