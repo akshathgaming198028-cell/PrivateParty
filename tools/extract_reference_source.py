@@ -59,6 +59,12 @@ DEBUG_FILES = [
     "il2cpp Studio Export 1.39/Assembly-CSharp/csharp/proto/CSGetBackpackReq.cs",
     "il2cpp Studio Export 1.39/Assembly-CSharp/csharp/proto/CSSelectProfileReq.cs",
     "il2cpp Studio Export 1.39/Assembly-CSharp/csharp/proto/MajorLoginRes.cs",
+    "il2cpp Studio Export 1.39/Assembly-CSharp/csharp/proto/LoginReq.cs",
+    "il2cpp Studio Export 1.39/Assembly-CSharp/csharp/proto/LoginRes.cs",
+    "il2cpp Studio Export 1.39/Assembly-CSharp/csharp/proto/LoginDescRes.cs",
+    "il2cpp Studio Export 1.39/Assembly-CSharp/csharp/proto/LoginProfileRes.cs",
+    "il2cpp Studio Export 1.39/Assembly-CSharp/csharp/proto/PlatformRegisterReq.cs",
+    "il2cpp Studio Export 1.39/Assembly-CSharp/csharp/proto/PlatformRegisterRes.cs",
     "il2cpp Studio Export 1.39/Assembly-CSharp/il/tcp/MatchmakingStartReq.il",
     "il2cpp Studio Export 1.39/Assembly-CSharp/il/tcp/MatchmakingSussNtf.il",
 ]
