@@ -195,6 +195,7 @@ def rewrite_tcp_reply_server_addr(reply_hex):
 CONV = json.loads(zlib.decompress(base64.b64decode(TCP_CONV_B64)).decode())
 PENDING_MATCH_MODE_BY_IP = {}
 PENDING_MATCH_MODE_LOCK = threading.Lock()
+UDP_HELLO_COUNTS_BY_IP = {}
 
 
 def send_mode_tcp_schedule(conn, schedule, start_time, stop_event, send_lock):
@@ -464,25 +465,116 @@ def decode_capture_stream(encoded, expected_count=None):
     return stream
 
 
-try:
-    from udp_capture_data import (
-        WAIT_WELCOME_HEX, BATTLE_WELCOME_HEX,
-        WAIT_STREAM_B64, BATTLE_STREAM_B64,
-        WAIT_STREAM_COUNT, BATTLE_STREAM_COUNT,
-    )
-    UDP_WAIT_WELCOME = bytes.fromhex(WAIT_WELCOME_HEX)
-    UDP_BATTLE_WELCOME = bytes.fromhex(BATTLE_WELCOME_HEX)
-    UDP_WAIT_STREAM = decode_capture_stream(WAIT_STREAM_B64, WAIT_STREAM_COUNT)
-    UDP_BATTLE_STREAM = decode_capture_stream(BATTLE_STREAM_B64, BATTLE_STREAM_COUNT)
-    log('loaded captured UDP streams: waiting=%d packets, battle=%d packets' % (
-        len(UDP_WAIT_STREAM), len(UDP_BATTLE_STREAM)
-    ))
-except Exception as _udp_capture_error:
-    UDP_WAIT_WELCOME = UDP_WELCOME
-    UDP_BATTLE_WELCOME = UDP_WELCOME
-    UDP_WAIT_STREAM = []
-    UDP_BATTLE_STREAM = []
-    log('captured UDP streams unavailable: %s' % _udp_capture_error)
+def load_mode_udp_streams():
+    loaded = {}
+    try:
+        from mode_streams_data import MODE_STREAMS
+        for mode_name, row in MODE_STREAMS.items():
+            flow_type = row['flow_type']
+            if flow_type == 'pvp_waiting_island':
+                loaded[row['game_mode']] = {
+                    'mode_name': mode_name,
+                    'flow_type': flow_type,
+                    'wait_welcome': bytes.fromhex(row['WAIT_WELCOME_HEX']),
+                    'battle_welcome': bytes.fromhex(row['BATTLE_WELCOME_HEX']),
+                    'wait_stream': decode_capture_stream(
+                        row['WAIT_STREAM_B64'], row['WAIT_STREAM_COUNT']),
+                    'battle_stream': decode_capture_stream(
+                        row['BATTLE_STREAM_B64'], row['BATTLE_STREAM_COUNT']),
+                }
+            elif flow_type == 'direct_pve':
+                loaded[row['game_mode']] = {
+                    'mode_name': mode_name,
+                    'flow_type': flow_type,
+                    'direct_welcome': bytes.fromhex(row['DIRECT_WELCOME_HEX']),
+                    'direct_stream': decode_capture_stream(
+                        row['DIRECT_STREAM_B64'], row['DIRECT_STREAM_COUNT']),
+                }
+            else:
+                raise ValueError('unsupported mode flow_type %r' % flow_type)
+        if loaded:
+            log('loaded mode-indexed UDP streams: %s' % sorted(loaded))
+            return loaded
+    except Exception as exc:
+        log('mode-indexed UDP streams unavailable: %s' % exc)
+
+    # Compatibility fallback for an older embedded build: Classic BR only.
+    try:
+        from udp_capture_data import (
+            WAIT_WELCOME_HEX, BATTLE_WELCOME_HEX,
+            WAIT_STREAM_B64, BATTLE_STREAM_B64,
+            WAIT_STREAM_COUNT, BATTLE_STREAM_COUNT,
+        )
+        loaded[1] = {
+            'mode_name': 'classic_br',
+            'flow_type': 'pvp_waiting_island',
+            'wait_welcome': bytes.fromhex(WAIT_WELCOME_HEX),
+            'battle_welcome': bytes.fromhex(BATTLE_WELCOME_HEX),
+            'wait_stream': decode_capture_stream(WAIT_STREAM_B64, WAIT_STREAM_COUNT),
+            'battle_stream': decode_capture_stream(BATTLE_STREAM_B64, BATTLE_STREAM_COUNT),
+        }
+        log('loaded legacy Classic BR UDP streams')
+    except Exception as exc:
+        log('captured UDP streams unavailable: %s' % exc)
+    return loaded
+
+
+MODE_UDP_STREAMS_BY_GAME_MODE = load_mode_udp_streams()
+_classic_udp = MODE_UDP_STREAMS_BY_GAME_MODE.get(1, {})
+UDP_WAIT_WELCOME = _classic_udp.get('wait_welcome', UDP_WELCOME)
+UDP_BATTLE_WELCOME = _classic_udp.get('battle_welcome', UDP_WELCOME)
+UDP_WAIT_STREAM = _classic_udp.get('wait_stream', [])
+UDP_BATTLE_STREAM = _classic_udp.get('battle_stream', [])
+
+
+def next_udp_stage(mode_data, client_ip):
+    """Choose a stage from the selected mode, not from UDP packet size."""
+    if mode_data['flow_type'] == 'direct_pve':
+        return 'direct_pve'
+    with PENDING_MATCH_MODE_LOCK:
+        count = UDP_HELLO_COUNTS_BY_IP.get(client_ip, 0)
+        UDP_HELLO_COUNTS_BY_IP[client_ip] = count + 1
+    return 'waiting' if count == 0 else 'battle'
+
+
+def make_udp_session(addr, mode_value):
+    mode_data = MODE_UDP_STREAMS_BY_GAME_MODE.get(mode_value)
+    if mode_data is None:
+        return None
+    stage = next_udp_stage(mode_data, addr[0])
+    if mode_data['flow_type'] == 'direct_pve':
+        welcome = mode_data['direct_welcome']
+        stream = mode_data['direct_stream']
+        label = 'direct-pve'
+        expected_cmd100_bytes = 868
+    elif stage == 'waiting':
+        welcome = mode_data['wait_welcome']
+        stream = mode_data['wait_stream']
+        label = 'waiting-island'
+        expected_cmd100_bytes = 780
+    else:
+        welcome = mode_data['battle_welcome']
+        stream = mode_data['battle_stream']
+        label = 'battle'
+        expected_cmd100_bytes = 868
+    return {
+        'addr': addr,
+        'mode_value': mode_value,
+        'mode_name': mode_data['mode_name'],
+        'flow_type': mode_data['flow_type'],
+        'stage': stage,
+        'welcome': welcome,
+        'stream': stream,
+        'label': label,
+        'expected_cmd100_bytes': expected_cmd100_bytes,
+        'started': False,
+        'stream_done': False,
+        'stop': False,
+        'pending': {},
+        'lock': threading.Lock(),
+    }
+
+
 
 
 def _udp_replay_header(packet):
@@ -793,6 +885,7 @@ def tcp_conn(conn):
                     if schedule:
                         with PENDING_MATCH_MODE_LOCK:
                             PENDING_MATCH_MODE_BY_IP[client_ip] = mode_value
+                            UDP_HELLO_COUNTS_BY_IP[client_ip] = 0
                         schedule_start = time.monotonic()
                         schedule_thread = threading.Thread(
                             target=send_mode_tcp_schedule,
