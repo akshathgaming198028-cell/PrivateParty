@@ -6,6 +6,13 @@ import json
 from pathlib import Path
 import sys
 
+LOTTERY_TYPE_NAMES = {
+    0: "Type_NORMAL",
+    1: "Type_TURNTABLE",
+    2: "Type_ULTRAMATE",
+    3: "Type_LEGENDARY",
+}
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "docs" / "server"))
 from matchmaking_protocol import parse_fields
 
@@ -36,7 +43,16 @@ def summarize_gacha_desc(body):
                         "wire": 2,
                         "field_numbers": sorted({f for f, _, _ in nested_type}),
                         "varints": {str(f): v for f, w, v in nested_type if w == 0},
-                        "lottery_type": first_varint(nested_type, 45),
+                        "lottery_type": (
+                            first_varint(nested_type, 45)
+                            if first_varint(nested_type, 45) is not None else 0
+                        ),
+                        "lottery_type_name": LOTTERY_TYPE_NAMES.get(
+                            first_varint(nested_type, 45)
+                            if first_varint(nested_type, 45) is not None else 0,
+                            "unknown",
+                        ),
+                        "lottery_type_field_present": first_varint(nested_type, 45) is not None,
                         "forge_tab_id": first_varint(nested_type, 46),
                     }
                 except Exception:
