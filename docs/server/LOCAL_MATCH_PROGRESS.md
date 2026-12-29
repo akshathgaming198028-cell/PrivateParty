@@ -1044,3 +1044,19 @@ A further metadata check found that `QWiJtu0081D` in the `Player.CreatePlayer` s
 ### Camera-controller attachment correlation added
 
 The 1.39 metadata identifies `CameraControllerBase` as the owner of the actual Unity `Camera` reference (`Camera` field at `0x0C`), with `get_Camera` at `0x017A8514` and `set_Camera` at `0x017CFC64`. The probe now follows the chain `Player -> Player.get_FollowCamera -> FollowCamera -> CameraControllerBase.get_Camera/set_Camera`. It correlates pointers in memory only for the duration of the trace and reports counts, not account/player IDs. The aggregate verdict now distinguishes a returned Player object from one whose FollowCamera controller actually has a non-null Camera assigned. That is a stronger local-avatar/camera-readiness signal than Player object creation alone, while final local-vs-remote semantics still await the expanded Player factory/manager metadata pass.
+
+
+### Local-versus-remote player discriminator found
+
+The expanded exact 1.39 method report surfaced the decisive discriminator methods:
+- `Player.IsLocalPlayer()` at `0x008D5020` returns a bool for a concrete Player object.
+- `Player.IsLocalPlayer(UInt64, QWiJtu0081D)` at `0x008E6AAC` returns a bool using the same two identity-typed inputs present in `Player.CreatePlayer`'s signature.
+
+The Frida probe now hooks both methods without logging either identity value. It correlates the static overload's result to an in-progress `Player.CreatePlayer` call on the same thread, and maps the instance method's result to the returned Player pointer. The one-line event `WAITING_ISLAND_PLAYER_CREATE_VERDICT` now has definitive local/remote-aware outcomes:
+- `LOCAL_PLAYER_CREATED`: at least one returned Player object is positively classified local.
+- `ONLY_REMOTE_PLAYERS_CREATED`: Player objects were created, but every classified object is remote.
+- `ONLY_NULL_RETURNS`: factory calls occurred but all returned null.
+- `NO_CREATE_CALL`: the factory was never called during the 50-second post-match-found window.
+- `PLAYER_OBJECTS_RETURNED_LOCALITY_UNKNOWN`: objects were returned but the local/remote discriminator did not run for them; treat this as incomplete evidence, not success.
+
+The same event reports whether the local object has a FollowCamera controller with an actual non-null Unity Camera assigned. This now answers the user's requested created-vs-not-created question in one BR run, and distinguishes a missing local spawn from a remote-only entity stream. The exact metadata and probe syntax are validated in CI; a device trace is still required to produce the actual verdict.
