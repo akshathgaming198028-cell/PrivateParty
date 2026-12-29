@@ -7,7 +7,7 @@ import json
 import re
 import sys
 
-PATTERN = re.compile(r"Offline|SwitchToOffline|UIModelLogin|GuestLogin|Login|VersionCheck|HotUpdate|Hotupdater|Bugly|Guest", re.I)
+PATTERN = re.compile(r"Offline|SwitchToOffline|UIModelLogin|GuestLogin|Login|VersionCheck|HotUpdate|Hotupdater|Bugly|Guest|PlayerSpawnRegion|PlayerSpawnPoint|WaitingResponseHandler|LobbyGameCutScene|LobbyFogSetting|RoomStateNtf|RoomPlayerInfo|PlayerNetwork|SetIsInWaitingRoom|SyncStateWithServer|UpdateKinematics|ReviveInitMotionState|PlayerRoundSpawnPoints", re.I)
 
 
 def main(src, dst):
