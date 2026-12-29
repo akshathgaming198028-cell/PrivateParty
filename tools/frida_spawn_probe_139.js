@@ -32,6 +32,10 @@ let kinematicsUpdateCalls = 0;
 let playerCameraFieldState = 'unknown';
 let lastPlayerObject = ptr(0);
 let followCameraGetterCalls = 0;
+let cameraControllerGetterCalls = 0;
+let cameraControllerSetterCalls = 0;
+let followCameraPointerByPlayer = Object.create(null);
+let cameraByController = Object.create(null);
 let playerCreateFlagTrueCalls = 0;
 let playerCreateFlagFalseCalls = 0;
 let playerNetworkCtorInsideCreateCalls = 0;
@@ -260,6 +264,10 @@ function install() {
                 playerCreateFlagFalseCalls = 0;
                 playerNetworkCtorInsideCreateCalls = 0;
                 followCameraGetterCalls = 0;
+                cameraControllerGetterCalls = 0;
+                cameraControllerSetterCalls = 0;
+                followCameraPointerByPlayer = Object.create(null);
+                cameraByController = Object.create(null);
                 Object.keys(activeCreateDepth).forEach(function(key) {
                     delete activeCreateDepth[key];
                 });
@@ -294,6 +302,7 @@ function install() {
                     let characterControllerObjects = 0;
                     let followCameraFieldObjects = 0;
                     let followCameraGetterObjects = 0;
+                    let followCameraWithCameraObjects = 0;
                     Object.keys(createdPlayerObjects).forEach(function(key) {
                         try {
                             const player = createdPlayerObjects[key];
@@ -301,6 +310,10 @@ function install() {
                             if (!player.add(0x68).readPointer().isNull()) characterControllerObjects++;
                             if (!player.add(0xD8).readPointer().isNull()) followCameraFieldObjects++;
                             if (followCameraGetterNonNullByPlayer[key]) followCameraGetterObjects++;
+                            const followCameraPointer = followCameraPointerByPlayer[key];
+                            if (followCameraPointer && cameraByController[followCameraPointer]) {
+                                followCameraWithCameraObjects++;
+                            }
                         } catch (e) {}
                     });
                     emit('WAITING_ISLAND_PLAYER_CREATE_VERDICT',
@@ -321,7 +334,10 @@ function install() {
                         ' character_controller_objects=' + characterControllerObjects +
                         ' follow_camera_field_objects=' + followCameraFieldObjects +
                         ' follow_camera_getter_objects=' + followCameraGetterObjects +
+                        ' follow_camera_with_camera_objects=' + followCameraWithCameraObjects +
                         ' follow_camera_getter_calls=' + followCameraGetterCalls +
+                        ' camera_controller_getter_calls=' + cameraControllerGetterCalls +
+                        ' camera_controller_setter_calls=' + cameraControllerSetterCalls +
                         ' observation_ms=50000');
                 }, 50000);
             }
@@ -641,11 +657,36 @@ function install() {
         }, function(retval) {
             followCameraGetterCalls++;
             followCameraGetterNonNullByPlayer[this.player.toString()] = !retval.isNull();
+            if (!retval.isNull()) followCameraPointerByPlayer[this.player.toString()] = retval.toString();
             if (followCameraGetterCalls <= 8) {
                 emit('Player.get_FollowCamera',
                     'player=' + this.player +
                     ' returned_null=' + retval.isNull() +
                     ' camera=' + retval);
+            }
+        });
+    attach(mod.base, 'CameraControllerBase.get_Camera', 0x017A8514,
+        function(args) {
+            this.controller = args[0].toString();
+        }, function(retval) {
+            cameraControllerGetterCalls++;
+            cameraByController[this.controller] = !retval.isNull();
+            if (cameraControllerGetterCalls <= 12) {
+                emit('CameraControllerBase.get_Camera',
+                    'controller=' + this.controller +
+                    ' returned_null=' + retval.isNull() +
+                    ' camera=' + retval);
+            }
+        });
+    attach(mod.base, 'CameraControllerBase.set_Camera', 0x017CFC64,
+        function(args) {
+            cameraControllerSetterCalls++;
+            this.controller = args[0].toString();
+            cameraByController[this.controller] = !args[1].isNull();
+            if (cameraControllerSetterCalls <= 12) {
+                emit('CameraControllerBase.set_Camera',
+                    'controller=' + this.controller +
+                    ' camera_is_null=' + args[1].isNull());
             }
         });
     attach(mod.base, 'PlayerNetwork.ctor', 0x009514B8,
