@@ -215,3 +215,15 @@ The native disassembly helper `tools/disassemble_139_methods.py` now includes th
 - Run `52632588257`: native 1.39 method-resolution workflow with added debug UI targets; exact native library/metadata download and .NET setup completed, Il2CppInspector build was in progress.
 
 No new login-tag report or debug disassembly artifact is available yet. Recheck both runs before interpreting results. Latest detailed ledger update: `LOCAL_MATCH_PROGRESS.md` → “CI jobs started for the expanded login and debug work”.
+
+
+## Latest completed investigations — 2026-12-30
+
+The two previously active CI runs are now complete and artifacts have been inspected:
+
+- Run `52632505628`, artifact `18191786584`: expanded 1.39 login/registration C# + IL extraction succeeded. The export confirms field/property names, including `MajorLoginRes.server_url`, but its generated C#/IL is obfuscated/stubbed and does **not** expose reliable ProtoMember tags or wire types. Do not infer tags from property order.
+- Run `52632588257`, artifact `18191469983`: Il2CppInspector parsed the ARM32 ELF and metadata v23 and resolved 1.39 debug method names/RVAs. But the generated disassembly at target addresses is implausible and direct-caller results are empty; method resolution is not proof of valid disassembly. Confirm binary identity, Thumb state, and ELF address mapping before patching.
+
+Useful details are in LOCAL_MATCH_PROGRESS.md → “Expanded login extraction and native debug analysis results”.
+
+**Not finished:** guest login → Start Game → real lobby is still unresolved; visible debug button is not proven enabled; login protobuf field tags are still unmapped; no clean installable candidate or device-verified gameplay build exists. Continue with the post-`/MajorLogin` destination/transport trace first, and separately repair/validate native address decoding before any debug UI patch. No install yet.
