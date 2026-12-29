@@ -79,7 +79,7 @@ The Research PCAPs contain mode-specific MatchmakingSussNtf values:
 | cs phuss.pcap / myeh booyah cs.pcap | 1 | 15 | 15 | Ongoing match traffic |
 | zbi.pcap | 6 | 101 | 1 | Battle-stage session |
 
-The same 16-byte TEA secret was observed across these captures. This gives us usable mode metadata and further stream references. The current generated module still embeds only the SENT BR waiting/battle pair; CS and Zombie stream selection and mode-specific TCP matchmaking responses are the next implementation phase. Ranked BR and the second BR map still need their own verified mode/map captures or a validated dynamic implementation.
+The same 16-byte TEA secret was observed across these captures. This gives us usable mode metadata and further stream references. The UDP listener assigns successive new client ports alternating waiting and battle stages, so a second connection can enter battle and a later fresh match can return to waiting. Existing ports retain their session state. This is a basic single-client lifecycle heuristic; simultaneous independent clients sharing one source IP still need explicit match/session identifiers.\n\nThe current generated module still embeds only the SENT BR waiting/battle pair; CS and Zombie stream selection and mode-specific TCP matchmaking responses are the next implementation phase. Ranked BR and the second BR map still need their own verified mode/map captures or a validated dynamic implementation.
 
 ## Remaining implementation gates
 
