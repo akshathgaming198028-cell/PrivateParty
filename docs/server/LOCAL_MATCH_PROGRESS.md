@@ -1679,3 +1679,6 @@ The probe also records only list counts and result flags from `CSGetGachaInfoRes
 - The latest gacha catalog analyzer succeeded (run `52609021120`).
 - Protocol tests passed on commit `642f33e37832c6b7ded5bcb49fbd51d9412a6d8e` (run `52608643735`) and earlier commits; the latest probe commit's protocol run `52609019032` was still running at this note.
 - No candidate has been physically installed. The signed candidate artifact `18179643312` is still a CI artifact only; no guest login, menu modes, incubator spin, billboard display, player spawn or match flow is device-verified.
+
+
+The runtime probe also contains a protobuf-net metadata observer: it correlates `MonoType.get_FullName` with `ValueMember.SetName` and records only `type/property/tag` triples for an allowlist of relevant fields. The allowlist now covers guest registration, LoginRes/profile, backpack/inventory, GachaInfo/GachaDesc/GachaShowItem/ExchangedAward and GameOpeningInfoRes/GameOpeningInfoDesc. The generic `HttpManager.RequestPost<T>` hook records command name and request/response serializer-type flags. No serialized values, request bodies, tokens or player names are captured. This runtime evidence should settle field-tag and route questions that static type layouts alone cannot.
