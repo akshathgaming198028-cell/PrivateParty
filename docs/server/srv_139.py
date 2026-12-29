@@ -795,16 +795,28 @@ def aux_tcp_serve():
         log('AUX TCP server failed: ' + traceback.format_exc())
 
 
+_START_LOCK = threading.Lock()
+_START_ATTEMPTED = False
+_HTTP_SERVER = None
+
+
 def start(*args, **kwargs):
-    log('start() called, args=%d' % len(args))
-    try:
-        srv = http.server.ThreadingHTTPServer(('127.0.0.1', 8088), H)
-        threading.Thread(target=srv.serve_forever, daemon=True).start()
-        log('HTTP listening 127.0.0.1:8088')
-    except Exception:
-        log('HTTP server failed: ' + traceback.format_exc())
-        srv = None
-    threading.Thread(target=tcp_serve, daemon=True).start()
-    threading.Thread(target=aux_tcp_serve, daemon=True).start()
-    threading.Thread(target=udp_serve, daemon=True).start()
-    return srv
+    """Start the embedded listeners once per imported module instance."""
+    global _START_ATTEMPTED, _HTTP_SERVER
+    with _START_LOCK:
+        if _START_ATTEMPTED:
+            log('start() ignored: local services already started in this module')
+            return _HTTP_SERVER
+        _START_ATTEMPTED = True
+        log('start() called, args=%d' % len(args))
+        try:
+            _HTTP_SERVER = http.server.ThreadingHTTPServer(('127.0.0.1', 8088), H)
+            threading.Thread(target=_HTTP_SERVER.serve_forever, daemon=True).start()
+            log('HTTP listening 127.0.0.1:8088')
+        except Exception:
+            log('HTTP server failed: ' + traceback.format_exc())
+            _HTTP_SERVER = None
+        threading.Thread(target=tcp_serve, daemon=True).start()
+        threading.Thread(target=aux_tcp_serve, daemon=True).start()
+        threading.Thread(target=udp_serve, daemon=True).start()
+        return _HTTP_SERVER
