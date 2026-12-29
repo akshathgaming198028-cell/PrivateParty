@@ -93,6 +93,30 @@ The same 16-byte TEA secret was observed across these captures. This gives us us
 The old waiting-island failure remains a regression test, not the project scope. The overall target remains the full offline game restoration on the Barbosa build: preserve working systems, modify what is necessary, integrate local services, and restore playable modes/maps without rebuilding the original client from scratch.
 
 
+## Mode flow clarification — 2026-12-29
+
+The user confirmed the intended gameplay flow and this distinction governs all further capture analysis:
+
+### Full-match PvP modes
+Classic, Ranked, Clash Squad, and any other full-match PvP modes use the Waiting Island PvP scene:
+1. Select/start the mode from the main screen.
+2. Matchmaking succeeds.
+3. Enter the Waiting Island PvP scene; players can move around while waiting.
+4. Countdown completes and the plane transition begins.
+5. Play the full match.
+6. Win/lose/Booyah result screen, then return to the main screen.
+
+The scene name is believed to be "Waiting Island PvP"; verify the exact internal scene identifier from client assets/logs if needed.
+
+### Zombie PvE / Death Uprising
+Zombie mode is a separate wave-based PvE experience:
+1. Start from the main screen directly into PvE gameplay.
+2. Fight successive enemy waves.
+3. Fight the final boss (Butcher or Mr V).
+4. Finish the PvE session and return through its own result/exit flow.
+
+Zombie PvE does **not** enter Waiting Island PvP and must not be required to provide the 780-byte waiting-stage request. The 868-byte cmd=100 request in `zbi.pcap` is therefore evidence for a direct PvE stage, not an incomplete PvP pair. Its precise session-start/exit semantics and mode metadata still need validation before runtime integration.
+
 ## Additional capture extraction results — 2026-12-29
 
 The PCAP inventory and multi-capture extractor now validate the following:
@@ -105,9 +129,26 @@ The PCAP inventory and multi-capture extractor now validate the following:
 
 - All three captures pass the extractor's HELLO/WELCOME CRC checks and required waiting/battle command checks.
 - A generated `MODE_STREAMS` module now contains separate Classic BR and Clash Squad waiting/battle streams. It is currently a CI artifact, not yet embedded in the APK or selected by the running server.
-- `zbi.pcap` has an 868-byte battle-stage request but no 780-byte waiting-stage request, so it is not yet a complete standalone Zombie mode pair.
+- `zbi.pcap` has an 868-byte direct PvE-stage request and no 780-byte Waiting Island PvP request. This is expected: Zombie PvE skips Waiting Island PvP entirely. Treat it as a separate direct-start PvE flow, not an incomplete PvP pair.
 - `cs phuss.pcap` and `myeh booyah cs.pcap` contain ongoing Clash Squad traffic but no 780/868 cmd100 pair.
 - The encrypted cmd100 payload decrypts successfully with the known 1.39 TEA key, but its outer envelope is not a plain protobuf message. It contains opaque token material, so the inventory intentionally reports only bounded structural diagnostics and does not print token contents.
 - The bundled TCP replay contains a BR matchmaking request and a MatchmakingSussNtf response. The response's nested fields 6, 7 and 8 carry the captured map/game/match values. A corresponding CS matchmaking request/reply pair has not yet been isolated, so mode selection must not be guessed from the BR-only conversation.
 
-The next implementation gate is to identify the actual mode-selection request path and its field mapping, then connect that verified mode choice to the generated `MODE_STREAMS` data. Until then the embedded APK remains the single-capture BR implementation.
+The next implementation gate is to identify the actual mode-selection request path and its field mapping, then connect verified PvP mode choices to their Waiting Island PvP + battle streams. Zombie PvE must be modeled as a separate direct-start flow with no Waiting Island PvP stage. Until runtime selection is integrated, the embedded APK remains the single-capture BR implementation.
+
+
+## Next work queue — clarified 2026-12-29
+
+1. Preserve the current BR runtime behavior while building a mode-aware session model.
+2. Identify how the client selects Classic/Ranked/Clash Squad before the PvP matchmaking-success response; only use observed request fields and captured response variants.
+3. Extend the generated data schema so PvP modes have `waiting` + `battle` streams, while Zombie PvE has its own direct-start stream and no waiting-island slot.
+4. Inspect `zbi.pcap` for its complete direct-start handshake, 868-byte cmd=100 context, server WELCOME, battle stream start/end, and boss/result transition evidence. Do not assume the stream is interchangeable with a PvP battle stream.
+5. Validate exact Zombie mode/map metadata from capture or client protocol evidence; do not infer it solely from the filename.
+6. Add automated tests for mode schema validation: PvP requires waiting+battle; Zombie PvE requires direct-start+battle and explicitly forbids a PvP waiting stage.
+7. Only after these checks, wire mode routing into `srv_139.py`, rebuild/sign the existing integrated APK, and then request a Pad 6 test.
+
+## Status labels
+
+- **Implemented**: code is present in the repository.
+- **CI-verified**: the relevant GitHub Actions workflow completed successfully.
+- **Device-verified**: the behavior was observed working on the Xiaomi Pad 6. No new multi-mode behavior is device-verified yet.
