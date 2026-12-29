@@ -592,9 +592,9 @@ def udp_serve():
                                 'lock': threading.Lock(),
                             }
                             sessions[addr] = session
-                        has_token = b'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9' in payload
-                        log('UDP cmd=100 decrypted_len=%d token_present=%s packet_len=%d' % (
-                            len(payload), has_token, len(data)
+                        # Never inspect or log authentication material from captured payloads.
+                        log('UDP cmd=100 decrypted_len=%d packet_len=%d' % (
+                            len(payload), len(data)
                         ))
                         if not session['started']:
                             if len(data) == 780:
