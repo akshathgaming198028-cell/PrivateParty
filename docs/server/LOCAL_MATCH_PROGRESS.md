@@ -2305,3 +2305,8 @@ Generated type layout for 1.39 now confirms:
 - `UIDebugInfoController` inherits `UIBaseController`, whose generic `OpenChildController<T>` method is available.
 
 This confirms the debug page is a child controller owned by the normal settings controller, not an unrelated standalone UI. The pending ARM trace of `UISettingController.OnUIInit`, `UISettingController.OnTopTabClick`, and `UISettingView.OnInit` should reveal whether the local ShowDebugInfo override activates the tab and how the child controller is opened.
+
+
+### HTTP login route regression coverage expanded — 2026-12-30
+
+The current server test workflow run `52636815397` (run 352) passed 40 tests. This includes route-level handler tests that invoke the real `H._handle` for `/MajorLogin` and `/GetLoginData`, verifying the returned MajorLogin field 10 is the local HTTP base and GetLoginData fields 14/32 are the local main/aux TCP endpoints. This complements the helper-level protobuf tests. The signed candidate run 128 predates the latest GetLoginData route-test-only addition, but its runtime source is unchanged; the additional 40-test run validates the current server source.
