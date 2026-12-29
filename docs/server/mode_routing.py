@@ -5,6 +5,12 @@ The caller must supply metadata decoded from the matchmaking-success notificatio
 """
 from __future__ import annotations
 
+REQUEST_MODE_METADATA = {
+    1: (1, 1, 1),
+    15: (1, 15, 1),
+    101: (6, 101, 1),
+}
+
 MODE_BY_METADATA = {
     (1, 1, 1): "classic_br",
     (1, 15, 1): "clash_squad",
@@ -19,6 +25,26 @@ def mode_from_metadata(map_id, game_mode, match_mode):
     if mode is None:
         raise ValueError("unsupported or unverified match metadata: %r" % (values,))
     return mode
+
+def mode_from_request_value(mode_value):
+    if isinstance(mode_value, bool) or not isinstance(mode_value, int):
+        raise ValueError("client request mode must be an integer")
+    metadata = REQUEST_MODE_METADATA.get(mode_value)
+    if metadata is None:
+        raise ValueError("unsupported or unverified client request mode: %r" % mode_value)
+    return mode_from_metadata(*metadata)
+
+
+def validate_request_notification_mode(mode_value, map_id, game_mode, match_mode):
+    expected = REQUEST_MODE_METADATA.get(mode_value)
+    actual = (map_id, game_mode, match_mode)
+    if expected is None:
+        raise ValueError("unsupported or unverified client request mode: %r" % mode_value)
+    if actual != expected:
+        raise ValueError("client request mode %r conflicts with notification metadata %r" %
+                         (mode_value, actual))
+    return mode_from_metadata(*actual)
+
 
 def udp_stage_for_mode(mode, packet_length):
     """Return the verified logical stage for a mode and observed cmd=100 frame size."""
