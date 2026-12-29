@@ -2002,3 +2002,17 @@ However, these exported C# bodies are largely native stubs and the IL contains `
 2. Inspect the Smokey APK's actual asset and native startup layout, especially the relationship between `ff22server.bin`, `obb.bin`, `libnode.so`, Java bootstrap classes, and native unpacking. Distinguish APK contents from recovered source archive contents.
 3. Compare Smokey's 1.70 server handler patterns against the current 1.39 HTTP and TCP protocol captures, documenting only transferable design patterns and exact incompatibilities.
 4. Keep the primary runtime gate unchanged: determine why the 1.39 client stops after `/MajorLogin` and does not reach the expected local TCP/next HTTP stages; instrument the exact destination and connection attempt before changing replies.
+
+
+## Smokey APK payload layout — inventory evidence, 2026-12-30
+
+The APK inventory now confirms the embedded-runtime layout directly in **both** Smokey APK variants:
+
+- ARM64 APK: `lib/arm64-v8a/libnode.so` (87,472,464 bytes), `libnodejni.so`, `libff22guard.so` (23,616 bytes), `libmatchserver.so` (18,843,968 bytes), `libil2cpp.so`, and `assets/ff22server.bin` (14,933,739 bytes) plus `assets/obb.bin` (609,109,641 bytes).
+- ARMv7 APK: corresponding `lib/armeabi-v7a/` libraries, including `libnode.so` (79,439,076 bytes), `libnodejni.so`, `libff22guard.so` (19,480 bytes), `libmatchserver.so` (19,069,980 bytes), and the same server/OBB asset sizes.
+- Both APKs contain the same 1.39-independent Unity data layout plus the additional Node runtime and encrypted server vault. This is concrete evidence that Smokey embeds a Node runtime and encrypted server payload inside the APK, rather than requiring a separately installed Node app or a plain loose server source folder.
+- The archive inventory currently identifies `assets/obb.bin` as a large opaque asset. The inspection script was extended to probe ZIP-signature nested archives with a `.bin` suffix, so the next CI report should determine whether this OBB container is a ZIP and enumerate its inner entries. The encrypted `ff22server.bin` is a separate asset and must be unpacked through the documented native guard path.
+
+A follow-up source-extraction pass now scans the full 1.39 generated `Assembly-CSharp.h` for debug controller/resource declarations. This is intended to bridge the managed debug UI symbols to native IL2CPP addresses; the earlier C# stubs alone were insufficient. The extraction workflow for this header scan is queued under run `52631821439`. The OBB nested-archive scan is included in the subsequent inspector-script commit and still needs a run/artifact confirmation.
+
+**Porting implication:** the Smokey design's runtime components are `libnode.so` + `libnodejni.so` + Java/JNI bootstrap + native vault unpacker + encrypted server payload + persistent local database + Unity OBB data. This is a useful architectural reference, but moving this stack into the 1.39 APK would be a major runtime integration project. It is not required to fix the current Chaquopy guest/login gate, and no Node runtime migration is authorized or started. Keep the existing 1.39 implementation as the active path unless comparative evidence shows a specific limitation that justifies changing it.
