@@ -9,12 +9,12 @@ import base64, builtins, http.server, os, socket, struct, threading, time, trace
 
 from replies_data import DATA as REPLIES, LOGIN_DATA_B64, TCP_CONV_B64
 
+MODE_TCP_SCHEDULES_IMPORT_ERROR = None
 try:
     from mode_tcp_schedule_data import MODE_TCP_SCHEDULES
-    log('loaded mode TCP schedules: %s' % sorted(MODE_TCP_SCHEDULES))
 except Exception as exc:
     MODE_TCP_SCHEDULES = {}
-    log('mode TCP schedules unavailable: %s' % type(exc).__name__)
+    MODE_TCP_SCHEDULES_IMPORT_ERROR = type(exc).__name__
 
 try:
     from matchmaking_protocol import parse_client_match_start
@@ -55,6 +55,10 @@ def log(msg):
             pass
 
 log('srv139 module loaded')
+if MODE_TCP_SCHEDULES_IMPORT_ERROR is None:
+    log('loaded mode TCP schedules: %s' % sorted(MODE_TCP_SCHEDULES))
+else:
+    log('mode TCP schedules unavailable: %s' % MODE_TCP_SCHEDULES_IMPORT_ERROR)
 
 BILLBOARD_MESSAGE = "Welcome to Infernuzz's Offline Game"
 
