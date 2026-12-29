@@ -1201,3 +1201,75 @@ The 1.39 `GetLoginData` response also contains a nested endpoint at `93.127.212.
 - `tools/analyze_139_auxiliary_tcp_ports.py` and `tools/analyze_139_auxiliary_protobuf_services.py` now include observed port 10006.
 - `tools/analyze_139_embedded_http_paths.py` now reports the embedded local config's relevant flags and local URLs.
 - `tools/report_methods.py` now searches the exact 1.39 IL2CPP metadata for nickname/profile, inventory, loadout, gacha, cosmetics, graphics, mode-selection and expansion-resource method names. Its metadata workflow is running for the expanded search.
+
+
+## 2026-12-30 — Exact client metadata: nickname registration, inventory and gacha
+
+### First-time nickname creation is now mapped to a concrete client method
+
+The exact 1.39 Il2CppInspector metadata contains:
+
+- `UIModelLogin_RequestPlatformRegister` at `0x00F56F20`, signature `void RequestPlatformRegister(String nickname, UInt32 avatar_id)`.
+- `PlatformRegisterReq_set_nickname` at `0x024E9624`.
+- `UIModelLogin_RequestLogin` at `0x00F54744`.
+- `UIModelLogin_CreateLoginReqInfoData` at `0x00F55D64`.
+- `UIModelLogin_ProcessSuccessfulLogin` at `0x00F5AB64`.
+- The metadata also defines `PlatformRegisterReq`, `PlatformGuestBindReq`, `NicknameReq` and `ModifyNicknameReq`. The latter includes account ID, nickname, region and use-card fields and appears to represent a later nickname-change operation rather than first registration.
+
+This is strong evidence that first-time nickname creation is a dedicated platform-registration flow taking a nickname and avatar ID. It is more specific than the earlier guess that a separate HTTP route must exist. The request transport, exact request/response message pairing, first-install invocation condition and persistence path still need to be traced before implementing it. The retained HAR omits the raw `MajorLogin`/`GetLoginData` request bodies, so those cannot be used to fill in the missing registration schema.
+
+### Inventory, collection and gacha client entry points
+
+Exact 1.39 metadata also identifies:
+
+- `UIModelInventory_RequestBackpack` at `0x01105D8C`.
+- `UIModelInventory_ChooseLoadOut` at `0x0110AB14`, signature `ChooseLoadOut(UInt32 oldItemId, UInt32 newItemId, Boolean)`.
+- `UIModelInventory_UpdateBackPackInfo` at `0x011087E4` for `CSGetBackpackRes` updates.
+- `UIModelCollection_RequestBackpackCollection` at `0x010C9DB8`.
+- `UIModelGacha_RequestGachaInfoRes` at `0x010ED2E4`.
+- `UIModelGacha_RequestGachaDescRes` at `0x010EB764`.
+- `UIModelGacha_Purchase` at `0x010EDC08`, signature `Purchase(UInt32 chestId, GachaDrawType, ConsumeType, Boolean)`.
+- `UIModelGacha_ExchangeGachaExtraReward` at `0x010ED908`.
+
+These confirm the relevant client-side feature paths exist in 1.39; they do not prove the static local server currently handles their mutations. The message types include `CSGetBackpackRes`, `CSGetGachaInfoRes`, `CSLotteryReq`, `CSChooseLoadoutReq` and `CSSelectProfileReq/Res`. The next disassembly/type-layout pass now includes these exact methods and message types so their transport and field structures can be mapped.
+
+The first-pass disassembly artifact was generated successfully, but its direct-call cross-reference section did not resolve useful callers and the short method snippets are not sufficient to establish request construction. Treat the metadata method addresses/signatures as confirmed; do not infer the transport or request schema from that disassembly output alone.
+
+### Expansion asset presence in the integrated base APK
+
+The CI APK inventory found 22,833 archive entries, including:
+
+- `assets/android/gameassetbundles/main/gameentry.*`
+- `assets/android/gameassetbundles/config/resconf.*`
+- `optionalab_1` through `optionalab_38` — all 38 indexed optional asset-bundle files are present.
+- Avatar/wardrobe asset paths and thousands of Unity resource files.
+
+This is strong evidence that the integrated 1.39 base APK already contains a substantial set of expansion/optional asset bundles, despite `skipResourceDownload: true`. It does not yet prove every required clothing item is present, indexed, unlocked or loadable in-game. We should first verify the in-package asset index and actual wardrobe item-to-bundle mapping before enabling external resource downloads.
+
+### HAR-to-static-response mismatch discovered
+
+A body-hash and protobuf-shape comparison between the retained `Barbosa.Lobby.har` and the active branch's static `docs/server/replies.json` found several significant mismatches. This is not merely a hash difference from dynamic tokens: some responses have different sizes, repeated-record counts or even incompatible field structures.
+
+Examples:
+
+- `POST /MajorLogin`: same length (629 bytes) and same top-level field/wire layout; hashes differ, consistent with dynamic/account-specific fields.
+- `POST /GetLoginData`: HAR 296 bytes / 27 top-level fields; static reply 283 bytes / 25 fields. HAR includes fields 20 and 31 that are absent from the static response. Existing local endpoint rewriting still needs to be reconciled with the full HAR shape.
+- `GET /LoginGetProfile`: HAR 241 bytes with nested payload sizes 209, 15 and 10; static reply only 40 bytes with payload sizes 29, 5 and 0. The static profile is a minimal placeholder compared with the retained 1.39 profile response.
+- `GET /GetFriendIDs`: HAR 34 bytes; static reply 10 bytes.
+- `GET /GetEPInfo`: HAR 1,274 bytes / 119 top-level fields; static reply 1,018 bytes / 117 fields.
+- `POST /GetBackpack`: HAR 43,968 bytes / 1,801 top-level fields; static reply 43,251 bytes / 1,775 fields.
+- `GET /GetFriend`: HAR 1,080 bytes / eight repeated friend records; static reply 253 bytes / two records.
+- `GET /GetGachaInfo`: HAR 60 bytes; static reply 50 bytes. Both have five repeated top-level entries, but nested record lengths differ.
+- `GET /GetManualCollectInfo`: HAR is a 125-byte field-1 length-delimited message; static reply is a 2-byte field-15 varint. This is a top-level schema mismatch and is a clear collection-data defect.
+- `POST /LoginGetBroadcast`: HAR 354 bytes; static reply 597 bytes.
+- `POST /GetAttendance`, `POST /GetClanInfoByClanID`, `POST /GetClanRaceInfo`, `GET /GetCardsAndIAPInfo`, `POST /LoginGetSplash` and `GET /GetManualAllMapRewardStates` have matching top-level shapes (some exact lengths/hashes match).
+
+The HAR and static table likely represent different captured account/session snapshots. Do not blindly replace all static replies with HAR bodies: profile, backpack, friend and other records may contain account-specific values. First map the message types and identify which fields are IDs, nicknames, inventory items, timestamps, endpoints and dynamic tokens. Then seed safe catalog data and build a local mutable state layer. `GetManualCollectInfo` and `LoginGetProfile` are high-priority response-shape fixes; `GetLoginData` is a high-priority login compatibility comparison.
+
+### Immediate next steps
+
+1. Complete the expanded type-layout extraction for platform registration, login, profile, backpack, gacha and collection protobuf types.
+2. Trace `UIModelLogin_RequestPlatformRegister` through its callback and message construction; determine the actual route/command and what success response advances the UI.
+3. Map the `GetLoginData` fields 20 and 31 against the exact 1.39 message definition before changing the local reply.
+4. Correct the `LoginGetProfile` and `GetManualCollectInfo` response structures using the exact message schemas, then add tests.
+5. Design local persistence for nickname, profile, unlocked inventory, equipped slots, collection and gacha results; do not leave `PurchaseGacha`, `ChooseLoadout` or `SelectProfile` as static no-op responses.
