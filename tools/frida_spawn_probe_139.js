@@ -1655,6 +1655,30 @@ function install() {
                 'this=' + args[0] + ' saved_player=' + args[1] +
                 ' avatar_id=' + args[2].toUInt32());
         });
+    attach(mod.base, 'PlayerSetup.CallCmdCreateChar', 0x01B61748,
+        function(args) {
+            emit('PlayerSetup.CallCmdCreateChar',
+                'this=' + args[0] + ' saved_player=' + args[1] +
+                ' avatar_id=' + args[2].toUInt32());
+        });
+    attach(mod.base, 'PlayerSetup.CallRpcCreateChar', 0x01B619F4,
+        function(args) {
+            emit('PlayerSetup.CallRpcCreateChar',
+                'this=' + args[0] + ' saved_player=' + args[1] +
+                ' avatar_id=' + args[2].toUInt32());
+        });
+    attach(mod.base, 'PlayerSetup.InvokeCmdCmdCreateChar', 0x01B6233C,
+        function(args) {
+            emit('PlayerSetup.InvokeCmdCmdCreateChar',
+                'this=' + args[0] + ' behaviour=' + args[1] +
+                ' reader=' + args[2]);
+        });
+    attach(mod.base, 'PlayerSetup.InvokeRpcRpcCreateChar', 0x01B624D8,
+        function(args) {
+            emit('PlayerSetup.InvokeRpcRpcCreateChar',
+                'this=' + args[0] + ' behaviour=' + args[1] +
+                ' reader=' + args[2]);
+        });
     attach(mod.base, 'PlayerSetup.UMAFinished', 0x01B61FEC,
         function(args) {
             emit('PlayerSetup.UMAFinished', 'this=' + args[0] + ' uma_data=' + args[1]);
