@@ -57,10 +57,27 @@ def summarize_gacha_desc(body):
                     }
                 except Exception:
                     chest_type = {"wire": 2, "parse": "failed"}
+        item_fields = [
+            parse_fields(v) for f, w, v in fields if f == 3 and w == 2
+        ]
+        def counts_for(number):
+            counts = {}
+            for item in item_fields:
+                value = first_varint(item, number)
+                if value is not None:
+                    counts[str(value)] = counts.get(str(value), 0) + 1
+            return counts
         rows.append({
             "chest_id": first_varint(fields, 1),
             "chest_type": chest_type,
-            "item_record_count": sum(1 for f, w, _ in fields if f == 3 and w == 2),
+            "item_record_count": len(item_fields),
+            "shown_item_count": sum(1 for item in item_fields if first_varint(item, 2) == 1),
+            "item_type_counts": counts_for(5),
+            "reward_level_counts": counts_for(7),
+            "turntable_props_type_counts": counts_for(8),
+            "drop_up_ratio_record_count": sum(
+                1 for item in item_fields if any(f == 9 and w == 5 for f, w, _ in item)
+            ),
             "extra_reward_record_count": sum(1 for f, w, _ in fields if f == 4 and w == 2),
             "present_fields": sorted({f for f, _, _ in fields}),
         })
