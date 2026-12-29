@@ -151,12 +151,25 @@ def inspect_capture(name, data):
         direction = "server" if sport == 10701 else "client"
         stream, ts_at = tcp_stream(segments)
         decoded_frames = decode_tcp_frames(stream, direction)
+        heartbeat_frames = []
+        if direction == "server":
+            for heartbeat_offset in range(max(0, len(stream) - 20)):
+                if stream[heartbeat_offset:heartbeat_offset + 2] != b"\\x08\\x00":
+                    continue
+                heartbeat_size = int.from_bytes(stream[heartbeat_offset + 2:heartbeat_offset + 5], "big")
+                if heartbeat_size == 16 and heartbeat_offset + 21 <= len(stream):
+                    heartbeat_frames.append({
+                        "offset": heartbeat_offset,
+                        "time": ts_at(heartbeat_offset),
+                        "bytes": 21,
+                    })
         debug_flows.append({"src":src,"sport":sport,"dst":dst,"dport":dport,
             "direction":direction,"tcp_segments":len(segments),"stream_bytes":len(stream),
             "stream_prefix_hex":stream[:12].hex(),
             "frame_count":len(decoded_frames),
             "frame_prefixes":[{"offset":off,"bytes":len(frame),"prefix_hex":frame[:8].hex()}
-                              for off,frame in decoded_frames[:12]]})
+                              for off,frame in decoded_frames[:12]],
+            "cmd8_heartbeat_frames":heartbeat_frames})
         if direction == "client":
             for offset, frame in decoded_frames:
                 if len(frame) < 6 or frame[:2] != b"\x03\x01":
