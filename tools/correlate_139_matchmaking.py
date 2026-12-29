@@ -7,6 +7,8 @@ Never emits opaque session-token or TEA-secret contents.
 from __future__ import annotations
 
 import argparse
+import base64
+import hashlib
 import json
 import socket
 import struct
@@ -17,7 +19,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "docs" / "server"))
 
 from extract_139_udp_stream import parse_header
-from matchmaking_protocol import parse_client_match_start, parse_matchmaking_success
+from matchmaking_protocol import parse_client_match_start, parse_matchmaking_success, parse_fields
 from test_matchmaking_protocol import CLASSIC, CLASH_SQUAD
 
 
@@ -133,6 +135,34 @@ def decode_tcp_frames(stream, direction):
     return frames
 
 
+
+def safe_token_summary(frame):
+    """Inspect JWT-shaped token metadata without returning token or identity values."""
+    try:
+        outer = parse_fields(frame[5:])
+        nested_raw = next(value for number, wire, value in outer
+                          if number == 5 and wire == 2)
+        nested = parse_fields(nested_raw)
+        token = next(value for number, wire, value in nested
+                     if number == 4 and wire == 2)
+        parts = token.decode("ascii").split(".")
+        result = {"length": len(token),
+                  "sha256": hashlib.sha256(token).hexdigest(),
+                  "jwt_shaped": len(parts) == 3}
+        if len(parts) != 3:
+            return result
+        payload = parts[1].replace("-", "+").replace("_", "/")
+        payload += "=" * ((4 - len(payload) % 4) % 4)
+        claims = json.loads(base64.b64decode(payload))
+        iat, exp = claims.get("iat"), claims.get("exp")
+        result["claim_keys"] = sorted(claims.keys())
+        result["iat"] = iat if isinstance(iat, int) else None
+        result["exp"] = exp if isinstance(exp, int) else None
+        result["ttl_seconds"] = exp - iat if isinstance(exp, int) and isinstance(iat, int) else None
+        return result
+    except Exception:
+        return {"jwt_shaped": False, "parseable": False}
+
 def inspect_capture(name, data):
     packets = read_packets(data)
     tcp_flows = {}
@@ -192,7 +222,8 @@ def inspect_capture(name, data):
                                    "endpoint": parsed["endpoint"],
                                    "metadata_fields": parsed["metadata_fields"],
                                    "frame_bytes": len(frame), "tcp_src_port": sport, "tcp_dst_port": dport,
-                                   "opaque_token_length": parsed["opaque_token_length"]})
+                                   "opaque_token_length": parsed["opaque_token_length"],
+                                   "token_summary": safe_token_summary(frame)})
                     scan = end
                 except ValueError:
                     continue
