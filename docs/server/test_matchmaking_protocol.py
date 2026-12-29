@@ -99,7 +99,8 @@ class MatchmakingProtocolTests(unittest.TestCase):
                      decoded["mode_metadata"]["match_mode"]),
                     expected,
                 )
-\n    def test_server_frame_length_is_strict(self):
+
+    def test_server_frame_length_is_strict(self):
         body = fld_bytes(5, b"")
         frame = b"\x03\x00" + (len(body) + 1).to_bytes(3, "big") + body
         with self.assertRaisesRegex(ValueError, "server frame length"):
