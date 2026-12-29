@@ -281,3 +281,13 @@ The updater now embeds both keys as true in `assets/localConfig.json`; updater a
 Retrieved dual-decode artifact 18192549317 confirms ARM-state decoding is coherent after the 1.39 .text XOR transform; Thumb decoding is not. UIDebugInfoController_OnUIInit initializes and binds UI components; OnDebugInfoClick is a real click/toggle handler; the test-cloth checkbox writes GameConfig.TestChangeClothIngame. These findings do not yet prove the debug-button visibility gate or resource/prefab ID. The current corrected ARM-state method-boundary workflow (run 52635832122) is still running and includes GameConfig.ShowDebugInfo, DisplayDebugInfo, and local-config reader targets. No debug patch yet.
 
 Latest server-side milestone remains the MajorLogin field-10 rewrite to local HTTP 127.0.0.1:8088; protocol regression tests passed. The incremental candidate build run 52635985904 is still in progress. Wait for the signed artifact and nested payload verification, then arrange a controlled device trace before claiming guest login is fixed.
+
+
+## Candidate 126 + debug gate — 2026-12-30
+
+- Candidate build run 52635985904 completed successfully; artifact 18192849977 contains the signed 788 MB APK plus embedded-payload manifest. Protocol tests, PCAP extraction (11 captures, 4 waiting candidates, 4 battle candidates), nested Chaquopy verification, and APK v1/v2/v3 signature verification all passed.
+- The candidate includes the MajorLogin field-10 server_url rewrite to http://127.0.0.1:8088/. It is not device-verified; the next runtime evidence gate is whether the client accepts MajorLogin and proceeds to the next request.
+- Debug menu config is now enabled in the candidate: assets/localConfig.json receives debugInfoOverride=true and debugInfoDisplay=true. 1.39 native getter analysis confirms DisplayDebugInfo returns the configured nullable override and ShowDebugInfo uses it; UIDebugInfoController.OnUIInit calls ShowDebugInfo. This is the actual display gate, unlike debugSkipRoomCheck. Patcher and regression test both verify the two booleans. Actual on-screen visibility still needs runtime confirmation.
+- Candidate native ABIs are armeabi, armeabi-v7a, x86; no arm64-v8a. It cannot run on the user's 64-bit-only Galaxy M56. ARM64 remains deferred as a separate compatibility task; do not suggest installing this candidate on M56.
+
+Next: finish the remaining 1.39 native analysis of waiting-room spawn and UI resource resolution, then arrange runtime testing on a compatible 32-bit-capable device/environment. Do not claim lobby, modes, matchmaking, or full match success based on CI alone.
