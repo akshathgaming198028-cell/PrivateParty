@@ -12,7 +12,7 @@ from correlate_139_matchmaking import read_packets, tcp_stream
 def parse_chunked(stream, pos):
     total = 0
     while True:
-        line_end = stream.find(b"\\r\\n", pos)
+        line_end = stream.find(b"\r\n", pos)
         if line_end < 0:
             return None
         try:
@@ -21,7 +21,7 @@ def parse_chunked(stream, pos):
             return None
         pos = line_end + 2
         if size == 0:
-            trailer_end = stream.find(b"\\r\\n\\r\\n", pos)
+            trailer_end = stream.find(b"\r\n\r\n", pos)
             return (pos + 2 if trailer_end < 0 else trailer_end + 4) - (line_end + 2), total
         if pos + size + 2 > len(stream):
             return None
@@ -33,11 +33,11 @@ def parse_http_messages(stream, is_response, ts_at):
     messages = []
     pos = 0
     while pos < len(stream):
-        header_end = stream.find(b"\\r\\n\\r\\n", pos)
+        header_end = stream.find(b"\r\n\r\n", pos)
         if header_end < 0:
             break
         raw_header = stream[pos:header_end]
-        lines = raw_header.split(b"\\r\\n")
+        lines = raw_header.split(b"\r\n")
         try:
             start_line = lines[0].decode("latin1")
         except Exception:
