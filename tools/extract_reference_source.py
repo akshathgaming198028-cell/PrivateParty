@@ -95,7 +95,7 @@ def main():
         with zipfile.ZipFile(export_zip) as z:
             if header_path in z.namelist():
                 lines=z.read(header_path).decode("utf-8","replace").splitlines()
-                needles=re.compile(r"UIDebug|DebugInfoUI|DegbugInfoButton|DebugInfoOn|DebugInfoOff",re.I)
+                needles=re.compile(r"UIDebug|DebugInfoUI|DegbugInfoButton|DebugInfoOn|DebugInfoOff|DisplayDebugInfo|ShowDebugInfo|GameConfig",re.I)
                 hits=[]
                 for i,line in enumerate(lines):
                     if needles.search(line):
