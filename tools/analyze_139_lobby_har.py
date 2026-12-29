@@ -34,6 +34,29 @@ def json_shape(raw):
         return {"bytes": len(raw), "parse": "non-json-or-encoded"}
 
 
+def nested_protobuf_shape(raw, depth=0, max_depth=3):
+    """Describe nested protobuf structure only; never emit scalar or byte values."""
+    fields = parse_fields(raw)
+    if len(fields) > 128:
+        return {"field_count": len(fields), "truncated": True}
+    rows = []
+    for number, wire, value in fields:
+        row = {
+            "number": number,
+            "wire": wire,
+            "value_bytes": len(value) if wire in (2, 5) else None,
+        }
+        if wire == 2 and depth < max_depth:
+            try:
+                nested = parse_fields(value)
+                if nested and len(nested) <= 128:
+                    row["nested"] = nested_protobuf_shape(value, depth + 1, max_depth)
+            except Exception:
+                pass
+        rows.append(row)
+    return {"field_count": len(rows), "fields": rows}
+
+
 def body_bytes(post):
     if not isinstance(post, dict):
         return b""
@@ -89,6 +112,10 @@ def main():
             "response_mime_type": response_content.get("mimeType"),
             "response_body_sha256": hashlib.sha256(response_raw).hexdigest() if response_raw else None,
             "response_body_shape": json_shape(response_raw),
+            "login_profile_nested_shape": (
+                nested_protobuf_shape(response_raw)
+                if parsed.path == "/LoginGetProfile" and response_raw else None
+            ),
         })
     counts = {}
     for row in rows:
