@@ -250,3 +250,57 @@ Therefore:
 
 
 The Zombie PvE extractor now also emits a per-minute histogram of server command IDs >= 1000, alongside the overall command counts and bounded first/last command sequences. This is intended to help correlate capture phases with wave progression and the final boss/result segment. The histogram is evidence for correlation only; no command ID is yet assigned a wave or boss meaning.
+
+
+## Durable continuation checkpoint — 2026-12-29
+
+This section supersedes earlier statements in this file where the mode-data workflow was described as containing only BR/CS or where Zombie was described as an incomplete PvP pair.
+
+### User-confirmed game flow (authoritative)
+- **Classic / MODO CLASSICO / Ranked / Clash Squad / other full-match PvP:** main screen → Start → Waiting Island PvP (free movement during countdown) → plane transition → full match → defeat/Booyah → results → main screen.
+- **Zombie PvE / Death Uprising:** main screen → direct wave-based PvE gameplay → zombie waves → final boss (Butcher or Mr V, depending on the session) → results/exit → main screen. There is no Waiting Island PvP stage.
+- The remembered scene label is “Waiting Island PvP”; treat that as a user-reported name until the exact Unity scene identifier is confirmed from assets or runtime logs.
+- Do not use the 780-byte Waiting Island request as a universal prerequisite. The direct Zombie capture is valid without it.
+
+### Captured flow data currently validated
+| Mode | Metadata (map/game/match) | Flow type | Capture | Captured stream data |
+| --- | --- | --- | --- | --- |
+| Classic BR | 1 / 1 / 1 | `pvp_waiting_island` | `br phuss.pcap` | 4,681 waiting + 47,798 battle packets |
+| Clash Squad | 1 / 15 / 1 | `pvp_waiting_island` | `clash squad.pcap` | 2,349 waiting + 33,553 battle packets |
+| Zombie PvE | 6 / 101 / 1 | `direct_pve` | `zbi.pcap` | 38,030 direct-stage packets |
+
+The three-mode extractor validates the different schemas:
+- PvP entries require separate Waiting Island and battle WELCOME/stream data.
+- Direct PvE entries require a direct WELCOME/stream and reject PvP waiting/battle fields.
+- Four schema regression tests passed in the mode-data validation workflow.
+- Zombie command counts and per-minute command histograms are available for later wave/boss/result correlation. No command ID has yet been semantically assigned to a wave, boss, result, or return-to-main-screen transition.
+
+### Runtime integration checkpoint
+- `tools/update_embedded_server.py` supports embedding both `udp_capture_data.py` and `mode_streams_data.py` into the existing `assets/chaquopy/app.imy` without replacing the client/native/game assets.
+- `tools/test_update_embedded_server.py` verifies that the mode module is preserved/added inside the embedded app archive.
+- The incremental APK workflow now generates `build/mode_streams_data.py` and passes it to the APK updater using `--mode-streams-data`.
+- This makes the mode data available inside the candidate APK, but **does not yet make the runtime select or replay those modes**. `srv_139.py` still imports/uses the original BR-only `udp_capture_data.py` constants, and the TCP 10701 handler still replays a fixed conversation by sequence index.
+- No new multi-mode behavior is device-verified. The existing BR baseline is still the only known runtime path; do not tell the user that CS or Zombie works in the APK merely because its capture data is embedded.
+
+### Matchmaking protocol evidence and limits
+- The bundled TCP conversation includes a client cmd=5 request with a 105-byte protobuf payload, followed by captured cmd=5 responses. The request contains nested fields, but the field semantics and relation to selected mode have not been proven.
+- Other captured cmd=5 requests include 20-byte and 9-byte payloads; cmd=15 requests include 8-, 16-, and 60-byte payloads. These appear in the same captured conversation but must not be assigned mode semantics from their sizes alone.
+- The TCP replay inventory shows the BR MatchmakingSussNtf response carries map/game/match metadata in nested fields. That proves the response contains the selected match's metadata; it does **not** yet prove which request field controls selection.
+- The Research PCAP collection still lacks an independently captured CS or Zombie 10701 matchmaking-success exchange. Avoid synthesizing alternate success responses until the mode-selection request is mapped or a matching capture is obtained.
+- Port 13006 / auxiliary TCP messages remain separately inventoried. Do not inject speculative ACKs or treat every observed request as requiring a response.
+
+### Current work queue
+1. Preserve the known BR path while replacing the fragile per-IP HELLO alternation with a session model driven by observed client flow evidence.
+2. Map the cmd=5 matchmaking request's nested protobuf fields and identify the selected-mode value from client-side code, a second mode capture, or another independent source.
+3. Make TCP matchmaking response selection depend on a validated request/mode key rather than conversation index.
+4. Make UDP session routing mode-aware: PvP gets Waiting Island then battle; Zombie gets its direct PvE WELCOME/stream and never receives a synthetic Waiting Island stage.
+5. Add tests for repeated HELLO, reconnects, a new match after a prior match, and mode-specific WELCOME/stream selection; avoid assigning sessions solely by source IP.
+6. Correlate Zombie command/time histograms with wave changes, Butcher/Mr V boss spawn/health, result, and exit-to-main-screen events.
+7. Rebuild/sign from the integrated Barbosa base only after tests pass; then request a Pad 6 validation run.
+
+### Latest candidate CI
+The candidate workflow has been triggered after the mode-stream embedding change. At the time this checkpoint was written, the relevant runs were still in progress:
+- `52460530543`
+- `52460508395`
+
+Their final outcomes and artifact IDs must be recorded here after completion. A successful build/sign is not a gameplay test.
