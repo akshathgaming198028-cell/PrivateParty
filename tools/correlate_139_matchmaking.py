@@ -340,14 +340,15 @@ def inspect_capture(name, data):
         for item in candidates.values():
             if item["hello_time"] is None or item["hello_time"] < notification["time"] - 2:
                 continue
-            item["game_mode"] = game_mode
-            if item["cmd100_bytes"] == 780 and game_mode in (1, 15):
-                item["classification"] = "pvp_waiting_island_session"
-            elif item["cmd100_bytes"] == 868 and game_mode in (1, 15):
-                item["classification"] = "pvp_later_battle_session_candidate"
-            elif item["cmd100_bytes"] == 868 and game_mode == 101:
-                item["classification"] = "direct_pve_session"
-            else:
+            item["mode_name"] = mode_name
+            try:
+                stage = udp_stage_for_mode(mode_name, item["cmd100_bytes"])
+                item["classification"] = {
+                    "waiting_island": "pvp_waiting_island_session",
+                    "battle": "pvp_later_battle_session_candidate",
+                    "direct_pve": "direct_pve_session",
+                }[stage]
+            except ValueError:
                 item["classification"] = "unclassified"
             item["hello_after_notification_ms"] = round(
                 (item["hello_time"] - notification["time"]) * 1000, 2)
