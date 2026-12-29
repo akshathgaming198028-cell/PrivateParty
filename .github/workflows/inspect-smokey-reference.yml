@@ -1,4 +1,4 @@
-name: Inspect Smokey 2022 and Research reference assets
+name: Inspect Smokey 2022 and Research reference assets # reference-only, no APK modification
 
 on:
   workflow_dispatch:
