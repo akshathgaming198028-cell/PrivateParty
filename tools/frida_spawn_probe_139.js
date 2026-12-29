@@ -131,6 +131,18 @@ function safeReadU8(pointer, offset) {
     try { return pointer.add(offset).readU8(); } catch (e) { return -1; }
 }
 
+function summarizeGameModeSetting(pointer) {
+    if (pointer.isNull()) return 'null';
+    return 'player_hp=' + safeReadU32(pointer, 0x08) +
+        ' vehicle_hp=' + safeReadU32(pointer, 0x0c) +
+        ' inventory=' + safeReadU8(pointer, 0x11) +
+        ' quit=' + safeReadU8(pointer, 0x17) +
+        ' unlimited_ammo=' + safeReadU8(pointer, 0x27) +
+        ' unlimited_bag=' + safeReadU8(pointer, 0x28) +
+        ' big_head=' + safeReadU8(pointer, 0x2b) +
+        ' score_to_win=' + safeReadU32(pointer, 0x2c);
+}
+
 function summarizeMapModeData(pointer) {
     if (pointer.isNull()) return 'null';
     return 'match=' + safeReadU32(pointer, 0x08) +
@@ -764,7 +776,7 @@ function install() {
                 ' waiting_room=' + args[3].toInt32());
         }, function(retval) {
             emit('GameModeSettingManager.GetModeSetting.result',
-                'setting_is_null=' + retval.isNull());
+                summarizeGameModeSetting(retval));
         });
     attach(mod.base, 'UIModelMapOpeningInfo.Login', 0x00F7A230,
         function(args) {
