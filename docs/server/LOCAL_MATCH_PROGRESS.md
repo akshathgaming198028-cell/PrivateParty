@@ -2310,3 +2310,8 @@ This confirms the debug page is a child controller owned by the normal settings 
 ### HTTP login route regression coverage expanded — 2026-12-30
 
 The current server test workflow run `52636815397` (run 352) passed 40 tests. This includes route-level handler tests that invoke the real `H._handle` for `/MajorLogin` and `/GetLoginData`, verifying the returned MajorLogin field 10 is the local HTTP base and GetLoginData fields 14/32 are the local main/aux TCP endpoints. This complements the helper-level protobuf tests. The signed candidate run 128 predates the latest GetLoginData route-test-only addition, but its runtime source is unchanged; the additional 40-test run validates the current server source.
+
+
+### Settings controller disassembly needs inline-pool-aware traversal
+
+The first full-length ARM-state extraction reached `UISettingController.OnUIInit` but Capstone stopped at an inline literal/data pool around 0x01974174, before the later tab/controller setup blocks. The method metadata gives the full body range 0x01973FF4–0x01976B1C; the early output is not enough to conclude that the debug child is absent. The disassembler now enables ARM skip-data with a four-byte skip callback so it can resume at aligned code after literal pools. Fresh run 106 will include the added `_OnUIInit_m__E` and `_OnUIInit_m__F` callbacks and the longer method window.
