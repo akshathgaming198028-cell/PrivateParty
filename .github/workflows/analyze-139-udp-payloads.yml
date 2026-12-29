@@ -9,6 +9,7 @@ on:
       - "tools/analyze_139_udp_payloads.py"
       - "tools/analyze_139_http_login.py"
       - "tools/analyze_139_aux_tcp.py"
+      - "tools/analyze_139_all_network_flows.py"
       - "tools/analyze_139_login_network.py"
       - "tools/test_analyze_139_aux_tcp.py"
       - "tools/extract_139_mode_streams.py"
@@ -54,6 +55,9 @@ jobs:
           python3 tools/analyze_139_aux_tcp.py \
             --pcap-zip input/research/PCAPdroid.zip \
             --output build/aux-tcp-analysis.json
+          python3 tools/analyze_139_all_network_flows.py \
+            --pcap-zip input/research/PCAPdroid.zip \
+            --output build/all-network-flows.json
           python3 tools/analyze_139_login_network.py \
             --pcap-zip input/research/PCAPdroid.zip \
             --output build/login-network-flows.json
@@ -64,6 +68,7 @@ jobs:
             build/udp-payload-analysis.json
             build/http-login-analysis.json
             build/aux-tcp-analysis.json
+            build/all-network-flows.json
             build/login-network-flows.json
           if-no-files-found: error
           retention-days: 30
