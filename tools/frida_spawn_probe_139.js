@@ -40,6 +40,10 @@ let localPlayerFalseChecks = 0;
 let staticLocalPlayerCheckCalls = 0;
 let staticLocalPlayerTrueChecks = 0;
 let staticLocalPlayerFalseChecks = 0;
+let localPlayerAccessorCalls = 0;
+let localPlayerAccessorNonNullCalls = 0;
+let localPlayerAccessorPointer = null;
+let localPlayerAccessorMatchesFactory = false;
 let localPlayerStatusByObject = Object.create(null);
 let createdPlayerLocalStatusByPointer = Object.create(null);
 let createLocalCheckByThread = Object.create(null);
@@ -281,6 +285,10 @@ function install() {
                 staticLocalPlayerCheckCalls = 0;
                 staticLocalPlayerTrueChecks = 0;
                 staticLocalPlayerFalseChecks = 0;
+                localPlayerAccessorCalls = 0;
+                localPlayerAccessorNonNullCalls = 0;
+                localPlayerAccessorPointer = null;
+                localPlayerAccessorMatchesFactory = false;
                 localPlayerStatusByObject = Object.create(null);
                 createdPlayerLocalStatusByPointer = Object.create(null);
                 createLocalCheckByThread = Object.create(null);
@@ -322,6 +330,14 @@ function install() {
                     let remotePlayerObjects = 0;
                     let localityUnknownObjects = 0;
                     let localPlayerCameraReadyObjects = 0;
+                    if (localPlayerAccessorPointer &&
+                            Object.prototype.hasOwnProperty.call(createdPlayerObjects, localPlayerAccessorPointer)) {
+                        localPlayerObjects = Math.max(localPlayerObjects, 1);
+                        const followCameraPointer = followCameraPointerByPlayer[localPlayerAccessorPointer];
+                        if (followCameraPointer && cameraByController[followCameraPointer]) {
+                            localPlayerCameraReadyObjects = Math.max(localPlayerCameraReadyObjects, 1);
+                        }
+                    }
                     Object.keys(createdPlayerObjects).forEach(function(key) {
                         try {
                             const player = createdPlayerObjects[key];
@@ -358,6 +374,9 @@ function install() {
                     } else if (playerCreateNonNullReturns > 0 &&
                             remotePlayerObjects === Object.keys(createdPlayerObjects).length) {
                         result = 'ONLY_REMOTE_PLAYERS_CREATED';
+                    } else if (localPlayerAccessorNonNullCalls > 0 &&
+                            !localPlayerAccessorMatchesFactory) {
+                        result = 'LOCAL_PLAYER_PRESENT_UNTRACKED';
                     } else if (playerCreateNonNullReturns > 0) {
                         result = 'PLAYER_OBJECTS_RETURNED_LOCALITY_UNKNOWN';
                     }
@@ -390,6 +409,9 @@ function install() {
                         ' static_local_check_calls=' + staticLocalPlayerCheckCalls +
                         ' static_local_check_true=' + staticLocalPlayerTrueChecks +
                         ' static_local_check_false=' + staticLocalPlayerFalseChecks +
+                        ' local_accessor_calls=' + localPlayerAccessorCalls +
+                        ' local_accessor_nonnull=' + localPlayerAccessorNonNullCalls +
+                        ' local_accessor_matches_factory=' + localPlayerAccessorMatchesFactory +
                         ' follow_camera_getter_calls=' + followCameraGetterCalls +
                         ' camera_controller_getter_calls=' + cameraControllerGetterCalls +
                         ' camera_controller_setter_calls=' + cameraControllerSetterCalls +
@@ -724,6 +746,23 @@ function install() {
                     'player=' + this.player +
                     ' returned_null=' + retval.isNull() +
                     ' camera=' + retval);
+            }
+        });
+    attach(mod.base, 'GameFacade.CurrentLocalPlayer', 0x015F6198,
+        function(args) {}, function(retval) {
+            localPlayerAccessorCalls++;
+            if (!retval.isNull()) {
+                localPlayerAccessorNonNullCalls++;
+                localPlayerAccessorPointer = retval.toString();
+                localPlayerAccessorMatchesFactory =
+                    Object.prototype.hasOwnProperty.call(
+                        createdPlayerObjects, localPlayerAccessorPointer
+                    );
+            }
+            if (localPlayerAccessorCalls <= 20 || !retval.isNull()) {
+                emit('GameFacade.CurrentLocalPlayer',
+                    'returned_null=' + retval.isNull() +
+                    ' matches_factory=' + localPlayerAccessorMatchesFactory);
             }
         });
     attach(mod.base, 'Player.IsLocalPlayer', 0x008D5020,
