@@ -70,15 +70,25 @@ def extract_mode_schedule(pcap_bytes, mode_value, tail_seconds):
         if dport not in (10701, 13006):
             continue
         client_stream, client_ts = tcp_stream(segments)
-        for offset, frame in decode_tcp_frames(client_stream, "client"):
-            if len(frame) < 6 or frame[:2] != b"\x03\x01":
+        scan = 0
+        while True:
+            offset = client_stream.find(b"\x03\x01", scan)
+            if offset < 0 or offset + 6 > len(client_stream):
+                break
+            body_size = int.from_bytes(client_stream[offset + 2:offset + 6], "big")
+            end = offset + 6 + body_size
+            scan = offset + 2
+            if body_size > 2 * 1024 * 1024 or end > len(client_stream):
                 continue
+            frame = client_stream[offset:end]
             try:
                 parsed = parse_client_match_start(frame)
             except ValueError:
                 continue
             if parsed["mode_value"] == mode_value:
                 candidates.append((client_ts(offset), key, offset, frame))
+            scan = end
+
 
     if not candidates:
         raise ValueError("no client request for mode %d" % mode_value)
