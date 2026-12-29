@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build a compact mode-indexed UDP capture module from verified 1.39 PCAPs."""
 from __future__ import annotations
-import argparse, ast, json, pprint, zipfile
+import argparse, ast, base64, json, pprint, struct, zipfile, zlib
 from pathlib import Path
 from extract_139_udp_stream import extract, extract_direct_pve
 
@@ -48,7 +48,8 @@ def validate_mode_streams(modes):
         if flow == "pvp_waiting_island":
             required = ("WAIT_WELCOME_HEX", "BATTLE_WELCOME_HEX",
                         "WAIT_STREAM_B64", "BATTLE_STREAM_B64",
-                        "WAIT_STREAM_COUNT", "BATTLE_STREAM_COUNT")
+                        "WAIT_STREAM_COUNT", "BATTLE_STREAM_COUNT",
+                        "WAIT_STREAM_DURATION_MS", "BATTLE_STREAM_DURATION_MS")
             forbidden = ("DIRECT_WELCOME_HEX", "DIRECT_STREAM_B64")
         elif flow == "direct_pve":
             required = ("DIRECT_WELCOME_HEX", "DIRECT_STREAM_B64",
@@ -88,6 +89,35 @@ def validate_mode_streams(modes):
                     raise ValueError()
             except ValueError:
                 raise ValueError("%s has invalid hexadecimal %s" % (name, field))
+
+        stream_pairs = (
+            (("DIRECT_STREAM_B64", "DIRECT_STREAM_COUNT"),)
+            if flow == "direct_pve" else
+            (("WAIT_STREAM_B64", "WAIT_STREAM_COUNT"),
+             ("BATTLE_STREAM_B64", "BATTLE_STREAM_COUNT"))
+        )
+        for encoded_field, count_field in stream_pairs:
+            try:
+                packed = zlib.decompress(base64.b64decode(row[encoded_field], validate=True))
+            except Exception as exc:
+                raise ValueError("%s has invalid compressed stream %s: %s" %
+                                 (name, encoded_field, exc))
+            offset = 0
+            records = 0
+            while offset < len(packed):
+                if offset + 6 > len(packed):
+                    raise ValueError("%s has truncated record header in %s" %
+                                     (name, encoded_field))
+                packet_size = struct.unpack_from("<H", packed, offset + 4)[0]
+                offset += 6
+                if packet_size == 0 or offset + packet_size > len(packed):
+                    raise ValueError("%s has invalid packet record in %s" %
+                                     (name, encoded_field))
+                offset += packet_size
+                records += 1
+            if records != row[count_field]:
+                raise ValueError("%s %s count mismatch: metadata=%d decoded=%d" %
+                                 (name, encoded_field, row[count_field], records))
     return True
 
 
