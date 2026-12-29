@@ -29,7 +29,7 @@ function methodAddress(base, offset) {
     return Process.arch === 'arm' ? raw.add(1) : raw;
 }
 
-function attach(base, name, offset, onEnter) {
+function attach(base, name, offset, onEnter, onLeave) {
     try {
         const address = methodAddress(base, offset);
         Interceptor.attach(address, {
@@ -39,6 +39,12 @@ function attach(base, name, offset, onEnter) {
                     catch (e) { emit(name + '.hook_error', String(e)); }
                 } else {
                     emit(name, 'this=' + args[0]);
+                }
+            },
+            onLeave(retval) {
+                if (onLeave) {
+                    try { onLeave.call(this, retval); }
+                    catch (e) { emit(name + '.return_hook_error', String(e)); }
                 }
             }
         });
@@ -55,6 +61,44 @@ function install() {
     installed = true;
     console.log('[SPAWN139] module=' + MODULE_NAME +
         ' base=' + mod.base + ' arch=' + Process.arch);
+
+    // Match-found notification handler and decoded protobuf accessors.
+    attach(mod.base, 'LobbyServiceConnectionHandler.OnMsgMatchMakingSussNtf',
+        0x01CF86EC, function(args) {
+            emit('OnMsgMatchMakingSussNtf',
+                'ret=' + args[1].toInt32() + ' data=' + args[2]);
+        });
+    attach(mod.base, 'LobbyServiceConnectionHandler.OnMsgMatchMakingStartNtf',
+        0x01CF8FCC, function(args) {
+            emit('OnMsgMatchMakingStartNtf', 'ret=' + args[1].toInt32());
+        });
+    attach(mod.base, 'MatchmakingSussNtf.ctor', 0x0232BA0C);
+
+    // Scalar getters are safe to record; string getters log pointers only.
+    const scalarGetters = [
+        ['MatchmakingSussNtf.get_sleep_ms', 0x0232BB48],
+        ['MatchmakingSussNtf.get_map_id', 0x0232BB58],
+        ['MatchmakingSussNtf.get_game_mode', 0x0232BB68],
+        ['MatchmakingSussNtf.get_match_mode', 0x0232BB78],
+        ['MatchmakingSussNtf.get_use_cache', 0x0232BB88],
+        ['MatchmakingSussNtf.get_level_visual_style', 0x0232BB98],
+        ['MatchmakingSussNtf.get_difficulty', 0x0232BBA8],
+        ['MatchmakingSussNtf.get_first_login', 0x0232BBB8]
+    ];
+    scalarGetters.forEach(function(item) {
+        attach(mod.base, item[0], item[1], null, function(retval) {
+            emit(item[0], 'value=' + retval.toInt32());
+        });
+    });
+    [
+        ['MatchmakingSussNtf.get_server_addr', 0x0232BB30],
+        ['MatchmakingSussNtf.get_secret', 0x0232BB38],
+        ['MatchmakingSussNtf.get_prepare_token', 0x0232BB40]
+    ].forEach(function(item) {
+        attach(mod.base, item[0], item[1], null, function(retval) {
+            emit(item[0], 'string_ptr=' + retval);
+        });
+    });
 
     // Waiting-room response bookkeeping.
     attach(mod.base, 'WaitingResponseHandler.ctor', 0x01D875E4);
