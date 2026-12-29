@@ -161,6 +161,37 @@ class AuxiliaryTcpTests(unittest.TestCase):
             self.srv.LOG_PATHS,
         )
 
+    def test_platform_register_request_extracts_only_nickname_and_avatar(self):
+        request = b"\x0a\x07Guest_42" + b"\x2a\x07"
+        parsed = self.srv.parse_platform_register_request(request)
+        self.assertEqual(parsed, {"nickname": "Guest_42", "avatar_id": 7})
+
+    def test_local_profile_persists_nickname_without_auth_fields(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            old_paths = self.srv.PROFILE_PATHS
+            self.srv.PROFILE_PATHS = [str(Path(tmp) / "profile.json")]
+            try:
+                self.assertTrue(self.srv.save_local_profile("Guest_42", 7))
+                self.assertEqual(
+                    self.srv.load_local_profile(),
+                    {"nickname": "Guest_42", "avatar_id": 7},
+                )
+                saved = json.loads(Path(self.srv.PROFILE_PATHS[0]).read_text())
+                self.assertEqual(set(saved), {"nickname", "avatar_id"})
+            finally:
+                self.srv.PROFILE_PATHS = old_paths
+
+    def test_login_data_nickname_rewrite_preserves_other_fields(self):
+        captured = b"\x08\x01\x22\x03Old"
+        rewritten = self.srv.rewrite_protobuf_string_field(
+            captured, 4, "Guest_42"
+        )
+        self.assertEqual(rewritten, b"\x08\x01\x22\x08Guest_42")
+        self.assertEqual(
+            self.srv.build_platform_register_response(True),
+            b"\x08\x01",
+        )
+
     def test_real_http_reply_table_loads_and_rewrites_version_response(self):
         version = json.loads(
             self.srv.lookup_http_response("GET", "/live/ver.php").decode("utf-8")
