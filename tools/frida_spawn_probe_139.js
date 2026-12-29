@@ -30,6 +30,7 @@ let initPropertiesCalls = 0;
 let waitingRoomStateCalls = 0;
 let kinematicsUpdateCalls = 0;
 let playerCameraFieldState = 'unknown';
+let followCameraGetterCalls = 0;
 
 function emit(name, details) {
     counts[name] = (counts[name] || 0) + 1;
@@ -269,6 +270,7 @@ function install() {
                         ' waiting_room_state=' + waitingRoomStateCalls +
                         ' kinematics_updates=' + kinematicsUpdateCalls +
                         ' camera_fields=' + playerCameraFieldState +
+                        ' follow_camera_getter_calls=' + followCameraGetterCalls +
                         ' observation_ms=50000');
                 }, 50000);
             }
@@ -569,7 +571,20 @@ function install() {
             emit('Player.CreatePlayer.exit',
                 'returned_null=' + retval.isNull() +
                 ' player=' + retval +
-                ' camera_fields=' + playerCameraFieldState);
+                ' camera_fields=' + playerCameraFieldState +
+                ' follow_camera_getter_calls=' + followCameraGetterCalls);
+        });
+    attach(mod.base, 'Player.get_FollowCamera', 0x008E77A0,
+        function(args) {
+            this.player = args[0];
+        }, function(retval) {
+            followCameraGetterCalls++;
+            if (followCameraGetterCalls <= 8) {
+                emit('Player.get_FollowCamera',
+                    'player=' + this.player +
+                    ' returned_null=' + retval.isNull() +
+                    ' camera=' + retval);
+            }
         });
     attach(mod.base, 'PlayerNetwork.ctor', 0x009514B8,
         function(args) {
