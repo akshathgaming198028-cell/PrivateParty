@@ -14,6 +14,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "docs" / "server"))
 from matchmaking_protocol import parse_client_match_start, parse_matchmaking_success, parse_fields
+from mode_routing import REQUEST_MODE_METADATA
 from correlate_139_matchmaking import read_packets, tcp_stream, decode_tcp_frames
 
 CAPTURES = {
@@ -125,9 +126,15 @@ def extract_mode_schedule(pcap_bytes, mode_value, tail_seconds):
         if timestamp >= request_time:
             if kind == "notification":
                 metadata = parsed["mode_metadata"]
-                if metadata["game_mode"] != mode_value:
-                    cursor = end
-                    continue
+                actual_metadata = (
+                    metadata["map_id"], metadata["game_mode"], metadata["match_mode"]
+                )
+                expected_metadata = REQUEST_MODE_METADATA.get(mode_value)
+                if expected_metadata is None or actual_metadata != expected_metadata:
+                    raise ValueError(
+                        "notification metadata %r does not match request mode %d (%r)" %
+                        (actual_metadata, mode_value, expected_metadata)
+                    )
                 if notification is None:
                     notification = {"time": timestamp, "frame": frame,
                                     "metadata": metadata}
