@@ -19,5 +19,5 @@ for mode, (lo, hi, notification_size) in expected.items():
     schedule = module.MODE_TCP_SCHEDULES[mode]
     assert schedule and all(isinstance(delay, int) and isinstance(frame, bytes)
                             for delay, frame in schedule)
-    assert all(frame != b"\\x02" for _, frame in schedule)
+    assert all(frame != b"\x02" for _, frame in schedule)
 print("Validated three mode-specific timed TCP schedules; opaque frames were not printed.")
