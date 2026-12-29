@@ -16,6 +16,8 @@ APP_IMY = "assets/chaquopy/app.imy"
 ENTRY_MODULE = "alpha_srv.py"
 UDP_CAPTURE_MODULE = "udp_capture_data.py"
 MODE_STREAMS_MODULE = "mode_streams_data.py"
+MODE_TCP_SCHEDULE_MODULE = "mode_tcp_schedule_data.py"
+MATCHMAKING_PROTOCOL_MODULE = "matchmaking_protocol.py"
 
 
 def replace_server_module(
@@ -24,6 +26,8 @@ def replace_server_module(
     server_module: Path,
     udp_capture_data: Path | None = None,
     mode_streams_data: Path | None = None,
+    mode_tcp_schedule_data: Path | None = None,
+    matchmaking_protocol: Path | None = None,
 ) -> None:
     if base_apk.resolve() == output_apk.resolve():
         raise ValueError("input and output APK paths must differ")
@@ -47,6 +51,10 @@ def replace_server_module(
                         payload = udp_capture_data.read_bytes()
                     elif info.filename == MODE_STREAMS_MODULE and mode_streams_data is not None:
                         payload = mode_streams_data.read_bytes()
+                    elif info.filename == MODE_TCP_SCHEDULE_MODULE and mode_tcp_schedule_data is not None:
+                        payload = mode_tcp_schedule_data.read_bytes()
+                    elif info.filename == MATCHMAKING_PROTOCOL_MODULE and matchmaking_protocol is not None:
+                        payload = matchmaking_protocol.read_bytes()
                     else:
                         payload = app.read(info)
                     updated_app.writestr(info, payload)
@@ -54,6 +62,10 @@ def replace_server_module(
                     updated_app.writestr(UDP_CAPTURE_MODULE, udp_capture_data.read_bytes())
                 if mode_streams_data is not None and MODE_STREAMS_MODULE not in names:
                     updated_app.writestr(MODE_STREAMS_MODULE, mode_streams_data.read_bytes())
+                if mode_tcp_schedule_data is not None and MODE_TCP_SCHEDULE_MODULE not in names:
+                    updated_app.writestr(MODE_TCP_SCHEDULE_MODULE, mode_tcp_schedule_data.read_bytes())
+                if matchmaking_protocol is not None and MATCHMAKING_PROTOCOL_MODULE not in names:
+                    updated_app.writestr(MATCHMAKING_PROTOCOL_MODULE, matchmaking_protocol.read_bytes())
             new_imy = app_buffer.getvalue()
 
         output_apk.parent.mkdir(parents=True, exist_ok=True)
@@ -82,6 +94,14 @@ def replace_server_module(
             actual_modes = app.read(MODE_STREAMS_MODULE)
             if actual_modes != mode_streams_data.read_bytes():
                 raise RuntimeError("embedded mode streams module verification failed")
+        if mode_tcp_schedule_data is not None:
+            actual_schedule = app.read(MODE_TCP_SCHEDULE_MODULE)
+            if actual_schedule != mode_tcp_schedule_data.read_bytes():
+                raise RuntimeError("embedded mode TCP schedule module verification failed")
+        if matchmaking_protocol is not None:
+            actual_protocol = app.read(MATCHMAKING_PROTOCOL_MODULE)
+            if actual_protocol != matchmaking_protocol.read_bytes():
+                raise RuntimeError("embedded matchmaking protocol module verification failed")
 
 
 def main() -> int:
@@ -94,10 +114,15 @@ def main() -> int:
                         help="generated UDP capture module to embed as udp_capture_data.py")
     parser.add_argument("--mode-streams-data", type=Path,
                         help="generated mode-indexed UDP capture module to embed")
+    parser.add_argument("--mode-tcp-schedule-data", type=Path,
+                        help="generated mode-specific timed TCP schedule module to embed")
+    parser.add_argument("--matchmaking-protocol", type=Path,
+                        help="strict matchmaking TCP protobuf parser module to embed")
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
     replace_server_module(args.base, args.output, args.server,
-                          args.udp_capture_data, args.mode_streams_data)
+                          args.udp_capture_data, args.mode_streams_data,
+                          args.mode_tcp_schedule_data, args.matchmaking_protocol)
     print(f"Updated embedded server in existing APK: {args.output}")
     print("Original client APK entries were copied; only app.imy was replaced.")
     return 0
