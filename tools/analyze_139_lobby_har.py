@@ -4,6 +4,10 @@ import argparse
 import base64
 import json
 from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "docs" / "server"))
+from matchmaking_protocol import parse_fields
 from urllib.parse import urlsplit
 
 
@@ -18,7 +22,15 @@ def json_shape(raw):
             return {"bytes": len(raw), "parse": "json-array", "items": len(obj)}
     except Exception:
         pass
-    return {"bytes": len(raw), "parse": "non-json-or-encoded"}
+    try:
+        fields = parse_fields(raw)
+        return {"bytes": len(raw), "parse": "protobuf-like", "fields": [
+            {"number": number, "wire": wire,
+             "value_bytes": len(value) if wire in (2, 5) else None}
+            for number, wire, value in fields
+        ]}
+    except Exception:
+        return {"bytes": len(raw), "parse": "non-json-or-encoded"}
 
 
 def body_bytes(post):
@@ -68,7 +80,9 @@ def main():
             "response_status": resp.get("status"),
             "response_mime_type": resp.get("content", {}).get("mimeType"),
             "response_body_shape": json_shape(
-                (resp.get("content", {}).get("text") or "").encode("utf-8")
+                base64.b64decode(resp.get("content", {}).get("text") or "")
+                if resp.get("content", {}).get("encoding") == "base64"
+                else (resp.get("content", {}).get("text") or "").encode("utf-8")
             ),
         })
     counts = {}
