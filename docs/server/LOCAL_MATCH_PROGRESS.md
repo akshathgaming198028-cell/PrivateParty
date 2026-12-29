@@ -1589,3 +1589,20 @@ The important schema detail: `GachaDesc.chest_type` is a nested `ClientChestType
 The same catalog has five `GetGachaInfo` status records for chest IDs 88, 89, 87, 9 and 86. The static records include fields 1, 6 and 7; the HAR capture additionally contains field 5 (`not_got_num`) and field 8 (`first_draw_reward_num`) in some records. The client `GachaInfo` model confirms these are real state fields, so the static reply is sparse and does not demonstrate dynamic free-draw/purchase state.
 
 The `GetGachaSpecialExchangeDesc` static response contains six repeated records, consistent with a separate exchange/prize catalogue. No reward item IDs were copied into the report. The next validation is to observe `ChestID2TabIdx`, `GetGachaContent`, selected tab and HTTP purchase command on device to confirm whether chest 9 is the incubator and whether the turntable content is actually selected.
+
+
+## 2026-12-30 — Mode visibility depends on a separate opening-info model
+
+The exact 1.39 metadata/type layouts show that the lobby does not simply display every hard-coded mode:
+
+- `GameOpeningInfoRes` contains `opening_info_list`, `timezone_offset_secs` and `game_mode_name_list`.
+- `MapModeData` contains `match_mode`, `game_mode`, `map_mode`, `info_id`, background sprite, new/auto-match flags, `config_id`, level visual style, difficulty list and sort ID.
+- `MapOpeningInfo` contains map config, start/end times, weekdays, rank/count limits, match mode, unique info ID, permanent/new/auto-match flags, player counts and difficulty list.
+- `UIModelMapOpeningInfo.RequestMapOpeningInfo` at `0x00F7A3D0` requests this data; `UpdateMapOpeningInfo(GameOpeningInfoRes)` at `0x00F7A620` consumes it.
+- Availability is then checked by `IsMapOpening(map_id, game_mode, match_mode)`, `IsGameModeOpening(game_mode)`, `IsMapLimitedOpen(MapModeData)` and `IsMapDataAvailable(retry)`. `GetMapModeData(match_mode, game_mode, map_mode)` resolves the selected mode.
+
+This is a likely gate for BR/CS/PvE menu visibility. The active static HTTP reply table has no obvious map-opening response route, so the actual request command/path and transport need to be observed before adding a synthetic opening schedule. The runtime probe now logs the request, response-object presence, map-mode/opening list counts, per-mode availability results, PVE config/difficulty lookups and the exact selected matchmaking IDs.
+
+Separately, `GameModeSettingManager.GetModeSetting(map_id, mode_id, isWaitingRoom)` at `0x015FC360` loads local per-mode gameplay rules (inventory, ammo, vehicles, HP, etc.) from resource configuration. The probe now records the requested map/mode and whether a local settings object is returned. This is distinct from the server-fed opening schedule and should not be conflated with mode visibility.
+
+No mode-opening response or UI visibility has been device-verified yet.
