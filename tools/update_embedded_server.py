@@ -18,6 +18,7 @@ UDP_CAPTURE_MODULE = "udp_capture_data.py"
 MODE_STREAMS_MODULE = "mode_streams_data.py"
 MODE_TCP_SCHEDULE_MODULE = "mode_tcp_schedule_data.py"
 MATCHMAKING_PROTOCOL_MODULE = "matchmaking_protocol.py"
+MODE_ROUTING_MODULE = "mode_routing.py"
 
 
 def replace_server_module(
@@ -28,6 +29,7 @@ def replace_server_module(
     mode_streams_data: Path | None = None,
     mode_tcp_schedule_data: Path | None = None,
     matchmaking_protocol: Path | None = None,
+    mode_routing: Path | None = None,
 ) -> None:
     if base_apk.resolve() == output_apk.resolve():
         raise ValueError("input and output APK paths must differ")
@@ -55,6 +57,8 @@ def replace_server_module(
                         payload = mode_tcp_schedule_data.read_bytes()
                     elif info.filename == MATCHMAKING_PROTOCOL_MODULE and matchmaking_protocol is not None:
                         payload = matchmaking_protocol.read_bytes()
+                    elif info.filename == MODE_ROUTING_MODULE and mode_routing is not None:
+                        payload = mode_routing.read_bytes()
                     else:
                         payload = app.read(info)
                     updated_app.writestr(info, payload)
@@ -66,6 +70,8 @@ def replace_server_module(
                     updated_app.writestr(MODE_TCP_SCHEDULE_MODULE, mode_tcp_schedule_data.read_bytes())
                 if matchmaking_protocol is not None and MATCHMAKING_PROTOCOL_MODULE not in names:
                     updated_app.writestr(MATCHMAKING_PROTOCOL_MODULE, matchmaking_protocol.read_bytes())
+                if mode_routing is not None and MODE_ROUTING_MODULE not in names:
+                    updated_app.writestr(MODE_ROUTING_MODULE, mode_routing.read_bytes())
             new_imy = app_buffer.getvalue()
 
         output_apk.parent.mkdir(parents=True, exist_ok=True)
@@ -102,6 +108,10 @@ def replace_server_module(
             actual_protocol = app.read(MATCHMAKING_PROTOCOL_MODULE)
             if actual_protocol != matchmaking_protocol.read_bytes():
                 raise RuntimeError("embedded matchmaking protocol module verification failed")
+        if mode_routing is not None:
+            actual_routing = app.read(MODE_ROUTING_MODULE)
+            if actual_routing != mode_routing.read_bytes():
+                raise RuntimeError("embedded mode routing module verification failed")
 
 
 def main() -> int:
@@ -118,11 +128,14 @@ def main() -> int:
                         help="generated mode-specific timed TCP schedule module to embed")
     parser.add_argument("--matchmaking-protocol", type=Path,
                         help="strict matchmaking TCP protobuf parser module to embed")
+    parser.add_argument("--mode-routing", type=Path,
+                        help="mode routing and PvP stage tracker module to embed")
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
     replace_server_module(args.base, args.output, args.server,
                           args.udp_capture_data, args.mode_streams_data,
-                          args.mode_tcp_schedule_data, args.matchmaking_protocol)
+                          args.mode_tcp_schedule_data, args.matchmaking_protocol,
+                          args.mode_routing)
     print(f"Updated embedded server in existing APK: {args.output}")
     print("Original client APK entries were copied; only app.imy was replaced.")
     return 0
