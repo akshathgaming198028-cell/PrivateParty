@@ -10,7 +10,7 @@ import base64, http.server, os, socket, struct, threading, time, traceback, zlib
 from replies_data import DATA as REPLIES, LOGIN_DATA_B64, TCP_CONV_B64
 
 LOG_PATHS = [
-    '/sdcard/Android/data/com.dts.freefireth/files/srv139.log',
+    '/sdcard/Android/data/com.tech.barbosa/files/srv139.log',
     '/sdcard/Download/srv139.log',
 ]
 
