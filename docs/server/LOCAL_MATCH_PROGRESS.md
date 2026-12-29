@@ -1122,3 +1122,82 @@ Validation:
 ## Candidate pipeline finding
 
 The active-branch candidate workflow `.github/workflows/update-139-aux-tcp.yml` is the appropriate incremental build path: it starts from the existing integrated `build139/Barbosa139-srv.apk`, extracts the Research PCAPdroid capture archive, regenerates UDP and mode-specific TCP/UDP schedule modules, embeds the active-branch server/protocol modules, then signs and uploads an artifact. It does not rebuild the Unity lobby or use the stale `claude-139-plan` workflow. However, the workflow still depends on the existing integrated base APK from the `build139` release; the artifact is only as current as that base client integration. Do not equate a successful incremental patch with full feature completion or device validation.
+
+
+## 2026-12-30 — HTTP capture, service discovery and billboard packaging audit
+
+### Candidate build after billboard packaging fix
+
+The incremental candidate workflow completed successfully after updating the APK patcher to modify the embedded `assets/localConfig.json` as well as `assets/chaquopy/app.imy`.
+
+- Workflow run: `52597404063` — success.
+- Artifact: `legendary-barbosa-139-match-replay-candidate`, artifact ID `18176843552`, 719,248,286-byte ZIP.
+- APK SHA-256 from the build log: `26692b9670e873d75eaa6d41e111ea86e223a7a1384b5bb23c5a3f8bed3bd3c2`.
+- Package: `com.tech.barbosa`; version `1.39.0`, versionCode `2019081302`.
+- Minimum SDK 15; target SDK 28; native ABIs `armeabi`, `armeabi-v7a`, `x86`.
+- The workflow's syntax/protocol regression-test step, incremental patch, alignment, signing and artifact upload all passed.
+
+This remains a CI-built candidate, not a device-validated release. The artifact ZIP digest is separate from the APK SHA-256 above.
+
+### Local configuration: billboard source of truth
+
+Inspection of the integrated base APK confirmed these values in `assets/localConfig.json`:
+
+- `skipVersionCheck: true`
+- `skipResourceDownload: true`
+- `legacyGuest: true`
+- `debugSkipRoomCheck: true`
+- `testIAPBundleAllPurchasable: true`
+- `serverUrl: http://127.0.0.1:8088/`
+- `CDNAddr: http://127.0.0.1:8088/sbt/ABHotUpdates/`
+- `verAddr: http://127.0.0.1:8088/live/`
+- `BillboardDesc: ""` in the old base.
+
+Because version checking is explicitly skipped by this config, setting only the server's `/live/ver.php` `billboard_msg` field was insufficient as a packaging fix. The incremental APK updater now sets `BillboardDesc` to the exact requested message, `Welcome to Infernuzz's Offline Game`, while preserving all other existing config values. The updater verifies the rewritten config after repacking, and `tools/test_update_embedded_server.py` now tests the exact message and preservation of the legacy guest/version flags.
+
+The 1.39 version-response handler also retains its independent billboard and version rewrite. The client-side display still needs device confirmation.
+
+### HAR login/menu sequence and route coverage
+
+A safe schema-only analyzer was added for the retained `Research/Barbosa.Lobby.har`. It emits method/path, host, status, body sizes, header/parameter names, JSON key names and protobuf field/wire/length shapes; it does not emit request or response values.
+
+The HAR contains 72 entries. The captured core login/menu sequence includes:
+
+- `GET /live/ver.php` on `versionscommon.barbosasmobile.com` — HTTP 200.
+- `POST /MajorLogin` and `POST /GetLoginData` on `client.barbosasmobile.com` — HTTP 200.
+- `POST /GetPlatformProfile`, `POST /LoginGetDesc`, `GET /LoginGetProfile`.
+- `POST /GetBackpack`, `GET /GetGachaInfo`, `POST /LoginGetBroadcast`.
+- `GET /GetEPInfo`, `GET /GetCardsAndIAPInfo`, plus friend, clan, mail, attendance, pet and collection/ranking calls.
+
+Important request-body coverage limit: the HAR reports a 762-byte request body for both `MajorLogin` and `GetLoginData`, but their raw body text is not present in the retained HAR. Their request protobuf schemas therefore remain unknown from this capture. `GetPlatformProfile` does have a captured 102-byte protobuf request, `LoginGetDesc` a 4-byte request, and `GetBackpack` a 2-byte request. Do not infer a first-time nickname-creation schema from the unavailable login bodies.
+
+The static reply table has 41 method/path entries across 39 unique paths. Most core routes in the HAR are covered. Additional observed paths include `/GetBingoRewardsInfo`, `/GetDailyRankingReward`, `/GetPlatformFriendIDs` and `/GetPlatformFriends`; their retained HAR responses are HTTP 200 with empty bodies, which the current unknown-route fallback also approximates with an empty 200. `/GetEPSubscriptionBonusStatus`, `/GetInstallmentItems`, `/GetFreshActivityInfo` and `/ActivityTrigger` returned HTTP 404 in the HAR. Analytics/telemetry paths and third-party SDK calls are not treated as core game services. The current response table still has static `PurchaseGacha`, `ChooseLoadout` and `SelectProfile` replies; none of those static replies implements persistent inventory or account mutations.
+
+The 1.39 PCAP HTTP analyzer that filters for local port 8088 produced no HTTP flows because the retained PCAPs capture original remote endpoints, not the patched on-device loopback listener. That zero-flow result must not be interpreted as absence of login HTTP traffic; the HAR is the source for the observed HTTP route sequence.
+
+### Additional network-service dependencies discovered in retained captures
+
+The protocol analysis workflow now inventories TCP port 10006 as well as the previously tracked auxiliary ports. Across retained captures:
+
+- TCP 8012 has a length-prefixed protobuf request/response in `SENT 1.39 waitin island and modes fix.pcap` (305-byte request, 996-byte response). The response contains nested service-configuration records and references the 6674 discovery services.
+- TCP 6674 discovery responses contain server endpoint pairs. Examples in the retained captures include BR/waiting-island traffic resolving to port 13006, Clash Squad captures resolving to 8006 or 12006, and Zombie captures resolving to 8006, 11006 or 12006. Treat these as observed per-capture endpoint assignments, not a fully decoded mode-to-port specification.
+- TCP 13006, 8006, 11006 and 12006 carry length-prefixed protobuf-like handshake/keepalive frames in the relevant BR, CS and Zombie captures. Port 10006 appears in `2.pcap`, whose exact mode context is not established. The service replies include adjacent port values (for example, the observed base service port plus 2 and plus 14); the meaning of those fields is not yet mapped.
+- The existing local server currently binds HTTP 8088, TCP 10701, TCP 10702 and UDP 10112. It does not currently bind 8012, 6674, 13006, 10006, 8006, 11006 or 12006. The retained Frida probe already tracks these ports (including 8008/8020), so a future device trace can establish whether the candidate actually attempts them.
+
+The 1.39 `GetLoginData` response also contains a nested endpoint at `93.127.212.2:8080` (protobuf field 44, nested field 3). The existing login-network analyzer found no matching TCP flow in its selected captures. Its purpose is unknown; do not redirect it or claim it is required until a device trace or additional protocol evidence establishes that.
+
+### Next technical gates
+
+1. Determine whether 8012/6674 and the discovered 13006/8006/11006/12006 services are invoked by the integrated offline candidate, and whether they are required before the first menu or only in later match/session phases.
+2. Decode the 8012 configuration records and 6674 endpoint selection with field semantics grounded in repeated captures; then decide which services need local emulation versus safe bypass.
+3. Continue guest-login/nickname research. The retained HAR omits the raw 762-byte login bodies, so static metadata and a device-side request-shape trace are needed before implementing a nickname mutation.
+4. Inspect profile/backpack/gacha/loadout state mutations and identify local persistence points; static replies alone are not sufficient.
+5. Validate billboard display and the candidate's local-config routing on device only after the missing service dependencies are understood.
+
+### New research tooling
+
+- `tools/analyze_139_http_request_shapes.py` and `.github/workflows/analyze-139-http-request-shapes.yml`: safely inventory HTTP request routes on captured port 8088 when present and emit no values.
+- `tools/analyze_139_lobby_har.py` and `.github/workflows/analyze-139-lobby-har.yml`: safely summarize the retained HAR, including protobuf response field shapes.
+- `tools/analyze_139_auxiliary_tcp_ports.py` and `tools/analyze_139_auxiliary_protobuf_services.py` now include observed port 10006.
+- `tools/analyze_139_embedded_http_paths.py` now reports the embedded local config's relevant flags and local URLs.
+- `tools/report_methods.py` now searches the exact 1.39 IL2CPP metadata for nickname/profile, inventory, loadout, gacha, cosmetics, graphics, mode-selection and expansion-resource method names. Its metadata workflow is running for the expanded search.
