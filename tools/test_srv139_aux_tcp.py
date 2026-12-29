@@ -205,6 +205,9 @@ class AuxiliaryTcpTests(unittest.TestCase):
                         "currencies": {"gold": 5000, "diamonds": 250},
                     }
                 ))
+                self.assertTrue(self.srv.update_local_profile_state(
+                    "inventory", {"currencies": {"gold": 6000}}
+                ))
                 # Simulate a fresh module read after process restart.
                 reloaded = self.srv.load_local_profile()
                 self.assertEqual(reloaded["nickname"], "OfflineBoss")
@@ -212,7 +215,7 @@ class AuxiliaryTcpTests(unittest.TestCase):
                 self.assertEqual(reloaded["equipment"]["clothes_ids"], [101, 202, 303, 404])
                 self.assertEqual(reloaded["equipment"]["pet_id"], 9)
                 self.assertEqual(reloaded["equipment"]["weapon_skins"], {"primary": 555})
-                self.assertEqual(reloaded["inventory"]["currencies"]["gold"], 5000)
+                self.assertEqual(reloaded["inventory"]["currencies"]["gold"], 6000)
                 # A later nickname/avatar update must not reset saved equipment or inventory.
                 self.assertTrue(self.srv.save_local_profile("OfflineBossRenamed", 8))
                 after_identity_change = self.srv.load_local_profile()
