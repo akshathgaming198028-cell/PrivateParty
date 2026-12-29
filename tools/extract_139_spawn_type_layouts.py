@@ -8,6 +8,7 @@ TARGETS = (
     "PlayerSpawnRegion", "PlayerSpawnPoint", "PlayerRoundSpawnPoints",
     "FollowCamera", "CameraControllerBase", "QWiJtu0081D",
     "WaitingResponseHandler", "PlayerNetwork", "Player",
+    "GameFacade", "PlayerManager", "PlayerController", "PlayerNetworkManager",
     "RoomJoinNtf", "RoomStateNtf", "RoomPlayerInfo",
     "LoginReq", "LoginRes", "MajorLoginRes", "GameServerNodeManagerDesc",
     "MatchmakingSussNtf", "RegionIDMapping",
@@ -29,7 +30,7 @@ def extract_blocks(source):
         start = max(0, index - 5)
         depth = 0
         opened = False
-        end = min(len(lines), index + 500)
+        end = min(len(lines), index + 2000)
         for cursor in range(index, end):
             current = lines[cursor].split("//", 1)[0]
             depth += current.count("{") - current.count("}")
