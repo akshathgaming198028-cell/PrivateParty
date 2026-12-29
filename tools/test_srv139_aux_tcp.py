@@ -25,7 +25,9 @@ class AuxiliaryTcpTests(unittest.TestCase):
     def setUpClass(cls):
         login_b64 = (ROOT / "docs/server/login_data_local.b64").read_text().strip()
         fake = types.ModuleType("replies_data")
-        fake.DATA = {}
+        fake.DATA = json.loads(
+            (ROOT / "docs/server/replies.json").read_text(encoding="utf-8")
+        )
         fake.LOGIN_DATA_B64 = login_b64
         fake.TCP_CONV_B64 = (ROOT / "docs/server/tcp_conv.b64").read_text().strip()
         sys.modules["replies_data"] = fake
@@ -157,6 +159,20 @@ class AuxiliaryTcpTests(unittest.TestCase):
         self.assertNotIn(
             "/sdcard/Android/data/com.dts.freefireth/files/srv139.log",
             self.srv.LOG_PATHS,
+        )
+
+    def test_real_http_reply_table_loads_and_rewrites_version_response(self):
+        version = json.loads(
+            self.srv.lookup_http_response("GET", "/live/ver.php").decode("utf-8")
+        )
+        self.assertEqual(version["remote_version"], "1.39.0")
+        self.assertEqual(
+            version["billboard_msg"],
+            "Welcome to Infernuzz's Offline Game",
+        )
+        self.assertEqual(
+            self.srv.lookup_http_response("GET", "/GetManualCollectInfo"),
+            b"",
         )
 
     def test_manual_collect_info_reply_is_valid_empty_1_39_message(self):
