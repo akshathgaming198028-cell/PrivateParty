@@ -75,6 +75,7 @@ jobs:
             --base input/Barbosa139-srv.apk \
             --server docs/server/srv_139.py \
             --udp-capture-data build/udp_capture_data.py \
+            --mode-streams-data build/mode_streams_data.py \
             --output candidate-unsigned.apk
           sha256sum input/Barbosa139-srv.apk candidate-unsigned.apk
 
