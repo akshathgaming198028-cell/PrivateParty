@@ -554,6 +554,60 @@ function install() {
         function(args) {
             emit('UIModelLogin.RequestGetPlatformProfile', 'started');
         });
+    // Lobby mode availability and matchmaking selection; numeric mode IDs only.
+    attach(mod.base, 'UILobbyNewController.IsSelectedSpeedMode', 0x00C53B3C,
+        null, function(retval) {
+            emit('UILobbyNewController.IsSelectedSpeedMode', 'value=' + retval.toInt32());
+        });
+    attach(mod.base, 'UILobbyNewController.CheckMapMode', 0x00C52870,
+        function(args) {
+            emit('UILobbyNewController.CheckMapMode',
+                'map_data_is_null=' + args[1].isNull() +
+                ' show_tips=' + args[2].toInt32());
+        }, function(retval) {
+            emit('UILobbyNewController.CheckMapMode.result', 'available=' + retval.toInt32());
+        });
+    attach(mod.base, 'UIModelMapOpeningInfo.IsGameModeOpening', 0x00F7BCA8,
+        function(args) {
+            emit('UIModelMapOpeningInfo.IsGameModeOpening',
+                'game_mode=' + args[1].toUInt32());
+        }, function(retval) {
+            emit('UIModelMapOpeningInfo.IsGameModeOpening.result',
+                'open=' + retval.toInt32());
+        });
+    attach(mod.base, 'UIModelGroup.RequestCreateGroup', 0x010FCDF8,
+        function(args) {
+            emit('UIModelGroup.RequestCreateGroup',
+                'map_id=' + args[1].toUInt32() +
+                ' ranked=' + args[2].toInt32() +
+                ' game_mode=' + args[3].toUInt32() +
+                ' group_mode=' + args[4].toInt32() +
+                ' difficulty=' + args[5].toInt32() +
+                ' match_mode=' + args[6].toUInt32());
+        });
+    attach(mod.base, 'UIModelGroup.get_GameMode', 0x010FCD1C,
+        null, function(retval) {
+            emit('UIModelGroup.get_GameMode', 'mode=' + retval.toUInt32());
+        });
+    attach(mod.base, 'UIModelGroup.get_IsRankingMatch', 0x010FCC38,
+        null, function(retval) {
+            emit('UIModelGroup.get_IsRankingMatch', 'value=' + retval.toInt32());
+        });
+    attach(mod.base, 'UILobbyNewController.OnBtnEnterGamePVEClick', 0x00C55AC8,
+        function(args) { emit('UILobbyNewController.OnBtnEnterGamePVEClick', 'clicked'); });
+    attach(mod.base, 'UILobbyNewController.OnBtnEnterGameCSClick', 0x00C564BC,
+        function(args) { emit('UILobbyNewController.OnBtnEnterGameCSClick', 'clicked'); });
+    attach(mod.base, 'UILobbyNewController.OnBtnEnterGameMGClick', 0x00C5564C,
+        function(args) { emit('UILobbyNewController.OnBtnEnterGameMGClick', 'clicked'); });
+    attach(mod.base, 'UILobbyNewController.OnBtnEnterGameRebornClick', 0x00C55FAC,
+        function(args) { emit('UILobbyNewController.OnBtnEnterGameRebornClick', 'clicked'); });
+    attach(mod.base, 'UILobbyNewController.OnBtnEnterGameHookClick', 0x00C56234,
+        function(args) { emit('UILobbyNewController.OnBtnEnterGameHookClick', 'clicked'); });
+    attach(mod.base, 'UILobbyNewController.OnBtnEnterGameBigHeadClick', 0x00C56744,
+        function(args) { emit('UILobbyNewController.OnBtnEnterGameBigHeadClick', 'clicked'); });
+    attach(mod.base, 'UILobbyNewController.OnBtnEnterGameSGClick', 0x00C56C54,
+        function(args) { emit('UILobbyNewController.OnBtnEnterGameSGClick', 'clicked'); });
+
     // Graphics option visibility and selected values; log only enums/booleans.
     attach(mod.base, 'GameSettingData.HasHighFPSSetting', 0x0126F268,
         null, function(retval) {
