@@ -297,6 +297,28 @@ class AuxiliaryTcpTests(unittest.TestCase):
         self.assertEqual(endpoints[32], self.srv.LOCAL_AUX_TCP_ENDPOINT)
         self.assertNotIn(b"129.121.41.138", login_data)
 
+    def test_major_login_http_route_returns_local_server_url(self):
+        handler = object.__new__(self.srv.H)
+        handler.path = "/MajorLogin"
+        handler.command = "POST"
+        handler.headers = {"Content-Length": "0"}
+        handler.rfile = io.BytesIO()
+        handler.wfile = io.BytesIO()
+        handler.send_response = lambda code: setattr(handler, "status", code)
+        handler.send_header = lambda _key, _value: None
+        handler.end_headers = lambda: None
+
+        self.srv.H._handle(handler)
+
+        self.assertEqual(handler.status, 200)
+        response = handler.wfile.getvalue()
+        fields = self.srv.parse_proto_fields(response)
+        self.assertEqual(
+            next(value for field, wire, value in fields if field == 10 and wire == 2),
+            self.srv.LOCAL_HTTP_SERVER_URL.encode("utf-8"),
+        )
+        self.assertNotIn(b"client.barbosasmobile.com", response)
+
     def test_login_data_nickname_rewrite_preserves_other_fields(self):
         captured = b"\x08\x01\x22\x03Old"
         rewritten = self.srv.rewrite_protobuf_string_field(
