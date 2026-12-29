@@ -1060,3 +1060,8 @@ The Frida probe now hooks both methods without logging either identity value. It
 - `PLAYER_OBJECTS_RETURNED_LOCALITY_UNKNOWN`: objects were returned but the local/remote discriminator did not run for them; treat this as incomplete evidence, not success.
 
 The same event reports whether the local object has a FollowCamera controller with an actual non-null Unity Camera assigned. This now answers the user's requested created-vs-not-created question in one BR run, and distinguishes a missing local spawn from a remote-only entity stream. The exact metadata and probe syntax are validated in CI; a device trace is still required to produce the actual verdict.
+
+
+### Duplicate listener startup guard
+
+The server previously guarded `start()` only within one imported module object. If the Android bootstrap imported `srv_139.py` under multiple module names in the same Python process, each alias could attempt to bind HTTP 8088 and start duplicate TCP/UDP listeners. Startup now uses a process-wide registry stored on Python `builtins`, so the first module import starts the four listeners and later aliases return the same HTTP server without rebinding. A regression test imports two aliases and asserts one HTTP bind plus exactly four listener threads total. This addresses the known repeated `Address already in use` symptom when it is caused by duplicate module imports; a genuinely separate Android process would still have its own registry and must be checked in logcat.
