@@ -1617,3 +1617,17 @@ The first enum extraction confirms `EHighFPS.On = 0`, `EHighFPS.Off = 1`, and `E
 The exact opening-message model is now available too. `GameOpeningInfoDesc` carries `map_id`, localized name/language, start/end times, tips, rank/count limits, `enable`, `game_mode`, `match_mode`, new flag, config time window, player-count limit, visual style, difficulty, PVE force-matchmaking flag, weekday and sort ID. `GameOpeningInfoRes` wraps the repeated description list, timezone offset and localized game-mode-name list.
 
 The local `MapConfigData` table contains `ConfigID`, `MapID`, `ModeID` and the map/waiting-room/resource identifiers. It exposes `MakeConfigID(map_id, mode_id)`, `GetMapIDFromConfigID(configID)` and `GetModeIDFromConfigID(configID)`. The Frida probe now logs these mapping inputs/outputs and the `GameOpeningInfoDesc` map/game/match IDs, enable flag, PVE force-matchmaking flag and sort ID while the opening response is processed. This will resolve whether the response's `map_id` is a map ID or a packed local config ID before any local response is synthesized.
+
+
+### Incubator mapping confirmed from the exact enum
+
+The extracted nested `ELottery.Type` enum resolves the earlier uncertainty:
+
+- `Type_NORMAL = 0`
+- `Type_TURNTABLE = 1`
+- `Type_ULTRAMATE = 2`
+- `Type_LEGENDARY = 3`
+
+The `ClientChestType.type` property is field 45. The catalog's chest ID **9** has field 45 = 1 and `forge_tab_id = 3`, so chest ID 9 is definitively the `Type_TURNTABLE` entry. This matches the dedicated `UIGachaTurntableContent` UI, including `OnHatchingDoorClick`; this is the 1.39 incubator/turntable path. The catalog includes 12 prize records for chest 9 and a separate special-exchange description service.
+
+This confirms that the original incubator content exists in the captured static catalog and the client. It does not yet prove that the local server returns the right purchase result, that spins choose a random valid prize, or that rewards persist in the player's inventory.
