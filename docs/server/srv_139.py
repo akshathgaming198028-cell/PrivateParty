@@ -31,6 +31,10 @@ LOG_PATHS = [
     '/sdcard/Download/srv139.log',
 ]
 PROFILE_PATHS = [
+    os.path.join(
+        os.environ.get('ANDROID_PRIVATE') or os.path.expanduser('~'),
+        'privateparty-profile.json',
+    ),
     '/sdcard/Android/data/com.tech.barbosa/files/privateparty-profile.json',
     os.path.join(os.path.expanduser('~'), 'privateparty-profile.json'),
 ]
