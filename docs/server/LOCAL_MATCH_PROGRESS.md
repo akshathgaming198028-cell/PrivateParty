@@ -1509,3 +1509,24 @@ This candidate includes the newer app-private profile-storage adjustment. It is 
 ### Install decision
 
 There is now a signed candidate artifact available, but it is not yet the recommended user test build. The first-time registration route and request field numbers remain unconfirmed; 8012/6674 discovery services remain unimplemented; and the offline customization gate is unresolved. Do not call this a guest-login/cosmetics/match-ready build. First complete the targeted profile extraction and confirm the registration command path, then decide whether a narrowly scoped device test is worth doing to collect the safe Frida trace.
+
+
+## 2026-12-30 — Nested profile models fully identified
+
+The expanded exact 1.39 type-layout artifact (workflow `52604373948`, artifact `18181210331`) now confirms the full model names and member types behind `LoginProfileRes`:
+
+- `LoginProfileRes`: `profile_res`, `skill_res`, `pet_info`.
+- `CSGetProfileListRes`: `List<AvatarProfile> profiles`.
+- `AvatarProfile`: `avatar_id`, `unlocked_level`, `skin_color`, `clothes[]`, `equiped_skills`, `is_selected`, `pve_primary_weapon`.
+- `AvatarSkillSlot`: `slot_id`, `skill_id`.
+- `CSGetSkillListRes`: `account_id`, `skills[]`.
+- `PetInfo`: `id`, `name`, `level`, `exp`, `is_selected`, `skin_id`, `actions[]`, `skills`.
+
+This resolves the nested CLR/protobuf message types that were previously only inferred from the three nested HAR payloads. The exact numeric `ProtoMember` tag for every AvatarProfile/PetInfo property still needs to be mapped before building a response encoder; Il2CppInspector's generated `types.cs` shows the `[ProtoMember]` attributes but omits their constructor arguments. Do not assume property declaration order equals wire-field number.
+
+The active static profile response already has a valid outer `LoginProfileRes` structure and one profile record, while the retained HAR snapshot has five profile records. The next implementation should create a locally seeded/default profile list and mutable selected cosmetics, not clone the five account-specific records from the HAR. The account ID in `CSGetSkillListRes` must also be handled carefully; do not copy a HAR account identifier into a local guest profile.
+
+Validation:
+- Expanded profile-type extraction workflow `52604373948`: success.
+- Latest protocol/regression workflow at commit `2fff49c7d2b3d78594603fc86dbe8df668cfb891`, run `52604373910`: success.
+- Latest signed candidate remains artifact `18179643312` from run `52603572396`; it has not been installed or device-tested.
