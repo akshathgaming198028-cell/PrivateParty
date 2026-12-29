@@ -207,3 +207,11 @@ The login schema extractor now includes both C# and IL exports for the seven 1.3
 
 
 The native disassembly helper `tools/disassemble_139_methods.py` now includes the 1.39 debug controller methods and `UILoginController.InitLoginButtons` as targets. It has not yet been run against the exact binary/metadata pair; use it to recover function bodies and direct callers before patching visibility. See `LOCAL_MATCH_PROGRESS.md` → “Native disassembly tooling prepared for debug UI”.
+
+
+## Active CI at latest handoff — 2026-12-30
+
+- Run `52632505628`: expanded Smokey/Research extraction including 1.39 login C# + IL targets; APK downloads were in progress at last check.
+- Run `52632588257`: native 1.39 method-resolution workflow with added debug UI targets; exact native library/metadata download and .NET setup completed, Il2CppInspector build was in progress.
+
+No new login-tag report or debug disassembly artifact is available yet. Recheck both runs before interpreting results. Latest detailed ledger update: `LOCAL_MATCH_PROGRESS.md` → “CI jobs started for the expanded login and debug work”.
