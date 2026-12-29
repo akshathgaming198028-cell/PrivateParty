@@ -140,7 +140,7 @@ def inspect_capture(name, data):
         if row[1] != "tcp":
             continue
         ts, _, src, sport, dst, dport, seq, payload = row
-        if sport == 10701 or dport == 10701:
+        if sport in (10701, 13006) or dport in (10701, 13006):
             key = (src, sport, dst, dport)
             tcp_flows.setdefault(key, []).append((seq, ts, payload))
     events = []
@@ -165,7 +165,7 @@ def inspect_capture(name, data):
                     events.append({"kind": "request", "time": ts_at(offset),
                                    "client_ip": src, "server_ip": dst,
                                    "mode_value": parsed["mode_value"],
-                                   "frame_bytes": len(frame),
+                                   "frame_bytes": len(frame), "tcp_src_port": sport, "tcp_dst_port": dport,
                                    "fixture_exact": frame == CLASSIC})
                 except ValueError:
                     continue
@@ -189,7 +189,7 @@ def inspect_capture(name, data):
                                    "client_ip": dst, "server_ip": src,
                                    "endpoint": parsed["endpoint"],
                                    "metadata_fields": parsed["metadata_fields"],
-                                   "frame_bytes": len(frame),
+                                   "frame_bytes": len(frame), "tcp_src_port": sport, "tcp_dst_port": dport,
                                    "opaque_token_length": parsed["opaque_token_length"]})
                     scan = end
                 except ValueError:
