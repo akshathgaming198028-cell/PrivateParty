@@ -23,6 +23,7 @@ TARGETS = (
     "CSLotteryExtraRewardReq", "CSExchangeGachaExtraRewardRes",
     "CSGetGachaSpecialExchangeDescReq", "CSGetGachaSpecialExchangeDescRes",
     "UIModelGacha_GachaCachePrefs", "UIModelGacha_GachaCachePref",
+    "UIGachaTurntableContent", "UIGachaController",
     "UIGachaTurntableContent_RewardIdx",
     "CSLotteryReq", "CSLotteryRes",
     "CSSelectProfileReq", "CSSelectProfileRes",
