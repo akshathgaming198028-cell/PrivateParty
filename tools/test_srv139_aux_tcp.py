@@ -141,6 +141,14 @@ class AuxiliaryTcpTests(unittest.TestCase):
         )
         self.assertEqual(set(session["pending"]), {4})
 
+    def test_udp_stage_alternates_for_repeated_matches(self):
+        counts = {}
+        stages = [
+            self.srv.next_udp_stage(counts, "127.0.0.1")
+            for _ in range(6)
+        ]
+        self.assertEqual(stages, [0, 1, 0, 1, 0, 1])
+
     def test_observed_10702_hello_notify_and_keepalive(self):
         hello = b"\x01\x01" + (553).to_bytes(4, "big") + b"A" * 553
         notify = b"\x12\x01" + (11).to_bytes(4, "big") + b"B" * 11
