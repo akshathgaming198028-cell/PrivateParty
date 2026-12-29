@@ -705,7 +705,7 @@ Implemented on the research branch:
 
 **CI passed** for protocol, mode routing, embedded server, and Frida probe syntax on commit `4514cd6ee1c6ed85d6b234cddfd101ee060deeb0` (run 52471422049).
 
-Remaining main-TCP issues: the 21-byte cmd=8 server heartbeat frames in the fixed replay are still sent immediately as a burst rather than at the observed ~8-second cadence; the conversation is still selected by fixed index and remains BR-only; mode-specific notification/token and request-to-notification delays are not yet integrated. The automatically triggered incremental build from this small keepalive fix is not a test-ready candidate and must not be installed as the multi-mode build.
+Remaining main-TCP issues: the 21-byte cmd=8 server matchmaking-status frames in the fixed replay are still sent immediately as a burst rather than at the observed ~8-second cadence; the conversation is still selected by fixed index and remains BR-only; mode-specific notification/token and request-to-notification delays are not yet integrated. The automatically triggered incremental build from this small keepalive fix is not a test-ready candidate and must not be installed as the multi-mode build.
 
 
 ### Request-mode routing helper added
@@ -722,8 +722,15 @@ A first ARM/Thumb disassembly pass indexed 179,697 metadata method entries and e
 
 ### Captured server TCP frame cadence
 
-The timestamped TCP stream scan found that cmd=8 heartbeat frames are not isolated noise: they recur at roughly 8-second intervals throughout the lobby/matchmaking connection. Observed frame sizes are 21 bytes in the SENT/Clash Squad captures and 22 bytes in br phuss/Zombie. The payload fingerprint remains stable for long runs but changes at later phases, so it is not safe to replace the whole sequence with one arbitrary repeated frame.
+The timestamped TCP stream scan found that cmd=8 matchmaking-status frames are not isolated noise: they recur at roughly 8-second intervals throughout the lobby/matchmaking connection. Observed frame sizes are 21 bytes in the SENT/Clash Squad captures and 22 bytes in br phuss/Zombie. The payload fingerprint remains stable for long runs but changes at later phases, so it is not safe to replace the whole sequence with one arbitrary repeated frame.
 
 The stream also contains short 14-byte cmd=3 replies before the final MatchmakingSussNtf (777/774/772/775 bytes). In the SENT capture, the final notification occurs around 74.16 seconds after the server TCP stream's first frame; the mode-1 request and notification timestamps remain 15.256 seconds apart. The CS and Zombie captures show the final notification around 80.17 and 112.86 seconds after their stream starts, with their mode-specific requests occurring earlier in the same connection. A new report now attaches request-relative and notification-relative timestamps plus protobuf field shapes to each server frame, without emitting raw token or secret bytes.
 
 This reinforces the need to replace the bulk `CONV[idx]` send with a timed response scheduler. The client keepalive ACK path is now fixed, but cmd=8 frames still need their captured cadence and phase-specific payloads.
+
+
+### cmd=8 is handled as matchmaking status, not merely a keepalive
+
+The 1.39 metadata identifies `LobbyServiceConnectionHandler.OnMsgMatchMaking` at 0x01CF7B68, with a `MessageNotify *` parameter. The captured 21/22-byte cmd=8 frames have top-level protobuf field 2 = 8 and field 4 = 2, matching this matchmaking-status handler path. The separate two-byte client `02 01` control packet and one-byte server `02` reply are the actual keepalive exchange.
+
+Therefore the repeated cmd=8 frames should be treated as matchmaking-status updates, not generic TCP pings. The client probe now hooks `OnMsgMatchMaking` as well as the success/start notification handlers and waiting-UI lifecycle. The exact nested `MessageNotify` payload schema is still being decoded; small field-5 payloads are now recursively summarized in the capture report without exposing raw bytes.
