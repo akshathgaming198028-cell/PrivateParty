@@ -144,43 +144,124 @@ def parse_platform_register_request(message):
     return result
 
 
+def default_local_profile():
+    """Empty per-install state; catalog item IDs and account values are never copied from captures."""
+    return {
+        "schema_version": 1,
+        "nickname": "",
+        "avatar_id": 0,
+        "profile": {"selected_profile_id": 0, "banner_id": 0, "head_pic_id": 0},
+        "equipment": {
+            "clothes_ids": [0, 0, 0, 0],
+            "pet_id": 0,
+            "pet_skin_id": 0,
+            "weapon_skins": {},
+            "loadouts": [],
+            "pve_primary_weapon": 0,
+        },
+        "inventory": {"owned_items": [], "currencies": {}},
+        "progression": {"gacha_draws": {}, "pass": {}, "collections": {}},
+        "preferences": {"high_fps": None, "shadows": None},
+    }
+
+
+def normalize_local_profile(profile):
+    """Migrate the original nickname-only JSON without discarding future state."""
+    normalized = default_local_profile()
+    if not isinstance(profile, dict):
+        return normalized
+    normalized["nickname"] = profile.get("nickname", "") if isinstance(profile.get("nickname", ""), str) else ""
+    try:
+        normalized["avatar_id"] = int(profile.get("avatar_id", 0) or 0)
+    except (TypeError, ValueError):
+        normalized["avatar_id"] = 0
+    for section in ("profile", "equipment", "inventory", "progression", "preferences"):
+        value = profile.get(section)
+        if isinstance(value, dict):
+            normalized[section].update(value)
+    normalized["schema_version"] = 1
+    return normalized
+
+
+def _write_local_profile_locked(payload):
+    for path in PROFILE_PATHS:
+        try:
+            directory = os.path.dirname(path)
+            if directory and not os.path.isdir(directory):
+                os.makedirs(directory, exist_ok=True)
+            temporary = path + ".tmp"
+            with open(temporary, "w", encoding="utf-8") as stream:
+                json.dump(payload, stream, ensure_ascii=False, separators=(",", ":"))
+            os.replace(temporary, path)
+            return True
+        except Exception:
+            try:
+                if os.path.exists(path + ".tmp"):
+                    os.remove(path + ".tmp")
+            except Exception:
+                pass
+    return False
+
+
 def load_local_profile():
     with PROFILE_LOCK:
         for path in PROFILE_PATHS:
             try:
                 with open(path, "r", encoding="utf-8") as stream:
                     profile = json.load(stream)
-                if isinstance(profile, dict) and isinstance(profile.get("nickname"), str):
-                    return profile
+                if isinstance(profile, dict):
+                    return normalize_local_profile(profile)
             except Exception:
                 pass
-    return {}
+    return default_local_profile()
+
+
+def save_local_profile_state(profile):
+    """Atomically persist local gameplay state; callers must supply locally validated values."""
+    if not isinstance(profile, dict):
+        return False
+    payload = normalize_local_profile(profile)
+    with PROFILE_LOCK:
+        return _write_local_profile_locked(payload)
+
+
+def update_local_profile_state(section, values):
+    """Merge a local state section while preserving all other saved profile/equipment data."""
+    allowed = ("profile", "equipment", "inventory", "progression", "preferences")
+    if section not in allowed or not isinstance(values, dict):
+        return False
+    with PROFILE_LOCK:
+        current = default_local_profile()
+        for path in PROFILE_PATHS:
+            try:
+                with open(path, "r", encoding="utf-8") as stream:
+                    current = normalize_local_profile(json.load(stream))
+                break
+            except Exception:
+                pass
+        current[section].update(values)
+        return _write_local_profile_locked(current)
 
 
 def save_local_profile(nickname, avatar_id=0):
-    """Persist only the player-chosen nickname and avatar ID; never store auth fields."""
-    payload = {
-        "nickname": nickname,
-        "avatar_id": int(avatar_id or 0),
-    }
+    """Persist the player-chosen identity without overwriting future progression/equipment state."""
+    if not isinstance(nickname, str) or not nickname.strip() or len(nickname.strip()) > 32:
+        return False
     with PROFILE_LOCK:
+        current = default_local_profile()
         for path in PROFILE_PATHS:
             try:
-                directory = os.path.dirname(path)
-                if directory and not os.path.isdir(directory):
-                    os.makedirs(directory, exist_ok=True)
-                temporary = path + ".tmp"
-                with open(temporary, "w", encoding="utf-8") as stream:
-                    json.dump(payload, stream, ensure_ascii=False, separators=(",", ":"))
-                os.replace(temporary, path)
-                return True
+                with open(path, "r", encoding="utf-8") as stream:
+                    current = normalize_local_profile(json.load(stream))
+                break
             except Exception:
-                try:
-                    if os.path.exists(path + ".tmp"):
-                        os.remove(path + ".tmp")
-                except Exception:
-                    pass
-    return False
+                pass
+        current["nickname"] = nickname.strip()
+        try:
+            current["avatar_id"] = int(avatar_id or 0)
+        except (TypeError, ValueError):
+            current["avatar_id"] = 0
+        return _write_local_profile_locked(current)
 
 
 def build_platform_register_response(success, reason=""):
