@@ -186,7 +186,7 @@ def inspect_capture(name, data):
     debug_flows = []
     for key, segments in tcp_flows.items():
         src, sport, dst, dport = key
-        direction = "server" if sport == 10701 else "client"
+        direction = "server" if sport in (10701, 13006) else "client"
         stream, ts_at = tcp_stream(segments)
         decoded_frames = decode_tcp_frames(stream, direction)
         heartbeat_frames = []
@@ -281,6 +281,7 @@ def inspect_capture(name, data):
                                    "client_ip": dst, "server_ip": src,
                                    "endpoint": parsed["endpoint"],
                                    "metadata_fields": parsed["metadata_fields"],
+                                   "mode_metadata": parsed["mode_metadata"],
                                    "frame_bytes": len(frame), "tcp_src_port": sport, "tcp_dst_port": dport,
                                    "opaque_token_length": parsed["opaque_token_length"],
                                    "opaque_token_sha256": parsed["opaque_token_sha256"],
@@ -311,6 +312,7 @@ def inspect_capture(name, data):
     output = {"capture": name, "tcp_debug_flows": debug_flows, "tcp_match_events": events, "udp_candidates": []}
     for notification in notifications:
         host, port_text = notification["endpoint"].rsplit(":", 1)
+        game_mode = notification["mode_metadata"]["game_mode"]
         server_port = int(port_text)
         client_ip = notification["client_ip"]
         candidates = {}
@@ -336,6 +338,15 @@ def inspect_capture(name, data):
         for item in candidates.values():
             if item["hello_time"] is None or item["hello_time"] < notification["time"] - 2:
                 continue
+            item["game_mode"] = game_mode
+            if item["cmd100_bytes"] == 780 and game_mode in (1, 15):
+                item["classification"] = "pvp_waiting_island_session"
+            elif item["cmd100_bytes"] == 868 and game_mode in (1, 15):
+                item["classification"] = "pvp_later_battle_session_candidate"
+            elif item["cmd100_bytes"] == 868 and game_mode == 101:
+                item["classification"] = "direct_pve_session"
+            else:
+                item["classification"] = "unclassified"
             item["hello_after_notification_ms"] = round(
                 (item["hello_time"] - notification["time"]) * 1000, 2)
             if item["first_cmd100_time"] is not None:
