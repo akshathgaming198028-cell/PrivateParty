@@ -95,5 +95,41 @@ class ModeFlowSchemaTests(unittest.TestCase):
             validate_mode_streams({"zombie_pve": row})
 
 
+    def test_pvp_requires_duration_fields(self):
+        row = {
+            "map_id": 1, "game_mode": 1, "match_mode": 1,
+            "flow_type": "pvp_waiting_island",
+            "WAIT_WELCOME_HEX": "0011223344556677",
+            "BATTLE_WELCOME_HEX": "0011223344556677",
+            "WAIT_STREAM_B64": encoded_stream(),
+            "BATTLE_STREAM_B64": encoded_stream(),
+            "WAIT_STREAM_COUNT": 1, "BATTLE_STREAM_COUNT": 1,
+        }
+        with self.assertRaisesRegex(ValueError, "WAIT_STREAM_DURATION_MS"):
+            validate_mode_streams({"classic_br": row})
+
+    def test_stream_count_must_match_decoded_records(self):
+        row = {
+            "map_id": 6, "game_mode": 101, "match_mode": 1,
+            "flow_type": "direct_pve",
+            "DIRECT_WELCOME_HEX": "0011223344556677",
+            "DIRECT_STREAM_B64": encoded_stream(),
+            "DIRECT_STREAM_COUNT": 2, "DIRECT_STREAM_DURATION_MS": 1000,
+        }
+        with self.assertRaisesRegex(ValueError, "count mismatch"):
+            validate_mode_streams({"zombie_pve": row})
+
+    def test_malformed_compressed_stream_is_rejected(self):
+        row = {
+            "map_id": 6, "game_mode": 101, "match_mode": 1,
+            "flow_type": "direct_pve",
+            "DIRECT_WELCOME_HEX": "0011223344556677",
+            "DIRECT_STREAM_B64": "eA==",
+            "DIRECT_STREAM_COUNT": 1, "DIRECT_STREAM_DURATION_MS": 1000,
+        }
+        with self.assertRaisesRegex(ValueError, "invalid compressed stream"):
+            validate_mode_streams({"zombie_pve": row})
+
+
 if __name__ == "__main__":
     unittest.main()
