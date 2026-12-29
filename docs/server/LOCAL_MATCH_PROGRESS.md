@@ -484,3 +484,35 @@ The endpoint and secret locations are now directly evidenced by the sample and a
 7. Use the verified request mode value as a TCP response-selection key only after the complete request/reply relationship is fixture-tested. Preserve the current BR replay as fallback; do not fabricate Zombie or other success responses from unverified field substitutions.
 
 This evidence advances the decoder work substantially, but does not yet prove full mode-aware runtime routing or device behavior. The existing Barbosa base, offline target, and no-PC final architecture remain unchanged.
+
+
+## Matchmaking decoder implementation checkpoint — 2026-12-29
+
+Using the user's real Classic/Clash Squad request pair and the 777-byte server notification structure, added a strict standalone decoder module and regression tests:
+
+- `docs/server/matchmaking_protocol.py`
+  - Parses the observed 6-byte client request envelope separately from the 5-byte server notification envelope.
+  - Decodes the nested client request field-2 mode varint.
+  - Extracts the notification's nested UDP endpoint and validates/decodes its 16-byte hex secret.
+  - Returns notification fields 6-8 as unnamed metadata values; it does not assign map/game/match semantics prematurely.
+  - Reports only the opaque token length and never returns or logs token contents.
+  - Rejects malformed lengths, unsupported wire types, duplicate/missing required fields, and invalid secret lengths.
+- `docs/server/test_matchmaking_protocol.py`
+  - Includes the supplied real 105-byte Classic and Clash Squad request samples.
+  - Verifies the observed mode values 1 and 15.
+  - Uses a sanitized synthetic notification fixture to test endpoint/secret extraction without committing the captured opaque JWT token.
+  - Tests strict envelope-length rejection.
+
+Commits:
+- Progress/evidence record: `4042fb8ef64ead423bbf7bc46c0a78f7abd46fbc`
+- Decoder module: `61e7919b35e4e4f613b3c8e6b57762ac035d7957`
+- Decoder regression tests: `2039936f740803bbcbb39fea3cbd7058c814ea29`
+
+Status boundary:
+- The decoder is standalone and not yet wired into `srv_139.py`.
+- The supplied request pair confirms nested request field 2 = Classic 1 / Clash Squad 15 for these captures.
+- Notification nested fields 6-8 are still unnamed integer metadata until cross-mode notification evidence confirms their semantics.
+- The notification's server endpoint and secret are parseable, but the client's UDP source port/session association is not contained in the pasted notification alone.
+- No CI result is claimed for these new files yet, and no new APK has been built or device-tested.
+
+Next: run the decoder tests in the repository's actual test workflow, then inspect client mode-selection and notification-to-UDP correlation. Only after the complete TCP/UDP association is fixture-backed should the runtime replace fixed conversation-index replay with request-aware response selection.
