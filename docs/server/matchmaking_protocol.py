@@ -7,6 +7,8 @@ never returned or logged.
 """
 from __future__ import annotations
 
+import hashlib
+
 
 def read_varint(data: bytes, pos: int):
     value = 0
@@ -128,4 +130,5 @@ def parse_matchmaking_success(frame: bytes):
         "metadata_fields": metadata,
         "mode_metadata": mode_metadata,
         "opaque_token_length": len(token_values[0]),
+        "opaque_token_sha256": hashlib.sha256(token_values[0]).hexdigest(),
     }
