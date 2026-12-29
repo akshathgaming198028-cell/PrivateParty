@@ -37,12 +37,38 @@ def proto_shape(data,depth=0):
     except Exception as e:
         return [{"parse_error":str(e),"remaining":len(data)-pos}]
 
+def first_varint_field(data, wanted):
+    pos = 0
+    try:
+        while pos < len(data):
+            tag, pos = varint(data, pos)
+            field, wire = tag >> 3, tag & 7
+            if wire == 0:
+                value, pos = varint(data, pos)
+                if field == wanted:
+                    return value
+            elif wire == 1:
+                pos += 8
+            elif wire == 2:
+                size, pos = varint(data, pos)
+                pos += size
+            elif wire == 5:
+                pos += 4
+            else:
+                return None
+            if pos > len(data):
+                return None
+    except Exception:
+        return None
+    return None
+
+
 def frame_info(hx):
     b=bytes.fromhex(hx)
     if len(b)>=5 and b[:2]==b"\x03\x00":
         n=int.from_bytes(b[2:5],"big")
         body=b[5:5+n] if 5+n<=len(b) else b""
-        return {"bytes":len(b),"sha256":hashlib.sha256(b).hexdigest(),"cmd":b[0],"region":b[1],"body_len":n,"complete":len(body)==n,"protobuf_shape":proto_shape(body) if body else []}
+        return {"bytes":len(b),"sha256":hashlib.sha256(b).hexdigest(),"cmd":b[0],"region":b[1],"body_len":n,"complete":len(body)==n,"outer_field1_varint":first_varint_field(body,1) if body else None,"protobuf_shape":proto_shape(body) if body else []}
     return {"bytes":len(b),"sha256":hashlib.sha256(b).hexdigest(),"frame_prefix_bytes":min(len(b),8)}
 
 def main():
@@ -59,6 +85,8 @@ def main():
                     if len(b)>=6:
                         n=int.from_bytes(b[2:6],"big")
                         info.update({"cmd":b[0],"region":b[1],"payload_len":n,"complete":len(b)==6+n})
+                        if len(b)==6+n:
+                            info["outer_field1_varint"] = first_varint_field(b[6:], 1)
                         if len(b)==6+n: info["protobuf_shape"]=proto_shape(b[6:])
                     row["request"]=info
                 except Exception:pass
