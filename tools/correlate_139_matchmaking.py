@@ -137,7 +137,7 @@ def decode_tcp_frames(stream, direction):
 
 
 def safe_token_summary(frame):
-    """Inspect JWT-shaped token metadata without returning token or identity values."""
+    """Fingerprint the opaque token and expose only safe expiry metadata."""
     try:
         outer = parse_fields(frame[5:])
         nested_raw = next(value for number, wire, value in outer
@@ -145,10 +145,16 @@ def safe_token_summary(frame):
         nested = parse_fields(nested_raw)
         token = next(value for number, wire, value in nested
                      if number == 4 and wire == 2)
-        parts = token.decode("ascii").split(".")
         result = {"length": len(token),
-                  "sha256": hashlib.sha256(token).hexdigest(),
-                  "jwt_shaped": len(parts) == 3}
+                  "sha256": hashlib.sha256(token).hexdigest()}
+        try:
+            text = token.decode("ascii")
+        except UnicodeDecodeError:
+            result["ascii"] = False
+            return result
+        result["ascii"] = True
+        parts = text.split(".")
+        result["jwt_shaped"] = len(parts) == 3
         if len(parts) != 3:
             return result
         payload = parts[1].replace("-", "+").replace("_", "/")
@@ -161,7 +167,8 @@ def safe_token_summary(frame):
         result["ttl_seconds"] = exp - iat if isinstance(exp, int) and isinstance(iat, int) else None
         return result
     except Exception:
-        return {"jwt_shaped": False, "parseable": False}
+        return {"parseable": False}
+
 
 def inspect_capture(name, data):
     packets = read_packets(data)
