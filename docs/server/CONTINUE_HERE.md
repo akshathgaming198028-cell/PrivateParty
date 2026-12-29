@@ -315,3 +315,6 @@ Settings type layout now confirms `UISettingView.DebugInfoTab` is a GameObject a
 
 
 Latest server tests: run 352 `52636815397` passed 40 tests, including real HTTP handler route checks for `/MajorLogin` (local server_url) and `/GetLoginData` (local TCP endpoints 10701/10702). The signed candidate's runtime code is unchanged from this tested source; the new test addition only expands regression coverage.
+
+
+Disassembly caveat: `UISettingController.OnUIInit` contains an inline data pool near 0x01974174; the initial ARM output stopped there before the later setup blocks. The method spans 0x01973FF4–0x01976B1C. The disassembler now skips invalid 4-byte ARM data words and resumes aligned code; run 106 adds the `_OnUIInit_m__E/F` callbacks for the debug-tab route.
