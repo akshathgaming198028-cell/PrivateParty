@@ -1530,3 +1530,26 @@ Validation:
 - Expanded profile-type extraction workflow `52604373948`: success.
 - Latest protocol/regression workflow at commit `2fff49c7d2b3d78594603fc86dbe8df668cfb891`, run `52604373910`: success.
 - Latest signed candidate remains artifact `18179643312` from run `52603572396`; it has not been installed or device-tested.
+
+
+## 2026-12-30 — Gacha transport correction and route coverage
+
+The exact metadata callback signatures clarify the gacha transport:
+
+- `UIModelGacha_Purchase` at `0x010EDC08` has callback `UIModelGacha_Purchase_c_AnonStorey3___m__0(HttpErrorCode, Object)`.
+- `UIModelGacha_ExchangeGachaExtraReward` at `0x010ED908` has callback `UIModelGacha_ExchangeGachaExtraReward_c_AnonStorey2___m__0(HttpErrorCode, Object)`.
+- `UIModelGacha_RequestDoGachaSpecialExchange` at `0x010ECBCC` also has an `HttpErrorCode, Object` callback.
+- `UIModelGacha_RequestGachaInfoRes` and `RequestGachaDescRes` are HTTP-response handlers.
+
+Therefore the main UI gacha purchase/special-exchange flow is HTTP-backed. The existence of `CSLotteryReq/CSLotteryRes` protobuf classes does not prove that `UIModelGacha_Purchase` sends those TCP messages; do not conflate the two paths. The runtime `HttpManager.RequestPost` probe is now the way to confirm exact command strings and request/response data types.
+
+The active reply table has:
+- `GET /GetGachaInfo` — 50-byte static response, five repeated GachaInfo records.
+- `GET /GetGachaDesc` — 1,506-byte static prize/description response.
+- `POST /GetGachaSpecialExchangeDesc` — 1,088-byte response.
+- `POST /PurchaseGacha` — 32-byte static response.
+- `POST /ExchangeGachaExtraReward` — 15-byte response.
+
+The retained HAR's `GET /GetGachaInfo` response is 60 bytes with five repeated records. Its nested records include field 5 (`not_got_num`) and one record also includes field 8 (`first_draw_reward_num`); the static 50-byte table omits those fields. The 1.39 `GachaInfo` type defines `chest_id`, `lottery_count_weekly`, `exchanged_reward_list`, `next_free_time`, `not_got_num`, one-/ten-draw purchase limits and `first_draw_reward_num`. The static response is a sparse but parseable snapshot, not proof that free-draw timers, purchase limits or results update dynamically.
+
+The Frida probe now records the gacha purchase and exchange arguments, callback error/result presence, result-cache lookup and HTTP command string, without logging request bodies or tokens. The type-layout extractor now includes GachaResultInfo, GachaShowItem, ExchangedAward and special-exchange message models. Incubator/turntable rendering and actual prize-result persistence remain unverified.
