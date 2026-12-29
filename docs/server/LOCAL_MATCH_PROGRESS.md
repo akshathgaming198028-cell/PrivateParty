@@ -411,3 +411,23 @@ Added a small pure-Python routing layer and regression tests:
 Tests: `docs/server/test_mode_routing.py` covers all three verified metadata tuples, invalid metadata, unknown tuples, PvP stage sizing, Zombie's direct flow, and fail-closed handling.
 
 Important integration boundary: these helpers are not yet imported by `srv_139.py`. The runtime still lacks a proven parser that extracts the selected metadata from the actual MatchmakingSussNtf and associates it with the UDP session. Do not install a candidate on the strength of this helper alone. Next: derive and test the notification metadata decoder from the captured protobuf bytes, then bind the decoded mode to the correct match session before switching WELCOME/stream data.
+
+
+## Runtime routing investigation — capture-artifact audit — 2026-12-29
+
+Inspected the actual 139-mode-capture-data artifact from workflow 52462736995 (artifact 18118914050, 4,769,155 bytes). It contains only the generated mode_capture_data.py; it does not contain the source PCAPs or the raw TCP matchmaking notification. Therefore it is sufficient to inspect the extracted UDP datasets and their summaries, but it cannot establish protobuf field numbers for selected-mode metadata or a match/session correlation key.
+
+Verified directly from the generated artifact:
+- Classic BR: metadata (map_id=1, game_mode=1, match_mode=1), PvP waiting-island flow; 4,681 waiting packets / 32,734 ms and 47,798 battle packets / 414,767 ms.
+- Clash Squad: metadata (1,15,1), PvP waiting-island flow; 2,349 waiting packets / 32,386 ms and 33,553 battle packets / 455,778 ms.
+- Zombie PvE: metadata (6,101,1), direct-PvE flow; 38,030 packets / 913,244 ms. The extracted command histogram includes one cmd=100 plus subsequent PvE command families and boss/wave-related activity; no Waiting Island stream is defined for this flow.
+
+This confirms that the mode datasets are substantial and distinct, and reinforces that Zombie must enter the direct PvE replay path rather than receive PvP waiting/battle stages. It does not prove the server can identify the selected mode at runtime.
+
+Runtime source audit reconfirmed the blocker:
+- srv_139.py still imports only the legacy udp_capture_data BR stream module.
+- UDP HELLO sessions still alternate waiting/battle using a per-client-IP counter.
+- A cmd=100 arriving without a HELLO-created session is still guessed from packet length.
+- TCP 10701 still sends CONV[idx] and increments a fixed per-connection conversation index, without matching request content or decoding the matchmaking-success notification.
+
+No speculative protobuf field mapping was added. The next required evidence is the raw TCP MatchmakingSussNtf frame (or the PC kit's lobby_by_content.json plus captured request/reply bytes) together with the corresponding UDP session tuple/port from the same run. Once available, write a fixture-driven notification decoder and session-correlation tests first; only then wire mode selection into srv_139.py. The existing Barbosa base and the offline/no-PC final architecture remain unchanged.
