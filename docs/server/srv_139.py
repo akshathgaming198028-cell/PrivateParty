@@ -45,6 +45,19 @@ def log(msg):
 
 log('srv139 module loaded')
 
+BILLBOARD_MESSAGE = "Welcome to Infernuzz's Offline Game"
+
+
+def rewrite_version_response(body):
+    """Return the captured 1.39 version JSON with local version and billboard values."""
+    payload = json.loads(body.decode('utf-8'))
+    if not isinstance(payload, dict):
+        raise ValueError("version response must be a JSON object")
+    payload["remote_version"] = "1.39.0"
+    payload["remote_option_version"] = "1.39.0"
+    payload["billboard_msg"] = BILLBOARD_MESSAGE
+    return json.dumps(payload, separators=(',', ':')).encode('utf-8')
+
 BY_PATH = {}
 BY_METHOD_PATH = {}
 for key, v in REPLIES.items():
@@ -60,19 +73,6 @@ for key, v in REPLIES.items():
 def lookup_http_response(method, path):
     """Prefer the captured method/path pair; retain path fallback for legacy callers."""
     return BY_METHOD_PATH.get((method.upper(), path), BY_PATH.get(path))
-
-BILLBOARD_MESSAGE = "Welcome to Infernuzz's Offline Game"
-
-
-def rewrite_version_response(body):
-    """Return the captured 1.39 version JSON with local version and billboard values."""
-    payload = json.loads(body.decode('utf-8'))
-    if not isinstance(payload, dict):
-        raise ValueError("version response must be a JSON object")
-    payload["remote_version"] = "1.39.0"
-    payload["remote_option_version"] = "1.39.0"
-    payload["billboard_msg"] = BILLBOARD_MESSAGE
-    return json.dumps(payload, separators=(',', ':')).encode('utf-8')
 
 # the game's server address: point it at this phone's TCP lobby
 def _read_varint(data, pos):
