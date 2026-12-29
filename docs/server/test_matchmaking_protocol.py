@@ -64,6 +64,7 @@ class MatchmakingProtocolTests(unittest.TestCase):
         self.assertEqual(decoded["mode_metadata"], {"map_id": 1, "game_mode": 1, "match_mode": 1})
         self.assertEqual(decoded["opaque_token_length"], 12)
         self.assertNotIn("token", decoded)
+        self.assertNotIn(b"opaque-token", repr(decoded).encode("utf-8"))
 
 
     def test_client_mode_101_is_decoded(self):
