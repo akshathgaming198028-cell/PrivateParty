@@ -210,6 +210,13 @@ class AuxiliaryTcpTests(unittest.TestCase):
                 self.assertEqual(reloaded["equipment"]["pet_id"], 9)
                 self.assertEqual(reloaded["equipment"]["weapon_skins"], {"primary": 555})
                 self.assertEqual(reloaded["inventory"]["currencies"]["gold"], 5000)
+                # A later nickname/avatar update must not reset saved equipment or inventory.
+                self.assertTrue(self.srv.save_local_profile("OfflineBossRenamed", 8))
+                after_identity_change = self.srv.load_local_profile()
+                self.assertEqual(after_identity_change["nickname"], "OfflineBossRenamed")
+                self.assertEqual(after_identity_change["avatar_id"], 8)
+                self.assertEqual(after_identity_change["equipment"]["pet_skin_id"], 12)
+                self.assertEqual(after_identity_change["inventory"]["currencies"]["diamonds"], 250)
             finally:
                 self.srv.PROFILE_PATHS = old_paths
 
