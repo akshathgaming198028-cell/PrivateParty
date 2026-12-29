@@ -15,6 +15,15 @@ from correlate_139_matchmaking import read_packets, tcp_stream
 PORTS = {6674, 8012, 8006, 11006, 12006, 13006}
 
 
+def ipv4_text(value):
+    try:
+        text = value.decode("ascii")
+        ipaddress.ip_address(text)
+        return text
+    except Exception:
+        return None
+
+
 def endpoint_text(value):
     try:
         text = value.decode("ascii")
@@ -39,8 +48,11 @@ def shape(data, depth=0):
             shown = value if value <= 100000 else "<large-varint>"
         elif wire == 2:
             endpoint = endpoint_text(value)
+            ip_text = ipv4_text(value)
             if endpoint:
                 shown = {"endpoint": endpoint}
+            elif ip_text:
+                shown = {"ipv4": ip_text}
             elif depth < 2 and len(value) <= 512:
                 nested = shape(value, depth + 1)
                 shown = {"bytes": len(value), "nested": nested} if nested else {"bytes": len(value)}
