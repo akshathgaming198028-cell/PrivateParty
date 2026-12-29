@@ -718,3 +718,12 @@ The combined protocol regression suite passed on commit `3b39a4c4252a2b9e3b3f66e
 ### Static disassembly limitation
 
 A first ARM/Thumb disassembly pass indexed 179,697 metadata method entries and emitted the selected method regions, but the decoded instructions at the reported virtual addresses are not coherent enough to establish a trustworthy body-level call graph; no direct BL/BLX callers were resolved for the target list. Treat the metadata addresses as hook candidates only, not as independently verified function bodies. The Frida probe's attach results and actual call order in the Barbosa process are the required validation before drawing conclusions about which spawn methods execute.
+
+
+### Captured server TCP frame cadence
+
+The timestamped TCP stream scan found that cmd=8 heartbeat frames are not isolated noise: they recur at roughly 8-second intervals throughout the lobby/matchmaking connection. Observed frame sizes are 21 bytes in the SENT/Clash Squad captures and 22 bytes in br phuss/Zombie. The payload fingerprint remains stable for long runs but changes at later phases, so it is not safe to replace the whole sequence with one arbitrary repeated frame.
+
+The stream also contains short 14-byte cmd=3 replies before the final MatchmakingSussNtf (777/774/772/775 bytes). In the SENT capture, the final notification occurs around 74.16 seconds after the server TCP stream's first frame; the mode-1 request and notification timestamps remain 15.256 seconds apart. The CS and Zombie captures show the final notification around 80.17 and 112.86 seconds after their stream starts, with their mode-specific requests occurring earlier in the same connection. A new report now attaches request-relative and notification-relative timestamps plus protobuf field shapes to each server frame, without emitting raw token or secret bytes.
+
+This reinforces the need to replace the bulk `CONV[idx]` send with a timed response scheduler. The client keepalive ACK path is now fixed, but cmd=8 frames still need their captured cadence and phase-specific payloads.
