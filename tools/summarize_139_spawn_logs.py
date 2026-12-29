@@ -11,7 +11,7 @@ TERMS = [
     "PlayerNetwork", "PlayerSpawnRegion", "PlayerSpawnPoint", "Spawn", "Revive", "Camera", "camera", "Join",
     "Entity", "cmd=101", "cmd=118", "cmd=130", "cmd=500", "cmd=501",
     "MajorLogin", "GetLoginData", "GuestLogin", "token/inspect", "oauth", "login",
-    "HTTP UNKNOWN", "HTTP OK", "timeout", "exception", "failed",
+    "HTTP UNKNOWN", "HTTP OK", "timeout", "exception", "failed",\n    "Player.CreatePlayer", "OnMsgMatchMakingSussNtf", "OnMsgMatchMakingStartNtf",\n    "NetworkMessageDispatcher", "RegisterHandler", "GetCmdType", "Invoke",\n    "PVEAISpawnPoint", "ZombieWanderingSpawnPoint", "OnZombieSync",\n    "OnBossSpawn", "OnBossHPChanged", "IsMatchMakingLoading",\n    "RequestStartMatchMaking", "MatchmakingSussNtf.get_map_id",\n    "MatchmakingSussNtf.get_game_mode", "MatchmakingSussNtf.get_match_mode",
 ]
 REDACTIONS = [
     (re.compile(r"eyJ[A-Za-z0-9_./+=-]{24,}"), "[REDACTED_TOKEN]"),
