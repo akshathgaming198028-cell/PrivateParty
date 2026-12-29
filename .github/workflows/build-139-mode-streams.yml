@@ -8,6 +8,7 @@ on:
       - ".github/workflows/build-139-mode-streams.yml"
       - "tools/extract_139_udp_stream.py"
       - "tools/extract_139_mode_streams.py"
+      - "tools/test_139_mode_stream_schema.py"
   workflow_dispatch:
 
 permissions:
@@ -27,7 +28,8 @@ jobs:
           set -euo pipefail
           mkdir -p input/research build
           gh release download Research --pattern "PCAPdroid.zip" --dir input/research --repo "$GH_REPO"
-          python3 -m py_compile tools/extract_139_udp_stream.py tools/extract_139_mode_streams.py
+          python3 -m py_compile tools/extract_139_udp_stream.py tools/extract_139_mode_streams.py tools/test_139_mode_stream_schema.py
+          python3 tools/test_139_mode_stream_schema.py
           python3 tools/extract_139_mode_streams.py --pcap-zip input/research/PCAPdroid.zip --output build/mode_capture_data.py
           python3 -m py_compile build/mode_capture_data.py
       - uses: actions/upload-artifact@v4
