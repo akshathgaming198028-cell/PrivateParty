@@ -112,9 +112,10 @@ def main():
             "response_mime_type": response_content.get("mimeType"),
             "response_body_sha256": hashlib.sha256(response_raw).hexdigest() if response_raw else None,
             "response_body_shape": json_shape(response_raw),
-            "login_profile_nested_shape": (
+            "response_nested_shape": (
                 nested_protobuf_shape(response_raw)
-                if parsed.path == "/LoginGetProfile" and response_raw else None
+                if parsed.path in ("/LoginGetProfile", "/GetLoginData", "/GetGachaInfo")
+                and response_raw else None
             ),
         })
     counts = {}
