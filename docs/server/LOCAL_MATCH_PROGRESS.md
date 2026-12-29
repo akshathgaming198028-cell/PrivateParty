@@ -1690,3 +1690,18 @@ The static `POST /PurchaseGacha` reply is 32 bytes: one nested six-field `Exchan
 
 
 The `GameModeSettingManager.GetModeSetting` return-object trace now summarizes the actual local rule fields for each requested map/mode: player/vehicle HP, inventory enabled, in-game quit, unlimited ammo, unlimited bag capacity, big-head flag and score-to-win. This can distinguish a mode whose menu is visible from one whose local gameplay configuration is missing or inappropriate.
+
+
+## 2026-12-30 — Backpack and loadout state audit
+
+The static `POST /GetBackpack` response is 43,251 bytes and contains the expected top-level `wallet`, `selected_items` and repeated `items` fields. Structural analysis found:
+
+- 1,773 inventory `Item` records.
+- `SelectedItems` includes avatar ID, skin colour, four equipped clothes IDs, banner, head picture, slots and PVE primary weapon skin.
+- The captured `SelectedItems.loadouts` list is absent/empty; the captured emotes, shows and ranking-card fields are also absent.
+- Each inventory item in this capture carries status field 7; item type/subtype are omitted and therefore must be derived from the local item catalog. No item IDs, quantities or wallet balances were emitted by the analyzer.
+- Wallet submessage contains two fields; their values were intentionally not reported.
+
+The exact request model `CSChooseLoadoutReq` contains `loadouts: uint[]` and `group_id: ulong` (not the old/new/bool fields suggested by the UI method signature alone). `CSGetSelectedItemsRes` wraps a `SelectedItems` object. The 69-byte static `GET /ChooseLoadout` response has one nested field and is consistent with a selected-items response, but its nested structure is being checked separately. The 29-byte `POST /SelectProfile` response is similarly a one-field wrapper.
+
+The current static backpack snapshot therefore provides a large inventory but not a complete loadout/emote/collection state. A real offline implementation needs to persist the chosen clothes, loadout array, banner/head picture, slots, emotes, shows, PVE weapon skin and ranking cards, then rewrite `GetBackpack` and mutation responses from that state. The runtime protobuf-tag and HTTP-command hooks now cover `CSChooseLoadoutReq`, `SelectedItems`, `Item`, and collection mutations; no dynamic inventory mutation is claimed yet.
