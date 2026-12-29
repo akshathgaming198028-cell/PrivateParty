@@ -39,13 +39,20 @@ def log(msg):
 log('srv139 module loaded')
 
 BY_PATH = {}
+BY_METHOD_PATH = {}
 for key, v in REPLIES.items():
-    path = key.split(' ', 1)[1]
+    method, path = key.split(' ', 1)
     body = base64.b64decode(v['b64'])
     if path == '/live/ver.php':
         # the APK is 1.39.0; the version reply must match it (the download-error check)
         body = body.replace(b'"1.39.5"', b'"1.39.0"')
+    BY_METHOD_PATH[(method.upper(), path)] = body
     BY_PATH.setdefault(path, body)
+
+
+def lookup_http_response(method, path):
+    """Prefer the captured method/path pair; retain path fallback for legacy callers."""
+    return BY_METHOD_PATH.get((method.upper(), path), BY_PATH.get(path))
 # the game's server address: point it at this phone's TCP lobby
 def _read_varint(data, pos):
     value = 0
@@ -805,7 +812,7 @@ class H(http.server.BaseHTTPRequestHandler):
         length = int(self.headers.get('Content-Length') or 0)
         if length:
             self.rfile.read(length)
-        body = BY_PATH.get(path)
+        body = lookup_http_response(self.command, path)
         if body is None:
             log('HTTP UNKNOWN %s %s' % (self.command, path))
             self._reply(b'')
