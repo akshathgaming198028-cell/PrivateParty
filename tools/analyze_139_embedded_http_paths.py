@@ -110,8 +110,19 @@ def main():
     args = parser.parse_args()
 
     local_config = {"present": False}
+    resource_inventory = {}
     with zipfile.ZipFile(args.apk) as apk:
-        if LOCAL_CONFIG in apk.namelist():
+        archive_names = apk.namelist()
+        top_level = collections.Counter(name.split("/", 1)[0] for name in archive_names)
+        keywords = ("assetbundle", "abhotupdates", "expansion", "resource", "streamingassets", "obb", "hotupdate", "sbt", "download")
+        resource_matches = [name for name in archive_names if any(word in name.lower() for word in keywords)]
+        resource_inventory = {
+            "archive_entry_count": len(archive_names),
+            "top_level_entry_counts": dict(sorted(top_level.items())),
+            "resource_keyword_match_count": len(resource_matches),
+            "resource_keyword_match_sample": resource_matches[:250],
+        }
+        if LOCAL_CONFIG in archive_names:
             try:
                 config = json.loads(apk.read(LOCAL_CONFIG).decode("utf-8"))
                 local_config = {"present": True, "values": {k: config.get(k) for k in LOCAL_CONFIG_KEYS if k in config}}
@@ -183,6 +194,8 @@ def main():
         "different_body_collisions": sum(x["different_bodies"] for x in collisions),
         "embedded_login_data": login_data,
         "local_config": local_config,
+        "resource_asset_inventory": resource_inventory,
+        "resource_asset_inventory": resource_inventory,
     }
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
