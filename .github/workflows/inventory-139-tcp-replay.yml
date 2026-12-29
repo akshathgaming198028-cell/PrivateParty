@@ -6,6 +6,7 @@ on:
       - feature/legendary-139-aux-tcp
     paths:
       - ".github/workflows/inventory-139-tcp-replay.yml"
+      - "tools/inventory_139_tcp_replay.py"
   workflow_dispatch:
 
 permissions:
