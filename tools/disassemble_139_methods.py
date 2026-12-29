@@ -37,6 +37,7 @@ TARGETS = [
     "UISettingController_OnTopTabClick", "UISettingView_OnInit",
     "UISettingController__OnUIInit_m__0", "UISettingController__OnUIInit_m__1",
     "UISettingController__OnUIInit_m__2", "UISettingController__OnUIInit_m__3",
+    "UISettingController__OnUIInit_m__E", "UISettingController__OnUIInit_m__F",
     "GameConfig_get_ShowDebugInfo", "GameConfig_set_ShowDebugInfo",
     "GameConfig_get_DisplayDebugInfo", "GameConfig_get_DebugSkipRoomCheck",
     "GameConfig_get_TestChangeClothIngame", "GameConfig_set_TestChangeClothIngame",
