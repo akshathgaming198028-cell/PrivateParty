@@ -2,7 +2,7 @@
 import unittest
 
 from matchmaking_protocol import (
-    parse_client_match_start, parse_matchmaking_success, parse_fields,
+    parse_client_match_start, parse_matchmaking_success,
 )
 
 
@@ -68,7 +68,7 @@ class MatchmakingProtocolTests(unittest.TestCase):
             + fld_varint(4, 5)
             + fld_bytes(5, inner)
         )
-        frame = b"\x03\x00" + len(body).to_bytes(3, "big") + body
+        frame = b"\\x03\\x00" + len(body).to_bytes(3, "big") + body
         decoded = parse_matchmaking_success(frame)
         self.assertEqual(decoded["endpoint"], "127.0.0.1:10112")
         self.assertEqual(decoded["secret"].hex(),
@@ -79,7 +79,7 @@ class MatchmakingProtocolTests(unittest.TestCase):
 
     def test_rejects_wrong_server_frame_length(self):
         body = fld_bytes(5, b"")
-        frame = b"\x03\x00" + (len(body) + 1).to_bytes(3, "big") + body
+        frame = b"\\x03\\x00" + (len(body) + 1).to_bytes(3, "big") + body
         with self.assertRaisesRegex(ValueError, "server frame length"):
             parse_matchmaking_success(frame)
 
