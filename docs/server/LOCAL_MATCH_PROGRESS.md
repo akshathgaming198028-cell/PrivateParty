@@ -643,3 +643,14 @@ The old feedback confirms at least one prior run successfully reached the main s
 - Spawn trace indexing: CI passed on commit `e347a24256247fd9ad8a09b05035f4ee10274aaf`.
 - IL2CPP method-address inspection: first run completed successfully; the stack-offset mapping extension is still running.
 - No runtime routing change or new APK has been made from these research findings.
+
+
+### Opaque match-token comparison across captures
+
+The correlation report now records only SHA-256 fingerprints and lengths for the nested notification token; no token bytes or decoded identity claims are emitted. All four captured notification tokens differ:
+- SENT Classic: 687 bytes
+- br phuss Classic: 684 bytes
+- Clash Squad: 684 bytes
+- Zombie: 687 bytes
+
+Their SHA-256 fingerprints are distinct. The token is opaque/non-standard-JWT in these captures. Therefore the BR notification in `tcp_conv.b64` cannot be assumed to be a valid CS or Zombie session token just because its metadata fields can be rewritten. Before runtime reusing that token across modes, we must either preserve a captured mode-specific token/notification or prove from client handling that this token is not validated/consumed in a way that matters. The local UDP responder currently focuses on the TEA secret and packet stream; the client-side use of this token remains an open question.
