@@ -144,11 +144,19 @@ def inspect_capture(name, data):
             key = (src, sport, dst, dport)
             tcp_flows.setdefault(key, []).append((seq, ts, payload))
     events = []
+    debug_flows = []
     for key, segments in tcp_flows.items():
         src, sport, dst, dport = key
         direction = "server" if sport == 10701 else "client"
         stream, ts_at = tcp_stream(segments)
-        for offset, frame in decode_tcp_frames(stream, direction):
+        decoded_frames = decode_tcp_frames(stream, direction)
+        debug_flows.append({"src":src,"sport":sport,"dst":dst,"dport":dport,
+            "direction":direction,"tcp_segments":len(segments),"stream_bytes":len(stream),
+            "stream_prefix_hex":stream[:12].hex(),
+            "frame_count":len(decoded_frames),
+            "frame_prefixes":[{"offset":off,"bytes":len(frame),"prefix_hex":frame[:8].hex()}
+                              for off,frame in decoded_frames[:12]]})
+        for offset, frame in decoded_frames:
             if len(frame) < 5 or frame[0] != 3:
                 continue
             try:
@@ -170,7 +178,7 @@ def inspect_capture(name, data):
             except ValueError:
                 continue
     notifications = [e for e in events if e["kind"] == "notification"]
-    output = {"capture": name, "tcp_match_events": events, "udp_candidates": []}
+    output = {"capture": name, "tcp_debug_flows": debug_flows, "tcp_match_events": events, "udp_candidates": []}
     for notification in notifications:
         host, port_text = notification["endpoint"].rsplit(":", 1)
         server_port = int(port_text)
