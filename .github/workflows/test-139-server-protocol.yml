@@ -22,7 +22,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Compile protocol research modules
-        run: python3 -m py_compile docs/server/matchmaking_protocol.py docs/server/test_matchmaking_protocol.py
+        run: python3 -m py_compile docs/server/matchmaking_protocol.py docs/server/test_matchmaking_protocol.py docs/server/mode_routing.py docs/server/test_mode_routing.py
       - name: Run protocol regression tests
         working-directory: docs/server
-        run: python3 -m unittest -v test_matchmaking_protocol
+        run: |
+          python3 -m unittest -v test_matchmaking_protocol
+          python3 -m unittest -v test_mode_routing
