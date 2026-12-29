@@ -265,8 +265,12 @@ def extract_direct_pve(pcap_data: bytes):
         raise ValueError("direct PvE stream missing required commands: %s" %
                          sorted(required - commands))
     special_timeline = collections.defaultdict(collections.Counter)
+    command_times = collections.defaultdict(list)
+    command_counts = collections.Counter()
     for delta_ms, packet in stream:
         command = parse_header(packet)[1]
+        command_counts[command] += 1
+        command_times[command].append(delta_ms)
         if command >= 1000:
             special_timeline[delta_ms // 60000][command] += 1
 
@@ -293,6 +297,12 @@ def extract_direct_pve(pcap_data: bytes):
             {"minute": minute, "counts": dict(sorted(counts.items()))}
             for minute, counts in sorted(special_timeline.items())
         ],
+        "sparse_command_events": {
+            str(command): [round(value / 1000.0, 2)
+                           for value in times]
+            for command, times in sorted(command_times.items())
+            if command not in (2, 3, 100) and command_counts[command] <= 50
+        },
     }
 
 
