@@ -10,6 +10,7 @@ on:
       - "tools/analyze_139_http_login.py"
       - "tools/analyze_139_embedded_http_paths.py"
       - "tools/analyze_139_aux_tcp.py"
+      - "tools/analyze_139_all_network_flows.py"
       - "tools/analyze_139_login_network.py"
       - "tools/test_analyze_139_aux_tcp.py"
       - "tools/extract_139_spawn_type_layouts.py"
@@ -37,7 +38,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Compile protocol research modules
-        run: python3 -m py_compile docs/server/matchmaking_protocol.py docs/server/test_matchmaking_protocol.py tools/analyze_139_udp_payloads.py tools/analyze_139_http_login.py tools/analyze_139_embedded_http_paths.py tools/analyze_139_aux_tcp.py tools/test_analyze_139_aux_tcp.py tools/extract_139_spawn_type_layouts.py docs/server/mode_routing.py docs/server/test_mode_routing.py
+        run: python3 -m py_compile docs/server/matchmaking_protocol.py docs/server/test_matchmaking_protocol.py tools/analyze_139_udp_payloads.py tools/analyze_139_http_login.py tools/analyze_139_embedded_http_paths.py tools/analyze_139_aux_tcp.py tools/analyze_139_all_network_flows.py tools/test_analyze_139_aux_tcp.py tools/extract_139_spawn_type_layouts.py docs/server/mode_routing.py docs/server/test_mode_routing.py
       - name: Compile embedded server and regression tests
         run: python3 -m py_compile docs/server/srv_139.py tools/test_srv139_aux_tcp.py
       - name: Check Frida probe JavaScript syntax
