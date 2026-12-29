@@ -180,6 +180,8 @@ class AuxiliaryTcpTests(unittest.TestCase):
                 self.assertEqual(saved["nickname"], "Guest_42")
                 self.assertIn("equipment", saved)
                 self.assertIn("inventory", saved)
+            finally:
+                self.srv.PROFILE_PATHS = old_paths
 
     def test_local_profile_state_survives_identity_update_and_reload(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -232,8 +234,6 @@ class AuxiliaryTcpTests(unittest.TestCase):
                 self.assertEqual(migrated["avatar_id"], 3)
                 self.assertEqual(migrated["schema_version"], 1)
                 self.assertEqual(migrated["equipment"]["clothes_ids"], [0, 0, 0, 0])
-            finally:
-                self.srv.PROFILE_PATHS = old_paths
             finally:
                 self.srv.PROFILE_PATHS = old_paths
 
