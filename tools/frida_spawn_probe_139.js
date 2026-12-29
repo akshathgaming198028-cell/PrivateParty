@@ -13,6 +13,11 @@ const MODULE_NAME = 'libil2cpp.so';
 const startedAt = Date.now();
 const counts = Object.create(null);
 let installed = false;
+let syncStateCalls = 0;
+let kinematicsCalls = 0;
+let uiUpdateCalls = 0;
+let loadingCalls = 0;
+let unserializeCalls = 0;
 
 function emit(name, details) {
     counts[name] = (counts[name] || 0) + 1;
@@ -81,12 +86,20 @@ function install() {
     attach(mod.base, 'UIFrontEndScene.OnStartMatchMaking', 0x00BEFC48);
     attach(mod.base, 'UIFrontEndScene.OnEndMatchMaking', 0x00BF0430);
     attach(mod.base, 'UIMatchMakingWatingController.OnUIInit', 0x014F8A68);
-    attach(mod.base, 'UIMatchMakingWatingController.Update', 0x014F8C68);
+    attach(mod.base, 'UIMatchMakingWatingController.Update', 0x014F8C68,
+        function(args) {
+            uiUpdateCalls++;
+            if (uiUpdateCalls === 1 || uiUpdateCalls % 60 === 0)
+                emit('UIMatchMakingWatingController.Update', 'calls=' + uiUpdateCalls);
+        });
     attach(mod.base, 'UIMatchMakingWatingController.OnBtnCancel', 0x014F8E30);
     attach(mod.base, 'UIFrontEndScene.IsMatchMakingLoading', 0x00BF21E4,
-        null, function(retval) {
-            emit('UIFrontEndScene.IsMatchMakingLoading',
-                'value=' + retval.toInt32());
+        function(args) {
+            loadingCalls++;
+        }, function(retval) {
+            if (loadingCalls === 1 || loadingCalls % 60 === 0)
+                emit('UIFrontEndScene.IsMatchMakingLoading',
+                    'calls=' + loadingCalls + ' value=' + retval.toInt32());
         });
 
     // Match-found notification handler and decoded protobuf accessors.
@@ -137,7 +150,12 @@ function install() {
     attach(mod.base, 'PlayerRoundSpawnPoints.ctor', 0x01EE1F60);
 
     // Room data deserialization / object creation.
-    attach(mod.base, 'TCPClientMessageUtil.UnSerialize.RoomStateNtf', 0x00BBEAB0);
+    attach(mod.base, 'TCPClientMessageUtil.UnSerialize', 0x00BBEAB0,
+        function(args) {
+            unserializeCalls++;
+            if (unserializeCalls === 1 || unserializeCalls % 30 === 0)
+                emit('TCPClientMessageUtil.UnSerialize', 'calls=' + unserializeCalls);
+        });
     attach(mod.base, 'RoomStateNtf.ctor', 0x0232DAEC);
     attach(mod.base, 'RoomPlayerInfo.ctor', 0x0232D6F4);
 
@@ -148,8 +166,18 @@ function install() {
         emit('PlayerNetwork.SetIsInWaitingRoom',
             'this=' + args[0] + ' value=' + args[1].toInt32());
     });
-    attach(mod.base, 'PlayerNetwork.SyncStateWithServer', 0x0094B954);
-    attach(mod.base, 'PlayerNetwork.UpdateKinematics', 0x00948490);
+    attach(mod.base, 'PlayerNetwork.SyncStateWithServer', 0x0094B954,
+        function(args) {
+            syncStateCalls++;
+            if (syncStateCalls === 1 || syncStateCalls % 30 === 0)
+                emit('PlayerNetwork.SyncStateWithServer', 'calls=' + syncStateCalls);
+        });
+    attach(mod.base, 'PlayerNetwork.UpdateKinematics', 0x00948490,
+        function(args) {
+            kinematicsCalls++;
+            if (kinematicsCalls === 1 || kinematicsCalls % 60 === 0)
+                emit('PlayerNetwork.UpdateKinematics', 'calls=' + kinematicsCalls);
+        });
     attach(mod.base, 'PlayerNetwork.ReviveInitMotionState', 0x0094AA68);
     attach(mod.base, 'Player.ReviveInitMotionState', 0x0092B290);
 
