@@ -86,7 +86,11 @@ const interestingProtoMemberNames = {
     is_new: true, config_start_time: true, config_end_time: true,
     player_count_limit: true, level_visual_style: true, difficulty: true,
     weekday: true, map_mode: true, config_id: true, info_id: true,
-    is_permanent: true, force_autoMatch: true, start_time: true, end_time: true
+    is_permanent: true, force_autoMatch: true, start_time: true, end_time: true,
+    draw_type: true, consume_type: true, repurchase: true, is_repurchase: true,
+    chest_sub_id: true, gacha_type: true, count: true, condition_num: true,
+    is_login: true, loadouts: true, group_id: true, old_loadout: true,
+    new_loadout: true, currency_type: true, slot_index: true
 };
 
 function emit(name, details) {
