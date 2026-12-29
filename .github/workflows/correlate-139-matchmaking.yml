@@ -7,6 +7,7 @@ on:
     paths:
       - ".github/workflows/correlate-139-matchmaking.yml"
       - "tools/correlate_139_matchmaking.py"
+      - "tools/inventory_139_tcp_replay.py"
       - "docs/server/matchmaking_protocol.py"
       - "docs/server/test_matchmaking_protocol.py"
   workflow_dispatch:
