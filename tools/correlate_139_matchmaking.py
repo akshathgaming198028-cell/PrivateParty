@@ -18,7 +18,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "docs" / "server"))
 
 from extract_139_udp_stream import parse_header
-from matchmaking_protocol import parse_client_match_start, parse_matchmaking_success, parse_fields
+from matchmaking_protocol import parse_client_match_start, parse_matchmaking_success, parse_fields\nfrom mode_routing import mode_from_metadata, udp_stage_for_mode
 from test_matchmaking_protocol import CLASSIC, CLASH_SQUAD
 
 
@@ -312,7 +312,7 @@ def inspect_capture(name, data):
     output = {"capture": name, "tcp_debug_flows": debug_flows, "tcp_match_events": events, "udp_candidates": []}
     for notification in notifications:
         host, port_text = notification["endpoint"].rsplit(":", 1)
-        game_mode = notification["mode_metadata"]["game_mode"]
+        mode_metadata = notification["mode_metadata"]\n        mode_name = mode_from_metadata(mode_metadata["map_id"], mode_metadata["game_mode"], mode_metadata["match_mode"])
         server_port = int(port_text)
         client_ip = notification["client_ip"]
         candidates = {}
