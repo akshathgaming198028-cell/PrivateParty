@@ -17,7 +17,7 @@ TERMS = [
     "PVEAISpawnPoint", "ZombieWanderingSpawnPoint", "OnZombieSync",
     "OnBossSpawn", "OnBossHPChanged", "IsMatchMakingLoading",
     "RequestStartMatchMaking", "MatchmakingSussNtf.get_map_id",
-    "MatchmakingSussNtf.get_game_mode", "MatchmakingSussNtf.get_match_mode",
+    "MatchmakingSussNtf.get_game_mode", "MatchmakingSussNtf.get_match_mode",\n    "SEQ ", "STATE ", "NAMED ", "name=", "UDPSession",\n    "DecTempBuffer", "InvokeConnectionResult", "LobbyGameCutScene",\n    "LobbyFogSetting", "RoomStateNtf", "RoomPlayerInfo", "CALL ",
 ]
 REDACTIONS = [
     (re.compile(r"eyJ[A-Za-z0-9_./+=-]{24,}"), "[REDACTED_TOKEN]"),
