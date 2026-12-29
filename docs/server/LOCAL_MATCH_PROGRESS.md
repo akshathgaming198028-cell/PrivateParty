@@ -1933,3 +1933,26 @@ The user requested enabling the debug button in the builds. Existing 1.39 localC
 ### Priority clarification
 
 ARM64 compatibility is not a current blocker by user direction. Prioritize making the current 1.39 build work first; keep the ABI finding recorded but do not divert the immediate workstream to an arm64 port.
+
+
+## 2026-12-30 — Smokey archive inventory reveals a substantial server source tree
+
+The first completed Smokey/Research inspection workflows produced artifact reports:
+- Run 52630822687, artifact 18189953503.
+- Run 52630855892, artifact 18190966587.
+- Both reports have the same SHA-256 digest: `31a3b80ef2b9a7d035fd9709bdae30eeb4a1528dfa54a6ba43cded3a64f35878` (828,285-byte artifact ZIP).
+
+The report is now downloaded and inspected. Important discovery: `2022.Server.stuff.zip` is not merely a collection of loose binaries. It contains 3,651 entries (15,576,710 bytes) under a top-level `privateparty-139-embedded/` directory, including:
+- `PROGRESS.md` and `PrivateParty-1.39-embedded-progress.md`.
+- A substantial `smoky2022-server/` Node.js source tree with HTTP handlers, TCP framing/gateway/matchmaker/room logic, protocol definitions, database/state modules, configuration/catalog data, LAN discovery/routes, and a `bootstrap.js`.
+- Relevant source paths include `src/server.js`, `src/servers/_start.js`, `src/servers/connect.js`, `src/protocol/router.js`, `src/tcp/framing.js`, `src/tcp/gateway.js`, `src/tcp/matchmaker.js`, `src/tcp/handlers/GameOpeningInfo.js`, `src/handlers/MajorLogin.js`, `src/handlers/MajorRegister.js`, `src/handlers/GetBackpack.js`, `src/handlers/ChooseLoadout.js` and `src/handlers/SelectProfile.js`.
+- This is direct evidence of a broad self-hosted service implementation and is much more useful than a binary-only reference. It is not yet evidence that the exact same server source is embedded in the Smokey APK; the current report inventories the APK archive and the separately supplied server ZIP. APK asset path/packaging and runtime startup still need inspection.
+
+The separate `il2cpp.Studio.Export.1.39.zip` contains 12,301 entries and includes 1.39 source/decompiler exports for:
+- `DebugInfoUI`, `UIDebugInfoController`, `UIDebugLoginController`, `UIDebugSettingView`, and `UILoginController` (both C# and IL exports).
+- `GameOpeningInfoReq/Res`, `MatchmakingStartReq`, `MatchmakingGroupStartReq`, `MatchmakingSussNtf`, and related 1.39 TCP/protobuf types.
+This gives us the exact 1.39 UI implementation evidence needed to identify the real debug-button visibility/activation condition rather than guessing from `debugSkipRoomCheck`.
+
+### Next extraction increment
+
+Added `tools/extract_reference_source.py` and updated `.github/workflows/inspect-smokey-reference.yml` to emit bounded, reviewable source excerpts for the server bootstrap/startup, auth/login, profile/backpack/loadout, TCP framing/matchmaking, protocol docs, and 1.39 debug/login UI classes. Workflow run 52631172518 is queued for commit 6c3e45c4c7da03354102cf05c68c0ab7d2e72d32. No source excerpts have been reviewed yet; do not claim the debug button is enabled or that the server can be transplanted. Next compare the extracted 1.39 project notes and schemas with the current Python/Chaquopy service, and identify only compatible architecture/behavior.
