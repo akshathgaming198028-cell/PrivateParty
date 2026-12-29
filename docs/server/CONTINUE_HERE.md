@@ -187,3 +187,10 @@ A header scan has been added to the source-extraction script to search the compl
 
 
 The 1.70 reference's `MajorLogin` response returns a token and `server_url`, then expects the client to proceed to `GetLoginData`; unknown accounts are routed to a separate register path. 1.39's `MajorLoginRes` also declares `server_url`, but exact 1.39 sequencing and field tags are not yet proven. The extractor now includes 1.39 `LoginReq`, `LoginRes`, `LoginDescRes`, `LoginProfileRes`, and `PlatformRegisterReq/Res` to support the next comparison. See the detailed progress section “Login handoff comparison from Smokey source”.
+
+
+## Native debug investigation update — 2026-12-30
+
+The expanded reference artifact `18191507785` (run `52631821439`) contains 27 generated-header matches and exposes 1.39 native method RVAs for `UIDebugInfoController`, `UIDebugLoginController`, and `UIDebugSettingView`. Key addresses: `UIDebugInfoController.GetResourceID=0x01331960`, `OnUIInit=0x013319E0`, `OnDebugInfoClick=0x01331D00`; `UIDebugLoginController.GetResourceID=0x0133207C`, `OnUIInit=0x013320FC`; `UIDebugSettingView.OnInit=0x013329CC`; `UILoginController.InitLoginButtons=0x00C692F0`. These are source-export RVAs only; matching binary identity and native disassembly are required before patching. Some exported field/instance offsets are placeholder values, so do not use those as real offsets.
+
+The same inventory confirms Smokey's `ff22server.bin` and `obb.bin` are opaque binary assets, not ZIP-signature nested archives. Full details and caveats are in `LOCAL_MATCH_PROGRESS.md` under “Native debug-controller address map”. The expanded report predates the latest additional login-schema extraction list; refresh and inspect that artifact before drawing conclusions about 1.39 login fields.
