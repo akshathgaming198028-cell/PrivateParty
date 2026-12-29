@@ -216,3 +216,34 @@ The direct-stage stream now records command frequency and bounded start/end comm
 These are protocol command IDs only; semantic mapping is still pending. Their presence and volume provide a concrete trail for locating wave progression, enemy replication, boss spawn/health, and results in the encrypted capture. Do not label any one of these IDs as the Butcher/Mr V boss event until decoded or correlated with known gameplay timestamps.
 
 The latest direct-PvE extraction workflow (run `52460019684`) completed successfully after adding the command inventory. The APK candidate workflow triggered from the same commit is still based on the existing BR-only build pipeline; it does not yet embed or route the new three-mode data.
+
+
+## User-confirmed gameplay flow clarification — 2026-12-29
+
+This is the authoritative intended flow model; do not regress to treating every mode as a Waiting Island match.
+
+### Full-match PvP (Classic / Ranked / Clash Squad and other full-match modes)
+1. Player presses Start from the main screen.
+2. Client enters the Waiting Island PvP scene (user recalls the scene name as “Waiting Island PvP”; exact internal scene identifier remains to be confirmed).
+3. Player can move around freely while the lobby countdown runs.
+4. Countdown completes and the match transitions to the plane.
+5. Full match gameplay proceeds.
+6. Match ends in defeat or Booyah.
+7. Results screen appears.
+8. Client returns to the main screen.
+
+The Waiting Island PvP stage is part of the full-match PvP flow, not a universal prerequisite for every game mode.
+
+### Zombie PvE (Death Uprising / wave-based PvE)
+1. Player starts Zombie PvE from the main screen.
+2. The mode starts directly in its PvE match; there is no Waiting Island PvP lobby.
+3. Players progress through waves of zombies.
+4. The run culminates in a boss encounter (Butcher or Mr V, depending on the mode/session).
+5. Results are shown, then the client returns to the main screen.
+
+Therefore:
+- Zombie's lack of a 780-byte Waiting Island cmd=100 request is expected and is not a missing capture stage.
+- Keep Zombie represented as direct_pve; do not fabricate a Waiting Island stream or require PvP waiting/battle pairing.
+- The captured zbi.pcap direct-stage stream is evidence for the direct PvE path, but wave progression, boss identity/health, result transition, and return-to-main-screen still require semantic correlation and eventual device verification.
+- Ranked is part of the full-match PvP flow; do not infer a separate Waiting Island implementation solely from the label.
+- The generated three-mode data remains CI-verified and separate from the currently embedded runtime APK until the mode-aware runtime integration is completed.
