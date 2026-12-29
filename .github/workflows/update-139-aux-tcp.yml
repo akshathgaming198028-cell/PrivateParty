@@ -26,7 +26,7 @@ jobs:
       - name: Install APK signing tools
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q apksigner zipalign
+          sudo apt-get install -y -q apksigner zipalign aapt
 
       - name: Syntax and protocol regression tests
         run: |
@@ -80,7 +80,11 @@ jobs:
             --key-pass pass:android \
             --out Barbosa139-match-replay-candidate.apk \
             candidate-aligned.apk
-          apksigner verify --verbose Barbosa139-match-replay-candidate.apk
+          apksigner verify --verbose --print-certs Barbosa139-match-replay-candidate.apk
+          echo "=== APK manifest and device compatibility ==="
+          aapt dump badging Barbosa139-match-replay-candidate.apk | grep -E "^(package:|sdkVersion:|targetSdkVersion:|native-code:)"
+          echo "=== APK native libraries ==="
+          unzip -Z1 Barbosa139-match-replay-candidate.apk | grep -E "^lib/[^/]+/[^/]+\\.so$" | cut -d/ -f2 | sort -u
           sha256sum Barbosa139-match-replay-candidate.apk
           ls -lh Barbosa139-match-replay-candidate.apk
 
