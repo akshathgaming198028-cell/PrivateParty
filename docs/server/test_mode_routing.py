@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 import unittest
 from mode_routing import (mode_from_metadata, mode_from_request_value,
-                          validate_request_notification_mode, udp_stage_for_mode)
+                          validate_request_notification_mode, udp_stage_for_mode,
+                          PvpStageTracker)
 
 class ModeRoutingTests(unittest.TestCase):
 
@@ -41,6 +42,26 @@ class ModeRoutingTests(unittest.TestCase):
         self.assertEqual(udp_stage_for_mode("zombie_pve", 868), "direct_pve")
         with self.assertRaisesRegex(ValueError, "direct PvE"):
             udp_stage_for_mode("zombie_pve", 780)
+
+    def test_pvp_stage_advances_only_after_waiting_stream_completes(self):
+        tracker = PvpStageTracker()
+        generation = tracker.begin_match("127.0.0.1")
+        self.assertEqual(tracker.current_stage("127.0.0.1"), "waiting")
+        self.assertEqual(tracker.current_stage("127.0.0.1"), "waiting")
+        self.assertTrue(tracker.mark_stream_complete("127.0.0.1", generation, "waiting"))
+        self.assertEqual(tracker.current_stage("127.0.0.1"), "battle")
+        self.assertTrue(tracker.mark_stream_complete("127.0.0.1", generation, "battle"))
+        self.assertEqual(tracker.current_stage("127.0.0.1"), "battle")
+
+    def test_old_match_completion_cannot_advance_new_match(self):
+        tracker = PvpStageTracker()
+        old_generation = tracker.begin_match("127.0.0.1")
+        new_generation = tracker.begin_match("127.0.0.1")
+        self.assertGreater(new_generation, old_generation)
+        self.assertFalse(
+            tracker.mark_stream_complete("127.0.0.1", old_generation, "waiting")
+        )
+        self.assertEqual(tracker.current_stage("127.0.0.1"), "waiting")
 
     def test_unknown_pvp_size_fails_closed(self):
         with self.assertRaisesRegex(ValueError, "unrecognized"):
