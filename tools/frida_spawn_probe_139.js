@@ -198,10 +198,9 @@ function summarizeMapList(listPointer, kind) {
 }
 
 function methodAddress(base, offset) {
-    const raw = base.add(offset);
-    // These metadata addresses are for the ARM32 IL2CPP image. Frida needs
-    // the Thumb bit set for ARM32 Thumb code pointers.
-    return Process.arch === 'arm' ? raw.add(1) : raw;
+    // The exact 1.39 libil2cpp.so methods were decoded as ARM-state
+    // instructions (not Thumb). Keep the metadata RVA 4-byte aligned.
+    return base.add(offset);
 }
 
 function attach(base, name, offset, onEnter, onLeave) {
@@ -282,9 +281,22 @@ function install() {
 
     // Game UDP dispatcher registration: map captured command IDs to generic message types.
     const trackedUdpCommands = {
-        101: true, 104: true, 105: true, 110: true, 111: true,
-        117: true, 118: true, 130: true, 135: true, 170: true,
-        278: true, 500: true, 501: true, 1000: true, 1001: true,
+        2: true, 3: true, 100: true, 101: true, 102: true, 103: true,
+        104: true, 105: true, 106: true, 107: true, 108: true, 110: true,
+        111: true, 112: true, 114: true, 115: true, 116: true, 117: true,
+        118: true, 121: true, 124: true, 125: true, 128: true, 129: true,
+        130: true, 133: true, 134: true, 135: true, 136: true, 137: true,
+        138: true, 139: true, 140: true, 141: true, 142: true, 143: true,
+        144: true, 146: true, 148: true, 150: true, 152: true, 155: true,
+        156: true, 157: true, 158: true, 162: true, 163: true, 164: true,
+        165: true, 168: true, 170: true, 180: true, 189: true, 192: true,
+        195: true, 198: true, 207: true, 212: true, 215: true, 219: true,
+        220: true, 221: true, 222: true, 227: true, 232: true, 234: true,
+        237: true, 241: true, 246: true, 247: true, 278: true, 327: true,
+        417: true, 419: true, 420: true, 422: true, 424: true, 431: true,
+        432: true, 435: true, 448: true, 449: true, 455: true, 456: true,
+        457: true, 500: true, 501: true, 533: true, 583: true, 658: true,
+        1000: true, 1001: true, 1002: true, 1003: true, 1005: true,
         1009: true, 1010: true, 1011: true
     };
     attach(mod.base, 'NetworkClient_1.RegisterHandler', 0x01BACCA8,
@@ -1578,6 +1590,74 @@ function install() {
     attach(mod.base, 'RoomPlayerInfo.get_role', 0x0232D838,
         null, function(retval) {
             emit('RoomPlayerInfo.get_role', 'value=' + retval.toInt32());
+        });
+
+    // Unity UNet object creation, owner resolution, and local-player assignment.
+    // These hooks log pointers and numeric controller IDs only; no payload bytes,
+    // account names, tokens, or player strings are read.
+    attach(mod.base, 'ClientScene.OnObjectSpawn', 0x00EE371C,
+        function(args) {
+            emit('ClientScene.OnObjectSpawn', 'message=' + args[1]);
+        });
+    attach(mod.base, 'ClientScene.OnLocalClientObjectSpawn', 0x00EE7ED8,
+        function(args) {
+            emit('ClientScene.OnLocalClientObjectSpawn', 'identity=' + args[1]);
+        });
+    attach(mod.base, 'ClientScene.OnObjectSpawnFinished', 0x00EE6870,
+        function(args) {
+            emit('ClientScene.OnObjectSpawnFinished', 'message=' + args[1]);
+        });
+    attach(mod.base, 'ClientScene.ApplySpawnPayload', 0x00EE27BC,
+        function(args) {
+            emit('ClientScene.ApplySpawnPayload',
+                'identity=' + args[1] +
+                ' position=' + args[2] +
+                ' payload=' + args[3] +
+                ' net_id=' + args[4] +
+                ' new_object=' + args[5]);
+        });
+    attach(mod.base, 'ClientScene.CheckForOwner', 0x00EE3240,
+        function(args) {
+            emit('ClientScene.CheckForOwner', 'identity=' + args[1]);
+        });
+    attach(mod.base, 'ClientScene.OnOwnerMessage', 0x00EEBF80,
+        function(args) {
+            emit('ClientScene.OnOwnerMessage', 'message=' + args[1]);
+        });
+    attach(mod.base, 'NetworkIdentity.OnStartClient', 0x00EE2C08,
+        function(args) {
+            emit('NetworkIdentity.OnStartClient', 'identity=' + args[0]);
+        });
+    attach(mod.base, 'NetworkIdentity.SetLocalPlayer', 0x00EEC710,
+        function(args) {
+            emit('NetworkIdentity.SetLocalPlayer',
+                'identity=' + args[0] +
+                ' controller_id=' + args[1].toInt32());
+        });
+    attach(mod.base, 'NetworkIdentity.OnStartAuthority', 0x00F06954,
+        function(args) {
+            emit('NetworkIdentity.OnStartAuthority', 'identity=' + args[0]);
+        });
+    attach(mod.base, 'NetworkIdentity.get_isLocalPlayer', 0x00EF4BD0,
+        function(args) {
+            this.identity = args[0];
+        }, function(retval) {
+            const value = retval.toInt32();
+            if (value) emit('NetworkIdentity.isLocalPlayer', 'identity=' + this.identity + ' value=1');
+        });
+    attach(mod.base, 'PlayerSetup.OnStartLocalPlayer', 0x01B61688,
+        function(args) {
+            emit('PlayerSetup.OnStartLocalPlayer', 'this=' + args[0]);
+        });
+    attach(mod.base, 'PlayerSetup.RpcCreateChar', 0x01B61C70,
+        function(args) {
+            emit('PlayerSetup.RpcCreateChar',
+                'this=' + args[0] + ' saved_player=' + args[1] +
+                ' avatar_id=' + args[2].toUInt32());
+        });
+    attach(mod.base, 'PlayerSetup.UMAFinished', 0x01B61FEC,
+        function(args) {
+            emit('PlayerSetup.UMAFinished', 'this=' + args[0] + ' uma_data=' + args[1]);
         });
 
     // Local player creation and network-state initialization.
