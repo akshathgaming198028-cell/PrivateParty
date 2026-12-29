@@ -106,3 +106,10 @@ The first profile-state test commits exposed a missing finally cleanup in the te
 Nested state maps now merge recursively, so updating one currency balance does not erase sibling balances. These are automated storage-helper tests only, not client-side persistence validation.
 
 Newest incremental APK candidate workflow is run 52611863711 (run 113, commit c66a7e5); check whether it completes signing and uploads an artifact before claiming a new candidate exists. See the latest dated entry in LOCAL_MATCH_PROGRESS.md for the other overlapping build runs and evidence limits.
+
+
+## Focused device-test gate — 2026-12-30
+
+The latest incremental candidate workflow 52611863711 completed successfully for source commit c66a7e51851771989d6d1347a540607387872e1c. It produced signed artifact 18183841525 (`legendary-barbosa-139-match-replay-candidate`, approximately 719 MB). A focused first-install smoke test is now worthwhile: clean install/launch, guest registration + nickname, main-lobby entry, billboard/profile display and mode visibility. This is a diagnostic checkpoint, not a feature-complete release. The registration route/tags and lobby acceptance remain device-unverified; if the smoke test fails, capture logcat and safe Frida registration/lobby stage output. Do not wait for the entire game before checking these early gates, but do not claim cosmetics, Royale, matchmaking, character spawn or full gameplay are ready.
+
+The latest dated entry in `LOCAL_MATCH_PROGRESS.md` contains the exact workflow/artifact evidence and test scope.
