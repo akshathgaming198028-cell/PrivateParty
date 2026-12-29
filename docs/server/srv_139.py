@@ -333,12 +333,28 @@ def rewrite_protobuf_string_field(message, field_number, replacement):
     return bytes(out)
 
 
-# Field 32 is the second TCP service endpoint in the captured 1.39 login reply.
-# Keep it on-device; field 14 already points to the local 10701 lobby service.
-BY_PATH['/GetLoginData'] = rewrite_protobuf_string_field(
-    base64.b64decode(LOGIN_DATA_B64), 32, '127.0.0.1:10702'
+# Keep every endpoint advertised by the captured 1.39 login replies on-device.
+# MajorLoginRes.server_url is field 10; LoginRes TCP endpoints are fields 14 and 32.
+LOCAL_HTTP_SERVER_URL = 'http://127.0.0.1:8088/'
+LOCAL_MAIN_TCP_ENDPOINT = '127.0.0.1:10701'
+LOCAL_AUX_TCP_ENDPOINT = '127.0.0.1:10702'
+
+
+def rewrite_major_login_server_url(body):
+    return rewrite_protobuf_string_field(
+        body, 10, LOCAL_HTTP_SERVER_URL
+    )
+
+
+_get_login_data = base64.b64decode(LOGIN_DATA_B64)
+_get_login_data = rewrite_protobuf_string_field(
+    _get_login_data, 14, LOCAL_MAIN_TCP_ENDPOINT
 )
-BY_METHOD_PATH[('POST', '/GetLoginData')] = BY_PATH['/GetLoginData']
+_get_login_data = rewrite_protobuf_string_field(
+    _get_login_data, 32, LOCAL_AUX_TCP_ENDPOINT
+)
+BY_PATH['/GetLoginData'] = _get_login_data
+BY_METHOD_PATH[('POST', '/GetLoginData')] = _get_login_data
 
 def rewrite_nested_proto_string(data, old_value, new_value, depth=0):
     """Rewrite an exact nested protobuf string without touching opaque token bytes."""
@@ -1279,6 +1295,12 @@ class H(http.server.BaseHTTPRequestHandler):
             self._reply(b'')
         else:
             body = refresh_oauth_response(path, body)
+            if path == '/MajorLogin':
+                try:
+                    body = rewrite_major_login_server_url(body)
+                    log('HTTP MajorLogin server_url redirected to local HTTP service')
+                except Exception as exc:
+                    log('HTTP MajorLogin server_url rewrite failed (%s)' % type(exc).__name__)
             profile = load_local_profile()
             if profile.get("nickname") and path == "/GetLoginData":
                 try:
