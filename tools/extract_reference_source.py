@@ -102,6 +102,44 @@ def main():
                         lo=max(0,i-2); hi=min(len(lines),i+3)
                         hits.append({"line":i+1,"context":"\\n".join(f"{n+1}: {lines[n]}" for n in range(lo,hi))})
                 result["native_header_matches"]=hits
+            # Find cross-file references to the 1.39 debug UI and config gates.
+            debug_terms = (
+                "UIDebugInfoController", "UIDebugSettingView", "DebugInfoUI",
+                "DebugInfoTab", "DegbugInfoButton", "ShowDebugInfo",
+                "DisplayDebugInfo", "debugInfoOverride", "debugInfoDisplay",
+            )
+            debug_refs = []
+            text_suffixes = (".cs", ".il", ".prefab", ".asset", ".json", ".xml", ".csv", ".txt")
+            for member in z.namelist():
+                if not member.lower().endswith(text_suffixes) or member == header_path:
+                    continue
+                info = z.getinfo(member)
+                if info.file_size > 2_000_000:
+                    continue
+                try:
+                    source = z.read(member).decode("utf-8", "replace")
+                except Exception:
+                    continue
+                for term in debug_terms:
+                    start = 0
+                    count = 0
+                    while len(debug_refs) < 400:
+                        index = source.find(term, start)
+                        if index < 0:
+                            break
+                        debug_refs.append({
+                            "path": member,
+                            "term": term,
+                            "offset": index,
+                            "context": source[max(0, index - 220):min(len(source), index + len(term) + 320)],
+                        })
+                        start = index + len(term)
+                        count += 1
+                        if count >= 12:
+                            break
+                if len(debug_refs) >= 400:
+                    break
+            result["debug_text_references"] = debug_refs
     for archive,names in targets.items():
         p=a.input/archive
         block={"archive_bytes":p.stat().st_size if p.exists() else None,"files":[]}
