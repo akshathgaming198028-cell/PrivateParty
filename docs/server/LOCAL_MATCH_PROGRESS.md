@@ -799,3 +799,10 @@ The method report now searches for generic `NetworkMessageDispatcher`/`NetworkCl
 ### Guest OAuth lifetime notes
 
 The captured guest OAuth response advertises an access-token TTL of 1,296,000 seconds (15 days) and a refresh expiry roughly 30 days from creation. `refresh_oauth_response()` recalculates `create_time`, `expiry_time`, and `refresh_expiry_time` on each local `/oauth/` response while preserving the captured TTL. This keeps the response's timestamp fields fresh, but it does not rewrite any expiry claim embedded inside an opaque/JWT token; therefore indefinite guest validity is not yet proven. A successful `/oauth/token/inspect` HTTP 200 is only one checkpoint, not proof that the complete login/main-screen sequence is accepted.
+
+
+### UDP command-to-handler mapping path identified
+
+The expanded IL2CPP method report surfaced the custom dispatcher entry points: `NetworkClient_1.RegisterHandler` at `0x01BACCA8`, `NetworkMessageDispatcher.RegisterHandler` at `0x01BACD10`, `NetworkMessageDispatcher.GetCmdType` at `0x021FA254`, and `NetworkMessageDispatcher.Invoke` at `0x021FA324`. Generic registration instantiations include `MessageNotify`, `S2C_UDP_Ping_Res`, and many obfuscated `message.*` types. The Frida probe now records registration command IDs, handler and MethodInfo pointers, type lookups, and actual dispatcher invocations for the captured UDP command set. This should map cmd=101/104/118/130/500/1000-series packets to their concrete runtime message types without guessing from packet size.
+
+The redacted HTTP analyzer found no TCP flows on port 8088 in the retained PCAPdroid capture (`http-login-analysis.json` is empty). Therefore the guest-login/main-screen path cannot be reconstructed from that PCAP alone; next static source is the `replies_data.py` embedded inside the Barbosa base APK, or the original HTTP `srv_data/nextdata` kit if the embedded mapping proves incomplete.
