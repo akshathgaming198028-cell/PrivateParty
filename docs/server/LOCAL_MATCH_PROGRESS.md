@@ -990,3 +990,8 @@ The probe also now records `LoginRes.get_region_id_mapping()` and `get_ping_addr
 
 
 A further decode of the 8012 response shows two nested endpoint records under top-level field 5: `202.81.118.3:6674` and `202.81.118.1:6674`. That ties the 8012 response to the 6674 discovery service: the 8012 exchange appears to provide configuration/region data that includes the discovery-server addresses, and 6674 then returns a concrete game-server IP/port such as 13006, 12006, 8006, 11006 or 10006. This is now a strong observed chain in the PCAPs, although we still need the on-device connect trace to establish whether the offline/legacy-guest route invokes it.
+
+
+### PvP UDP stage selection hardened
+
+The runtime no longer chooses waiting-vs-battle by counting UDP HELLOs from a client IP. `PvpStageTracker` now keeps a per-client match generation and advances from `waiting` to `battle` only when the waiting-island replay actually completes; a late completion callback from an older match cannot advance a newer match. Zombie remains `direct_pve` and never enters the PvP stage tracker. Regression coverage now deliberately seeds the legacy HELLO counter to 99 and verifies that the second UDP session still receives the waiting stream until completion. CI passed this tracker/test state in run 52579507868.
