@@ -5,6 +5,7 @@ The report contains paths, methods, lengths, hashes and JSON key names only.
 It never emits response bodies, bearer tokens, refresh tokens, or identifiers.
 """
 import argparse
+import base64
 import ast
 import base64
 import collections
@@ -52,7 +53,29 @@ def safe_proto_shape(data, depth=0):
     return result
 
 
-def summarize_body(body):
+def jwt_time_summary(token):
+    """Return only JWT time claims; never return token text or identity claims."""
+    if not isinstance(token, str):
+        return {"format": "not-a-string"}
+    parts = token.split(".")
+    if len(parts) != 3:
+        return {"format": "not-three-part-jwt"}
+    try:
+        payload_part = parts[1]
+        payload_part += "=" * ((4 - len(payload_part) % 4) % 4)
+        payload = json.loads(base64.urlsafe_b64decode(payload_part).decode("utf-8"))
+        if not isinstance(payload, dict):
+            return {"format": "invalid-payload"}
+        times = {key: int(payload[key]) for key in ("iat", "nbf", "exp")
+                 if isinstance(payload.get(key), (int, float))}
+        if "iat" in times and "exp" in times:
+            times["lifetime_seconds"] = times["exp"] - times["iat"]
+        return {"format": "jwt", **times}
+    except Exception:
+        return {"format": "unreadable-jwt-payload"}
+
+
+def summarize_body(body, path=None):
     result = {
         "body_bytes": len(body),
         "sha256": hashlib.sha256(body).hexdigest(),
@@ -99,7 +122,7 @@ def main():
             continue
         method, path = key.split(" ", 1)
         body = base64.b64decode(value["b64"])
-        summary = summarize_body(body)
+        summary = summarize_body(body, path)
         row = {"method": method, "path": path, **summary}
         entries.append(row)
         by_path[path].append(row)
