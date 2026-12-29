@@ -10,6 +10,7 @@ on:
       - "tools/analyze_139_http_login.py"
       - "tools/analyze_139_aux_tcp.py"
       - "tools/analyze_139_all_network_flows.py"
+      - "tools/analyze_139_auxiliary_tcp_ports.py"
       - "tools/analyze_139_login_network.py"
       - "tools/test_analyze_139_aux_tcp.py"
       - "tools/extract_139_mode_streams.py"
@@ -58,6 +59,9 @@ jobs:
           python3 tools/analyze_139_all_network_flows.py \
             --pcap-zip input/research/PCAPdroid.zip \
             --output build/all-network-flows.json
+          python3 tools/analyze_139_auxiliary_tcp_ports.py \
+            --pcap-zip input/research/PCAPdroid.zip \
+            --output build/auxiliary-tcp-ports.json
           python3 tools/analyze_139_login_network.py \
             --pcap-zip input/research/PCAPdroid.zip \
             --output build/login-network-flows.json
@@ -69,6 +73,7 @@ jobs:
             build/http-login-analysis.json
             build/aux-tcp-analysis.json
             build/all-network-flows.json
+            build/auxiliary-tcp-ports.json
             build/login-network-flows.json
           if-no-files-found: error
           retention-days: 30
