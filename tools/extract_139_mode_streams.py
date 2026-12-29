@@ -144,6 +144,15 @@ def build(pcap_zip:Path):
             else:
                 source,summary=extract(capture_bytes)
                 stream_data=constants_from_module(source)
+                summary = dict(summary)
+                summary["waiting_battle_welcome_identical"] = (
+                    stream_data["WAIT_WELCOME_HEX"] == stream_data["BATTLE_WELCOME_HEX"]
+                )
+                summary["waiting_battle_welcome_bytes"] = (
+                    len(bytes.fromhex(stream_data["WAIT_WELCOME_HEX"]))
+                    if stream_data["WAIT_WELCOME_HEX"] == stream_data["BATTLE_WELCOME_HEX"]
+                    else None
+                )
             row={k:v for k,v in meta.items() if k!="capture"}
             row["capture"]=meta["capture"]
             row.update(stream_data)
