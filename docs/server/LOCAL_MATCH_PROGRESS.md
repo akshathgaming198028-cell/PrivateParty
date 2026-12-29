@@ -2268,3 +2268,14 @@ The candidate includes the MajorLogin field-10 rewrite to `http://127.0.0.1:8088
 Build run `52636026574` (run 128), commit `3858f064c5de29477af7b952cbffaafbc1687b28`, completed successfully. Artifact `18193756569` (`legendary-barbosa-139-match-replay-candidate`, 719,292,115 bytes) contains the signed APK. The workflow ran 39 tests successfully, verified the nested Chaquopy server modules, and the final APK verifier reported both `debugInfoOverride: true` and `debugInfoDisplay: true`. APK SHA-256: `24220a2d95bae2193f8c68c840ba7003a2c47413942ec4422aa9cc4df270cb26`.
 
 This is the first packaged candidate with the evidence-based local debug-info override. It still needs device validation; do not claim the debug tab is visibly reachable or login reaches the lobby until tested. Further UI route analysis is ongoing.
+
+
+## Expanded waiting-room spawn path analysis — 2026-12-30
+
+The first full ARM-state method-boundary artifact (18192078500) confirms the 1.39 matchmaking-success handler parses `MatchmakingSussNtf` fields through getters at offsets: `prepare_token` 0x18, `sleep_ms` 0x1C, `map_id` 0x20, `game_mode` 0x24, `match_mode` 0x28. `LobbyServiceConnectionHandler_OnMsgMatchMakingSussNtf` at 0x01CF86EC calls those getters and then branches into match setup/transition logic. `LobbyServiceConnectionHandler_OnMsgMatchMakingStartNtf` at 0x01CF8FCC is a separate short handler.
+
+Player creation path evidence: `Player.CreatePlayer[PlayerNetwork]` resolves to 0x01002B6C; `PlayerNetwork.SetIsInWaitingRoom(bool)` at 0x0094D248 is a one-byte state write to object offset 0x4CC; `PlayerNetwork.SyncStateWithServer` at 0x0094B954 calls `Player.IsLocalPlayer` and other state sync helpers; `PlayerNetwork.ReviveInitMotionState` at 0x0094AA68 calls `Player.ReviveInitMotionState` at 0x0092B290. `GameFacade.CurrentLocalPlayer` is 0x015F6198. These are method-level facts, not proof that the waiting-island character is spawned in the current candidate.
+
+Expanded the next analysis target set to include `GameFacade.LoadMPWaitingGame`, `IsNoWaitingRoomGame`, local-player lookup methods, `ArenaPlayerManager.CreatePlayers`, `PlayerNetwork.InitProperties/OnUpdate`, and Unity local-client spawn callbacks. New native workflow run 52636419231 / run 102 is active. The purpose is to trace the missing transition from matchmaking success to local player creation and identify which branch/required data can leave the waiting island without a character.
+
+No spawn patch has been applied. Preserve protocol and method evidence; do not patch a random player-create call until the expanded method chain is reviewed.
