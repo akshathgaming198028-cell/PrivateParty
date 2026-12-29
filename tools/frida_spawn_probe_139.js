@@ -55,6 +55,8 @@ let playerNetworkCtorInsideCreateCalls = 0;
 const activeCreateDepth = Object.create(null);
 let createdPlayerObjects = Object.create(null);
 let followCameraGetterNonNullByPlayer = Object.create(null);
+let lastGachaPurchaseAt = 0;
+let lastLoadoutChangeAt = 0;
 
 function emit(name, details) {
     counts[name] = (counts[name] || 0) + 1;
@@ -190,6 +192,19 @@ function install() {
             if (trackedUdpCommands[command]) {
                 emit('NetworkMessageDispatcher.Invoke',
                     'cmd=' + command + ' message=' + args[2]);
+            }
+        });
+    attach(mod.base, 'NetworkClient.Send', 0x00EFC980,
+        function(args) {
+            const now = Date.now();
+            const sinceGacha = lastGachaPurchaseAt ? now - lastGachaPurchaseAt : -1;
+            const sinceLoadout = lastLoadoutChangeAt ? now - lastLoadoutChangeAt : -1;
+            if ((sinceGacha >= 0 && sinceGacha < 2000) ||
+                (sinceLoadout >= 0 && sinceLoadout < 2000)) {
+                emit('NetworkClient.Send.feature_request',
+                    'msg_type=' + args[1].toInt32() +
+                    ' since_gacha_ms=' + sinceGacha +
+                    ' since_loadout_ms=' + sinceLoadout);
             }
         });
 
@@ -512,6 +527,7 @@ function install() {
         });
     attach(mod.base, 'UIModelGacha.Purchase', 0x010EDC08,
         function(args) {
+            lastGachaPurchaseAt = Date.now();
             emit('UIModelGacha.Purchase',
                 'chest_id=' + args[1].toUInt32() +
                 ' draw_type=' + args[2].toUInt32() +
@@ -524,6 +540,7 @@ function install() {
         });
     attach(mod.base, 'UIModelInventory.ChooseLoadOut', 0x0110AB14,
         function(args) {
+            lastLoadoutChangeAt = Date.now();
             emit('UIModelInventory.ChooseLoadOut',
                 'old_item=' + args[1].toUInt32() +
                 ' new_item=' + args[2].toUInt32() +
