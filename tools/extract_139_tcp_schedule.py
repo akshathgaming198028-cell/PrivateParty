@@ -71,7 +71,7 @@ def extract_mode_schedule(pcap_bytes, mode_value, tail_seconds):
             continue
         client_stream, client_ts = tcp_stream(segments)
         for offset, frame in decode_tcp_frames(client_stream, "client"):
-            if len(frame) < 6 or frame[:2] != b"\\x03\\x01":
+            if len(frame) < 6 or frame[:2] != b"\x03\x01":
                 continue
             try:
                 parsed = parse_client_match_start(frame)
