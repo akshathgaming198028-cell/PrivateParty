@@ -152,3 +152,30 @@ The next implementation gate is to identify the actual mode-selection request pa
 - **Implemented**: code is present in the repository.
 - **CI-verified**: the relevant GitHub Actions workflow completed successfully.
 - **Device-verified**: the behavior was observed working on the Xiaomi Pad 6. No new multi-mode behavior is device-verified yet.
+
+
+## Direct-start Zombie PvE extraction — CI-verified 2026-12-29
+
+The mode builder now has two distinct flow types:
+
+- `pvp_waiting_island`: requires the validated 780-byte Waiting Island PvP session plus the 868-byte battle session. Used by Classic BR and Clash Squad.
+- `direct_pve`: requires a single 868-byte direct-start session and its own HELLO/WELCOME. It does not require or synthesize a Waiting Island PvP stream. Used by Zombie PvE.
+
+The Zombie extractor selects the first matching 868-byte cmd=100 request, validates its same-client-port HELLO/WELCOME and CRC7, then captures the server-to-client stream from that request onward. It validates the expected entity/gameplay command set before generating a direct-PvE module.
+
+Successful workflow:
+- Run: `52459662111`
+- Job: `162285222917`
+- Result: success
+- Artifact: `139-mode-capture-data`
+
+Validated mode inventory:
+| Mode | Map / game / match | Flow | Packets | Duration |
+| --- | --- | --- | ---: | ---: |
+| Classic BR | 1 / 1 / 1 | Waiting Island PvP + battle | 4,681 waiting + 47,798 battle | 32.7 s + 414.8 s |
+| Clash Squad | 1 / 15 / 1 | Waiting Island PvP + battle | 2,349 waiting + 33,553 battle | 32.4 s + 455.8 s |
+| Zombie PvE | 6 / 101 / 1 | Direct PvE, no Waiting Island PvP | 38,030 direct-stage packets | 913.2 s |
+
+Zombie direct-stage WELCOME CRC7 is 121 and validates. The captured server stream contains 38,030 packets across 913,244 ms and includes the core match/entity commands plus additional PvE/gameplay command IDs. The generated module is approximately 2.69 MB. This is capture extraction evidence, not yet proof that the full PvE waves, Butcher/Mr V boss encounter, win/result flow, or return-to-main-screen sequence works in the embedded runtime. Those gameplay phases still need protocol correlation and on-device validation.
+
+The generated mode artifact is still separate from the runtime APK. Current embedded `srv_139.py` still loads the original two-stage BR module and uses HELLO-count alternation. Do not describe Zombie or Clash Squad as integrated into the APK yet.
