@@ -2315,3 +2315,6 @@ The current server test workflow run `52636815397` (run 352) passed 40 tests. Th
 ### Settings controller disassembly needs inline-pool-aware traversal
 
 The first full-length ARM-state extraction reached `UISettingController.OnUIInit` but Capstone stopped at an inline literal/data pool around 0x01974174, before the later tab/controller setup blocks. The method metadata gives the full body range 0x01973FF4–0x01976B1C; the early output is not enough to conclude that the debug child is absent. The disassembler now enables ARM skip-data with a four-byte skip callback so it can resume at aligned code after literal pools. Fresh run 106 will include the added `_OnUIInit_m__E` and `_OnUIInit_m__F` callbacks and the longer method window.
+
+
+Correction to closure target interpretation: the resolved `UISettingController._OnUIInit_m__E` calls `GameSettingData.SetHighFPSSetting`, and `_OnUIInit_m__F` toggles the `HighFPS_off` view field. These two callbacks are high-FPS settings logic, not the debug-tab click route. They remain in the method report only as surrounding context. The debug route still needs to be located in the full `OnUIInit` body or another UI event binding.
