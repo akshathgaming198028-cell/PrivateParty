@@ -10,6 +10,7 @@ on:
       - "tools/disassemble_139_methods.py"
       - "tools/extract_139_spawn_type_layouts.py"
       - "tools/frida_spawn_probe_139.js"
+      - "tools/disassemble_139_proto_attributes.py"
   workflow_dispatch:
 
 permissions:
@@ -58,6 +59,11 @@ jobs:
             > build/inspector.log 2>&1
           python3 tools/report_methods.py build/metadata.json build/spawn-method-report.txt
           python3 tools/extract_139_spawn_type_layouts.py --types build/types.cs --output build/spawn-type-layouts.txt
+          python3 tools/disassemble_139_proto_attributes.py \
+            --library input/libil2cpp.v7a.so \
+            --metadata build/metadata.json \
+            --types build/types.cs \
+            --output build/proto-member-tags.txt
           python3 tools/map_139_spawn_stack.py build/metadata.json build/spawn-stack-map.txt
           python3 -m pip install --quiet capstone pyelftools
           python3 tools/disassemble_139_methods.py input/libil2cpp.v7a.so build/metadata.json build/spawn-disassembly.txt
@@ -73,6 +79,7 @@ jobs:
             build/spawn-stack-map.txt
             build/spawn-disassembly.txt
             build/spawn-type-layouts.txt
+            build/proto-member-tags.txt
             build/inspector.log
             build/metadata.json
           if-no-files-found: error
