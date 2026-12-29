@@ -1,0 +1,46 @@
+name: Extract mode-specific 1.39 TCP matchmaking schedules
+
+on:
+  push:
+    branches:
+      - feature/legendary-139-aux-tcp
+    paths:
+      - ".github/workflows/extract-139-tcp-schedule.yml"
+      - "tools/extract_139_tcp_schedule.py"
+      - "tools/validate_139_tcp_schedule.py"
+      - "tools/correlate_139_matchmaking.py"
+      - "docs/server/matchmaking_protocol.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  schedule:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download retained mode captures
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir -p input/research build
+          gh release download Research --pattern "PCAPdroid.zip" --dir input/research --repo "$GH_REPO"
+      - name: Extract private timed schedules and validate
+        run: |
+          set -euo pipefail
+          python3 -m py_compile tools/extract_139_tcp_schedule.py tools/validate_139_tcp_schedule.py
+          python3 tools/extract_139_tcp_schedule.py \
+            --pcap-zip input/research/PCAPdroid.zip \
+            --output-py build/mode_tcp_schedule.py \
+            --summary build/mode_tcp_schedule_summary.json
+          python3 tools/validate_139_tcp_schedule.py build/mode_tcp_schedule.py build/mode_tcp_schedule_summary.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 139-mode-tcp-schedule-summary
+          path: build/mode_tcp_schedule_summary.json
+          if-no-files-found: error
+          retention-days: 30
