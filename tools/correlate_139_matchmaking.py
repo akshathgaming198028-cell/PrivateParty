@@ -166,9 +166,9 @@ def inspect_capture(name, data):
         client_key = (dst, dport, src, sport)
         client_segments = tcp_flows.get(client_key, [])
         client_keepalives = [ts for seq, ts, payload in client_segments
-                             if payload == b"\\x02\\x01"]
+                             if payload == b"\x02\x01"]
         server_keepalive_acks = [ts for seq, ts, payload in segments
-                                 if payload == b"\\x02"]
+                                 if payload == b"\x02"]
         keepalive_pairs = []
         for client_time in client_keepalives:
             next_ack = next((ack for ack in server_keepalive_acks
