@@ -8,11 +8,14 @@ from __future__ import annotations
 
 import argparse
 import io
+import json
 import sys
 import zipfile
 from pathlib import Path
 
 APP_IMY = "assets/chaquopy/app.imy"
+LOCAL_CONFIG = "assets/localConfig.json"
+BILLBOARD_MESSAGE = "Welcome to Infernuzz's Offline Game"
 ENTRY_MODULE = "alpha_srv.py"
 UDP_CAPTURE_MODULE = "udp_capture_data.py"
 MODE_STREAMS_MODULE = "mode_streams_data.py"
@@ -36,6 +39,16 @@ def replace_server_module(
     with zipfile.ZipFile(base_apk, "r") as apk:
         if APP_IMY not in apk.namelist():
             raise RuntimeError(f"base APK is missing {APP_IMY}")
+        if LOCAL_CONFIG not in apk.namelist():
+            raise RuntimeError(f"base APK is missing {LOCAL_CONFIG}; cannot set the offline billboard")
+        try:
+            local_config = json.loads(apk.read(LOCAL_CONFIG).decode("utf-8"))
+        except Exception as exc:
+            raise RuntimeError(f"base APK has invalid {LOCAL_CONFIG}") from exc
+        if not isinstance(local_config, dict):
+            raise RuntimeError(f"{LOCAL_CONFIG} must contain a JSON object")
+        local_config["BillboardDesc"] = BILLBOARD_MESSAGE
+        updated_local_config = json.dumps(local_config, separators=(",", ":")).encode("utf-8")
         original_imy = apk.read(APP_IMY)
 
         with zipfile.ZipFile(io.BytesIO(original_imy), "r") as app:
@@ -80,12 +93,20 @@ def replace_server_module(
                 # Remove stale JAR signatures; apksigner adds fresh v2/v3 signatures.
                 if info.filename.startswith("META-INF/"):
                     continue
-                payload = new_imy if info.filename == APP_IMY else apk.read(info)
+                if info.filename == APP_IMY:
+                    payload = new_imy
+                elif info.filename == LOCAL_CONFIG:
+                    payload = updated_local_config
+                else:
+                    payload = apk.read(info)
                 rebuilt.writestr(info, payload)
 
     # Re-open and verify embedded modules before the caller signs the APK.
     with zipfile.ZipFile(output_apk, "r") as rebuilt:
         embedded = rebuilt.read(APP_IMY)
+        verified_config = json.loads(rebuilt.read(LOCAL_CONFIG).decode("utf-8"))
+        if verified_config.get("BillboardDesc") != BILLBOARD_MESSAGE:
+            raise RuntimeError("local billboard config verification failed")
     with zipfile.ZipFile(io.BytesIO(embedded), "r") as app:
         actual = app.read(ENTRY_MODULE)
         if actual != server_module.read_bytes():
