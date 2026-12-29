@@ -13,6 +13,7 @@ const MODULE_NAME = 'libil2cpp.so';
 const startedAt = Date.now();
 const counts = Object.create(null);
 let installed = false;
+let connectHookInstalled = false;
 let syncStateCalls = 0;
 let kinematicsCalls = 0;
 let uiUpdateCalls = 0;
@@ -61,11 +62,54 @@ function attach(base, name, offset, onEnter, onLeave) {
     }
 }
 
+function hookRelevantConnects() {
+    if (connectHookInstalled) return;
+    const address = Module.findExportByName('libc.so', 'connect');
+    if (!address) {
+        console.log('[SPAWN139] libc connect export not found');
+        return;
+    }
+    const trackedPorts = {
+        80: true, 443: true, 6674: true, 8012: true,
+        8006: true, 11006: true, 12006: true, 13006: true,
+        10006: true, 10701: true, 10702: true, 10112: true,
+        8088: true, 18080: true, 8008: true, 8020: true,
+        11008: true, 11020: true, 12008: true, 12020: true,
+        13008: true, 13020: true
+    };
+    Interceptor.attach(address, {
+        onEnter(args) {
+            try {
+                const sockaddr = args[1];
+                if (sockaddr.isNull()) return;
+                const family = sockaddr.readU16();
+                if (family !== 2 && family !== 10) return;
+                const rawPort = sockaddr.add(2).readU16();
+                const port = ((rawPort & 0xff) << 8) | (rawPort >>> 8);
+                if (!trackedPorts[port]) return;
+                let scope = family === 10 ? 'ipv6' : 'public';
+                if (family === 2) {
+                    const rawIp = sockaddr.add(4).readU32();
+                    const a = rawIp & 0xff;
+                    const b = (rawIp >>> 8) & 0xff;
+                    if (a === 127) scope = 'loopback';
+                    else if (a === 10 || (a === 172 && b >= 16 && b <= 31) ||
+                             (a === 192 && b === 168)) scope = 'private';
+                }
+                emit('socket.connect', 'family=' + family + ' port=' + port + ' scope=' + scope);
+            } catch (e) {}
+        }
+    });
+    connectHookInstalled = true;
+    console.log('[SPAWN139] hooked libc connect @ ' + address);
+}
+
 function install() {
     if (installed) return true;
     const mod = Process.findModuleByName(MODULE_NAME);
     if (!mod) return false;
     installed = true;
+    hookRelevantConnects();
     console.log('[SPAWN139] module=' + MODULE_NAME +
         ' base=' + mod.base + ' arch=' + Process.arch);
 
