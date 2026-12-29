@@ -313,17 +313,6 @@ function install() {
                             playerCameraFieldState = 'read_error_at_verdict';
                         }
                     }
-                    let result = 'NO_CREATE_CALL';
-                    if (playerCreateCalls > 0 && playerCreateNonNullReturns === 0) {
-                        result = 'ONLY_NULL_RETURNS';
-                    } else if (localPlayerObjects > 0) {
-                        result = 'LOCAL_PLAYER_CREATED';
-                    } else if (playerCreateNonNullReturns > 0 &&
-                            remotePlayerObjects === Object.keys(createdPlayerObjects).length) {
-                        result = 'ONLY_REMOTE_PLAYERS_CREATED';
-                    } else if (playerCreateNonNullReturns > 0) {
-                        result = 'PLAYER_OBJECTS_RETURNED_LOCALITY_UNKNOWN';
-                    }
                     let mainCameraObjects = 0;
                     let characterControllerObjects = 0;
                     let followCameraFieldObjects = 0;
@@ -361,6 +350,17 @@ function install() {
                             }
                         } catch (e) {}
                     });
+                    let result = 'NO_CREATE_CALL';
+                    if (playerCreateCalls > 0 && playerCreateNonNullReturns === 0) {
+                        result = 'ONLY_NULL_RETURNS';
+                    } else if (localPlayerObjects > 0) {
+                        result = 'LOCAL_PLAYER_CREATED';
+                    } else if (playerCreateNonNullReturns > 0 &&
+                            remotePlayerObjects === Object.keys(createdPlayerObjects).length) {
+                        result = 'ONLY_REMOTE_PLAYERS_CREATED';
+                    } else if (playerCreateNonNullReturns > 0) {
+                        result = 'PLAYER_OBJECTS_RETURNED_LOCALITY_UNKNOWN';
+                    }
                     emit('WAITING_ISLAND_PLAYER_CREATE_VERDICT',
                         'result=' + result +
                         ' calls=' + playerCreateCalls +
