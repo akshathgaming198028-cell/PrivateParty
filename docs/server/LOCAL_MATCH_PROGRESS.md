@@ -2279,3 +2279,8 @@ Player creation path evidence: `Player.CreatePlayer[PlayerNetwork]` resolves to 
 Expanded the next analysis target set to include `GameFacade.LoadMPWaitingGame`, `IsNoWaitingRoomGame`, local-player lookup methods, `ArenaPlayerManager.CreatePlayers`, `PlayerNetwork.InitProperties/OnUpdate`, and Unity local-client spawn callbacks. New native workflow run 52636419231 / run 102 is active. The purpose is to trace the missing transition from matchmaking success to local player creation and identify which branch/required data can leave the waiting island without a character.
 
 No spawn patch has been applied. Preserve protocol and method evidence; do not patch a random player-create call until the expanded method chain is reviewed.
+
+
+### Settings-page debug entry discovered — 2026-12-30
+
+The 1.39 exported `UISettingView` class has explicit fields named `DebugInfoTab` and `DegbugInfoButton` (original spelling), alongside other settings tabs. This confirms the debug settings entry is part of the normal settings view, not a separate invented overlay. The `UIDebugInfoController` is the panel controller; its `OnUIInit` binds the On/Off toggles and the test-clothing checkbox. The next ARM analysis now targets `UISettingView.OnInit`, `UISettingController.OnUIInit`, and `UISettingController.OnTopTabClick` to determine the exact tab visibility and open route. The local config override is already enabled in the signed candidate, but the settings-page route is not yet confirmed.
