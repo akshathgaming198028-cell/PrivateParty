@@ -912,3 +912,20 @@ The latest probe extension also hooks `Object.FindObjectOfType<PlayerSpawnRegion
 ### Full mode metadata cross-check added to schedule extraction
 
 The TCP schedule extractor now verifies the entire notification tuple `(map_id, game_mode, match_mode)` against the captured request mode, not just `game_mode`. This protects against accidentally pairing a BR request with a Zombie/CS notification that happens to share framing. The refreshed schedule extraction workflow passed on commit `ad03c76cb7fd9ccde5afec1123b669cf65a7ebe4` and regenerated the three mode schedules successfully.
+
+
+### Match-found to UDP session correlation — capture-backed timings
+
+The matchmaking correlation artifact (run 52576006043; artifact 18168600446) confirms the notification-to-UDP sequence by source/destination tuple and timestamps:
+
+- Classic BR: TCP 10701 request at 1797199240.127; MatchmakingSussNtf at 1797199255.383; client UDP HELLO on 10112 from source port 39289 at 1797199256.267 (884 ms after notification), 28 bytes; server's first UDP response is 14 bytes at 1797199256.624; the first cmd=100 lobby request is 780 bytes at 1797199272.396 (16.13 s after HELLO). A second UDP source port, 40019, starts at 1797199317.680 (62.30 s after notification) and sends an 868-byte cmd=100 at 1797199347.186. This supports the first 780-byte session as the waiting-island stage and the later 868-byte session as the PvP battle-stage candidate.
+- Clash Squad: the notification advertises (map_id=1, game_mode=15, match_mode=1). UDP source port 38468 starts 1.215 s later, with the same 28-byte HELLO and 14-byte server response, then a 780-byte cmd=100 after 16.12 s. A later source port 39745 starts 49.73 s after notification and sends 868-byte cmd=100 after 29.85 s. The same waiting-then-battle sequence is observed.
+- Zombie PvE: notification advertises (6,101,1). UDP source port 52940 starts 3.069 s later, then sends an 868-byte cmd=100 after 6.783 s. It is classified as direct_pve, with no preceding 780-byte waiting-island session. This is direct evidence that packet size alone cannot identify PvP battle: Zombie also uses 868 bytes, but enters direct PvE.
+
+The 10702 auxiliary TCP socket is a separate control channel: captures show a 559-byte client cmd=1 hello, cmd=18 updates, 2-byte keepalive requests and one-byte server keepalive acknowledgements. The match data sessions are UDP to 10112. Do not confuse 10702 with the UDP match tuple.
+
+### Real request fixture comparison
+
+The 105-byte Classic request fixture is byte-for-byte identical to the request in SENT 1.39 waitin island and modes fix.pcap. In other captures, the same 105-byte request schema and mode field are present, but the opaque field-6 session identifier changes, so whole-frame equality is not a valid cross-session test. The correlation tool now reports both raw byte differences and a normalized structural comparison that masks only that opaque field. The Clash Squad request's mode field is 15, and its notification independently reports (1,15,1); Zombie request mode 101 matches notification (6,101,1). This cross-mode evidence now supports interpreting notification nested fields 6/7/8 as map/game/match metadata, rather than relying on the earlier single synthetic fixture.
+
+These are capture/research milestones, not runtime proof that our local responder successfully drives the app through the same sequence. The runtime still needs mode-aware notification/session selection, and the 780-to-868 PvP session transition must be associated with actual client lifecycle rather than inferred by alternating HELLO count.
