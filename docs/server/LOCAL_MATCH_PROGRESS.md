@@ -2284,3 +2284,13 @@ No spawn patch has been applied. Preserve protocol and method evidence; do not p
 ### Settings-page debug entry discovered — 2026-12-30
 
 The 1.39 exported `UISettingView` class has explicit fields named `DebugInfoTab` and `DegbugInfoButton` (original spelling), alongside other settings tabs. This confirms the debug settings entry is part of the normal settings view, not a separate invented overlay. The `UIDebugInfoController` is the panel controller; its `OnUIInit` binds the On/Off toggles and the test-clothing checkbox. The next ARM analysis now targets `UISettingView.OnInit`, `UISettingController.OnUIInit`, and `UISettingController.OnTopTabClick` to determine the exact tab visibility and open route. The local config override is already enabled in the signed candidate, but the settings-page route is not yet confirmed.
+
+
+### LocalConfig layout independently confirms the debug override bytes
+
+The generated 1.39 type layout now resolves nested `GameConfig.LocalConfig` exactly:
+- `debugInfoOverride` — bool at object offset `0x27`
+- `debugInfoDisplay` — bool at object offset `0x28`
+- `debugSkipRoomCheck` — bool at object offset `0x29`
+
+These offsets match the native `GameConfig.get_DisplayDebugInfo` code, which checks the override byte at 0x27 and reads the display byte at 0x28. This independently confirms that the two JSON keys we now set are the intended local-config override fields, not guessed names. The debug-info setting should therefore resolve to true in the candidate.
