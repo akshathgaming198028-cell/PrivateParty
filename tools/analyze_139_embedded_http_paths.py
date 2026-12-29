@@ -35,7 +35,7 @@ def safe_proto_shape(data, depth=0):
             endpoint = None
             try:
                 text_value = value.decode("utf-8")
-                if text_value.isprintable() and re.match(r"^\\d{1,3}(?:\\.\\d{1,3}){3}:\\d{1,5}$", text_value):
+                if text_value.isprintable() and re.match(r"^\d{1,3}(?:\.\d{1,3}){3}:\d{1,5}$", text_value):
                     endpoint = text_value
             except Exception:
                 pass
