@@ -554,6 +554,54 @@ function install() {
         function(args) {
             emit('UIModelLogin.RequestGetPlatformProfile', 'started');
         });
+    // Graphics option visibility and selected values; log only enums/booleans.
+    attach(mod.base, 'GameSettingData.HasHighFPSSetting', 0x0126F268,
+        null, function(retval) {
+            emit('GameSettingData.HasHighFPSSetting', 'value=' + retval.toInt32());
+        });
+    attach(mod.base, 'GameSettingData.ShowShadowOption', 0x0126F4EC,
+        null, function(retval) {
+            emit('GameSettingData.ShowShadowOption', 'value=' + retval.toInt32());
+        });
+    attach(mod.base, 'GameSettingData.IsHighFramerate', 0x0126F0AC,
+        null, function(retval) {
+            emit('GameSettingData.IsHighFramerate', 'value=' + retval.toInt32());
+        });
+    attach(mod.base, 'GameSettingData.IsHDGraphics', 0x0126F648,
+        null, function(retval) {
+            emit('GameSettingData.IsHDGraphics', 'value=' + retval.toInt32());
+        });
+    attach(mod.base, 'GameSettingData.GetHighFPSSetting', 0x0126F328,
+        null, function(retval) {
+            emit('GameSettingData.GetHighFPSSetting', 'enum=' + retval.toInt32());
+        });
+    attach(mod.base, 'GameSettingData.SetHighFPSSetting', 0x01270D98,
+        function(args) {
+            emit('GameSettingData.SetHighFPSSetting', 'enum=' + args[1].toInt32());
+        });
+    attach(mod.base, 'GameSettingData.GetShadowSetting', 0x01270E74,
+        null, function(retval) {
+            emit('GameSettingData.GetShadowSetting', 'enum=' + retval.toInt32());
+        });
+    attach(mod.base, 'GameSettingData.SetQuality', 0x0126E884,
+        function(args) {
+            emit('GameSettingData.SetQuality', 'enum=' + args[1].toInt32());
+        });
+    attach(mod.base, 'GameSettingData.GetQuality', 0x0126EA30,
+        function(args) {
+            emit('GameSettingData.GetQuality', 'after_system_init=' + args[1].toInt32());
+        }, function(retval) {
+            emit('GameSettingData.GetQuality.result', 'enum=' + retval.toInt32());
+        });
+    attach(mod.base, 'GameSettingData.GetGraphicQuality', 0x0126EE40,
+        null, function(retval) {
+            emit('GameSettingData.GetGraphicQuality', 'enum=' + retval.toInt32());
+        });
+    attach(mod.base, 'GameFacade.SetFrameRate', 0x015FA1AC,
+        function(args) {
+            emit('GameFacade.SetFrameRate', 'requested_fps=' + args[1].toInt32());
+        });
+
     attach(mod.base, 'UIModelLogin.RequestLogin', 0x00F54744,
         function(args) {
             emit('UIModelLogin.RequestLogin', 'started');
