@@ -239,6 +239,10 @@ function install() {
                 'ret=' + args[1].toInt32() + ' data=' + args[2]);
             if (!spawnVerdictScheduled) {
                 spawnVerdictScheduled = true;
+                // Exclude any player construction from the pre-match lobby.
+                playerCreateCalls = 0;
+                playerCreateNonNullReturns = 0;
+                playerCreateNullReturns = 0;
                 emit('WAITING_ISLAND_SPAWN_WINDOW',
                     'opened_after_match_found duration_ms=40000');
                 setTimeout(function() {
