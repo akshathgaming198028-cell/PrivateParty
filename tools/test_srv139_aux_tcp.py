@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import base64
+import builtins
 import io
 import sys
 import struct
@@ -42,6 +43,47 @@ class AuxiliaryTcpTests(unittest.TestCase):
             os.path.isdir = original_isdir
         cls.srv.log = lambda _message: None
 
+
+    def test_start_guard_is_process_wide_across_module_aliases(self):
+        key = "_privateparty_srv139_start_registry"
+        previous = getattr(builtins, key, None)
+        registry = {
+            "lock": threading.Lock(),
+            "attempted": False,
+            "http_server": None,
+        }
+        setattr(builtins, key, registry)
+        try:
+            import importlib.util
+            modules = []
+            for name in ("srv139_alias_one", "srv139_alias_two"):
+                spec = importlib.util.spec_from_file_location(
+                    name, ROOT / "docs/server/srv_139.py"
+                )
+                module = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(module)
+                module.log = lambda _message: None
+                modules.append(module)
+
+            first, second = modules
+            with mock.patch.object(
+                first.http.server, "ThreadingHTTPServer"
+            ) as http_server, mock.patch.object(first.threading, "Thread") as thread:
+                first.start()
+                second.start()
+
+            self.assertEqual(http_server.call_count, 1)
+            self.assertEqual(thread.call_count, 4)
+            self.assertTrue(registry["attempted"])
+            self.assertIs(registry["http_server"], http_server.return_value)
+        finally:
+            if previous is None:
+                try:
+                    delattr(builtins, key)
+                except AttributeError:
+                    pass
+            else:
+                setattr(builtins, key, previous)
 
     def test_oauth_timestamps_are_refreshed_for_local_guest(self):
         captured = {
