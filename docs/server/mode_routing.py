@@ -90,6 +90,11 @@ class PvpStageTracker:
                 return "waiting"
             return "battle"
 
+    def current_generation(self, client_key):
+        with self._lock:
+            state = self._states.get(client_key)
+            return state["generation"] if state is not None else 0
+
     def mark_stream_complete(self, client_key, generation, completed_stage):
         if completed_stage not in ("waiting", "battle"):
             return False
