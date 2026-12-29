@@ -12,9 +12,43 @@ import hashlib
 import io
 import json
 import zipfile
+import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "docs" / "server"))
+from matchmaking_protocol import parse_fields
+
 APP_IMY = "assets/chaquopy/app.imy"
+
+
+def safe_proto_shape(data, depth=0):
+    try:
+        fields = parse_fields(data)
+    except Exception:
+        return None
+    result = []
+    for number, wire, value in fields:
+        if wire == 0:
+            shown = value if value <= 1000 else "<large-varint>"
+        elif wire == 2:
+            endpoint = None
+            try:
+                text_value = value.decode("utf-8")
+                if len(text_value) < 64 and ":" in text_value and any(ch.isdigit() for ch in text_value):
+                    endpoint = text_value
+            except Exception:
+                pass
+            if endpoint:
+                shown = {"endpoint": endpoint}
+            elif depth < 2 and len(value) <= 256:
+                nested = safe_proto_shape(value, depth + 1)
+                shown = {"bytes": len(value), "nested": nested} if nested else {"bytes": len(value)}
+            else:
+                shown = {"bytes": len(value)}
+        else:
+            shown = {"bytes": len(value)}
+        result.append({"field": number, "wire": wire, "value": shown})
+    return result
 
 
 def summarize_body(body):
@@ -31,7 +65,9 @@ def summarize_body(body):
                 if isinstance(value.get(key), (int, float)):
                     result[key] = int(value[key])
     except Exception:
-        pass
+        shape = safe_proto_shape(body)
+        if shape:
+            result["protobuf_shape"] = shape
     return result
 
 
@@ -93,7 +129,12 @@ def main():
                        if isinstance(obj.get(k), (int, float))}
                 }
         except Exception:
-            login_data = {"decode": "not a plain JSON response"}
+            raw = base64.b64decode(encoded)
+            login_data = {
+                "body_bytes": len(raw),
+                "sha256": hashlib.sha256(raw).hexdigest(),
+                "protobuf_shape": safe_proto_shape(raw),
+            }
 
     report = {
         "total_method_path_entries": len(entries),
