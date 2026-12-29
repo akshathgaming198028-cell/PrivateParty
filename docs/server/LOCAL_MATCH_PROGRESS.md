@@ -1705,3 +1705,20 @@ The static `POST /GetBackpack` response is 43,251 bytes and contains the expecte
 The exact request model `CSChooseLoadoutReq` contains `loadouts: uint[]` and `group_id: ulong` (not the old/new/bool fields suggested by the UI method signature alone). `CSGetSelectedItemsRes` wraps a `SelectedItems` object. The 69-byte static `GET /ChooseLoadout` response has one nested field and is consistent with a selected-items response, but its nested structure is being checked separately. The 29-byte `POST /SelectProfile` response is similarly a one-field wrapper.
 
 The current static backpack snapshot therefore provides a large inventory but not a complete loadout/emote/collection state. A real offline implementation needs to persist the chosen clothes, loadout array, banner/head picture, slots, emotes, shows, PVE weapon skin and ranking cards, then rewrite `GetBackpack` and mutation responses from that state. The runtime protobuf-tag and HTTP-command hooks now cover `CSChooseLoadoutReq`, `SelectedItems`, `Item`, and collection mutations; no dynamic inventory mutation is claimed yet.
+
+
+## 2026-12-30 — GameOpeningInfoRes already exists in the bundled lobby TCP replay
+
+The privacy-safe inventory of the bundled `tcp_conv.b64` replay found a server notification that matches the exact 1.39 `GameOpeningInfoRes` model:
+
+- Captured server frame: TCP command 3, region 0, body length 613 bytes.
+- The outer protobuf envelope has fields 1, 2, 4 and 5; field 5 is a 601-byte nested payload.
+- That nested payload has the expected `GameOpeningInfoRes` shape: field 1 opening-info list (516 bytes), field 2 timezone offset, field 3 mode-name list (69 bytes).
+- The opening-info list contains six repeated records; the mode-name list contains three repeated `GameModeNameDesc` records.
+- The same conversation also contains a second 613-byte copy and a separate 772-byte notification whose exact message type is not yet mapped.
+
+This is an important correction: the captured lobby TCP replay already contains the opening schedule data. We do not need to invent a new map-opening response. The current `tcp_conn` handler replays `CONV` entries in order for successive client TCP events. The conversation's third entry contains this notification and is sent after the third incoming main-TCP event, following the first two captured requests. If the client sends the same request sequence, the existing replay should deliver the schedule.
+
+The new runtime probe now correlates `UIModelMapOpeningInfo.RequestMapOpeningInfo`, `GameOpeningInfoReq` construction and `NetworkClient.Send` message IDs, and observes `OnMsgGameOpeningInfoNtf`. The immediate question is now whether the current client reaches the third replay entry and accepts the notification, or whether request ordering/region/language differs from the capture. The exact envelope field-1 value is being added to the inventory report as a candidate message discriminator; it is not yet named as a confirmed command ID.
+
+The TCP replay inventory was also made safer: it now omits protobuf scalar values and opaque frame prefixes, retaining only field/wire/length structure and hashes. The latest run `52610079001` succeeded with artifact `18182217005`; a follow-up run is queued to include the outer field-1 discriminator.
