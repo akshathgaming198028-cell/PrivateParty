@@ -661,3 +661,14 @@ Their SHA-256 fingerprints are distinct. The token is opaque/non-standard-JWT in
 The first Frida stack-offset mapping pass did **not** identify the `PlayerSpawnRegion` caller chain as ordinary IL2CPP methods. Of the eight retained offsets, 0x00961DCC falls inside a generic IL2CPP runtime invoker and 0x025D4CB0 is near a generic delegate iterator; the remaining offsets (0x05A...–0x05E...) lie beyond the IL2CPP method-address range and are likely from other loaded native modules. Do not treat these nearest-address matches as the real caller chain.
 
 The resolved IL2CPP method addresses are still useful for direct instrumentation. The next trace should hook `Player.CreatePlayer`, `PlayerNetwork.SetIsInWaitingRoom`, `PlayerNetwork.SyncStateWithServer`, `PlayerNetwork.ReviveInitMotionState`, `PlayerNetwork.UpdateKinematics`, `PlayerSpawnRegion::.ctor`, `PlayerSpawnPoint::.ctor`, and `PlayerRoundSpawnPoints::.ctor` in the Barbosa process, recording which ones actually execute and in what order. The IL2CPP report is being expanded to include the matchmaking-notification and battle-start handlers so we can also see how the client consumes the opaque match token.
+
+
+### Match-found timing is another confirmed replay mismatch
+
+The same PCAPs provide request-to-notification delays:
+- Classic BR in the SENT capture: 15.256 seconds.
+- Classic BR in br phuss.pcap: 13.859 seconds.
+- Clash Squad mode-15 request to notification: 72.995 seconds.
+- Zombie mode-101 request to notification: 73.045 seconds.
+
+By contrast, `srv_139.py::tcp_conn` sends every frame in `CONV[idx]['replies']` in a tight loop immediately after receiving the request. That means the current replay can deliver the match-found notification and all recorded heartbeat replies far earlier than the captured client timeline. This is a strong candidate explanation for the earlier feedback where matchmaking appeared to hit instantly and the app then returned to the main screen, but it is not yet a proven sole root cause. Correct runtime replay needs per-mode selection **and** realistic response timing; simply rewriting the metadata fields will not fix the timing mismatch or the distinct opaque match token.
