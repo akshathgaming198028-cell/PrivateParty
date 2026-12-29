@@ -23,6 +23,7 @@ class IncrementalApkUpdaterTests(unittest.TestCase):
             mode_tcp_schedule = root / "mode_tcp_schedule_data.py"
             matchmaking_protocol = root / "matchmaking_protocol.py"
             mode_routing = root / "mode_routing.py"
+            replies_data = root / "replies_data.py"
             server.write_bytes(b"# updated local server\n")
             udp_capture.write_bytes(b"WAIT_STREAM_B64 = 'abc'\n")
 
@@ -30,6 +31,7 @@ class IncrementalApkUpdaterTests(unittest.TestCase):
             mode_tcp_schedule.write_bytes(b"MODE_TCP_SCHEDULES = {1: []}\\n")
             matchmaking_protocol.write_bytes(b"def parse_client_match_start(frame): return {}\\n")
             mode_routing.write_bytes(b"class PvpStageTracker: pass\\n")
+            replies_data.write_bytes(b"DATA = {'POST /PlatformRegister': {'b64': 'CAE='}}\\n")
 
             app_buffer = io.BytesIO()
             with zipfile.ZipFile(app_buffer, "w") as app:
@@ -52,6 +54,7 @@ class IncrementalApkUpdaterTests(unittest.TestCase):
             replace_server_module(
                 base, output, server, udp_capture, mode_streams,
                 mode_tcp_schedule, matchmaking_protocol, mode_routing,
+                replies_data,
             )
 
             with zipfile.ZipFile(output, "r") as apk:
@@ -68,7 +71,7 @@ class IncrementalApkUpdaterTests(unittest.TestCase):
 
             with zipfile.ZipFile(io.BytesIO(embedded), "r") as app:
                 self.assertEqual(app.read("alpha_srv.py"), server.read_bytes())
-                self.assertEqual(app.read("replies_data.py"), b"DATA = {}\n")
+                self.assertEqual(app.read("replies_data.py"), replies_data.read_bytes())
                 self.assertEqual(app.read("keep.txt"), b"keep")
                 self.assertEqual(app.read("udp_capture_data.py"), udp_capture.read_bytes())
                 self.assertEqual(app.read("mode_streams_data.py"), mode_streams.read_bytes())
