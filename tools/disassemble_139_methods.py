@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Disassemble selected 1.39 IL2CPP methods from XOR-protected ARM32 Thumb text."""
+"""Disassemble selected 1.39 IL2CPP methods from XOR-protected ARM32 ARM-state text."""
 import json
 import sys
 from collections import defaultdict
@@ -78,7 +78,7 @@ def main(lib_path, metadata_path, output_path, xor_key=0x4B):
     thumb.detail = True
     arm.detail = True
     lines = [
-        "# 1.39 ARM32 Thumb disassembly and direct-call xrefs",
+        "# 1.39 ARM32 ARM-state disassembly and direct-call xrefs",
         f".text: 0x{text_addr:08X}–0x{text_end:08X} ({len(code)} bytes)",
         f".text XOR key: {xor_key!r}",
         f"Method entries indexed: {len(in_text)}", "",
