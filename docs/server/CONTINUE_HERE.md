@@ -331,3 +331,6 @@ Artifact 18194840472 resolves `GameFacade.LoadMPWaitingGame` (0x015F9470), `IsNo
 
 
 Disassembly update: Capstone skip-data alone still stopped `UISettingController.OnUIInit` at the inline pool around 0x019741A8. New control-flow-aware ARM basic-block traversal is committed at `a25d0b6bd27cc32c11eb8b7490eb796daf78879c`; inspect run 108 output before concluding the settings debug-tab route.
+
+
+The decoded `UISettingController.OnTopTabClick` handles ordinary settings tabs but does not touch `DebugInfoTab` (0x158) or `DegbugInfoButton` (0x15C). Trace the separate debug child-controller/event binding in the full `OnUIInit` body.
