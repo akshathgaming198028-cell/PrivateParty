@@ -78,6 +78,29 @@ class AuxiliaryTcpTests(unittest.TestCase):
             b"not-json",
         )
 
+    def test_start_is_idempotent_within_module(self):
+        from unittest.mock import patch
+
+        class FakeServer:
+            def serve_forever(self):
+                pass
+
+        class FakeThread:
+            started = 0
+            def __init__(self, *args, **kwargs):
+                pass
+            def start(self):
+                FakeThread.started += 1
+
+        with patch.object(self.srv.http.server, "ThreadingHTTPServer",
+                          return_value=FakeServer()) as http_server, \
+             patch.object(self.srv.threading, "Thread", FakeThread):
+            first = self.srv.start()
+            second = self.srv.start()
+        self.assertIs(first, second)
+        http_server.assert_called_once()
+        self.assertEqual(FakeThread.started, 4)
+
     def test_login_data_aux_endpoint_is_local(self):
         body = self.srv.BY_PATH["/GetLoginData"]
         self.assertIn(b"127.0.0.1:10701", body)
