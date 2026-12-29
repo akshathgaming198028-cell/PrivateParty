@@ -12,6 +12,16 @@ TARGETS = (
     "RoomJoinNtf", "RoomStateNtf", "RoomPlayerInfo",
     "LoginReq", "LoginRes", "MajorLoginRes", "GameServerNodeManagerDesc",
     "MatchmakingSussNtf", "RegionIDMapping",
+    "PlatformRegisterReq", "PlatformRegisterRes",
+    "AccountInfoBasic", "AccountInfoWithPresence",
+    "CSGetBackpackReq", "CSGetBackpackRes", "BackPackBaseInfo", "BackPackData",
+    "CSGetGachaInfoRes", "GachaInfo", "CSGetGachaDescRes",
+    "CSLotteryReq", "CSLotteryRes",
+    "CSSelectProfileReq", "CSSelectProfileRes",
+    "CSModifyNicknameReq", "CSModifyNicknameRes",
+    "AvatarProfile", "AvatarProfileData",
+    "CSGetEPInfoRes", "CSGetManualCollectInfoRes", "ManualCollectInfo",
+    "InventoryChangeMessage", "Item", "AwardData",
 )
 DECL = re.compile(
     r"\b(?:class|struct|enum)\s+(" + "|".join(map(re.escape, TARGETS)) + r")\b"
