@@ -36,7 +36,7 @@ def inspect_zip(data: bytes, label: str, depth: int = 0):
                 if hits: out["debug_hits"].append({"path":i.filename,"hits":hits})
             except Exception: pass
         if i.file_size and i.file_size <= 1_500_000_000 and (
-            i.filename.endswith((".zip",".apk",".xapk",".imy")) or i.filename.endswith("app.imy")
+            i.filename.endswith((".zip",".apk",".xapk",".imy",".bin")) or i.filename.endswith("app.imy")
         ):
             try:
                 child=z.read(i)
