@@ -518,6 +518,13 @@ def _resend_udp_pending(sock, session, now):
     return resent
 
 
+def next_udp_stage(hello_counts, client_ip):
+    """Assign alternating waiting/battle stages to successive UDP sessions."""
+    stage = hello_counts.get(client_ip, 0) % 2
+    hello_counts[client_ip] = hello_counts.get(client_ip, 0) + 1
+    return stage
+
+
 def udp_serve():
     try:
         sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -544,8 +551,7 @@ def udp_serve():
                     if cmd == 1 and packet['send_option'] == 1:
                         session = sessions.get(addr)
                         if session is None:
-                            stage = min(hello_counts.get(addr[0], 0), 1)
-                            hello_counts[addr[0]] = hello_counts.get(addr[0], 0) + 1
+                            stage = next_udp_stage(hello_counts, addr[0])
                             welcome = UDP_WAIT_WELCOME if stage == 0 else UDP_BATTLE_WELCOME
                             session = {
                                 'addr': addr,
