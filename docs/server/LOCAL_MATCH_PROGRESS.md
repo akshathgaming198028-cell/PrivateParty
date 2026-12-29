@@ -1792,3 +1792,21 @@ Relevant failed runs:
 - 52611407104 (protocol tests, run 268): same syntax failure in commit f77db890; the active branch copy subsequently showed the cleanup block restored, so trigger/check a new run against the actual latest branch head.
 
 Do not mark profile-state tests passed until the new run reaches and passes the "Run protocol regression tests" step. Do not claim a new APK candidate exists from this work.
+
+
+## 2026-12-30 — Profile persistence regression suite now passes in CI
+
+The missing cleanup issue was corrected in the active branch test file. Fresh CI confirms:
+
+- Protocol workflow run 52611723228 (run 273, commit af17d09df61999b09f74c6ea58f35c5467b14fa8): all compile, Frida syntax and protocol regression steps passed.
+- Run 52611837852 (run 274, commit cf4c43fa6b3506942c5c963a831ec514f3c1429c): protocol regression workflow passed after adding recursive nested-map merging.
+- Run 52611863727 (run 275, commit c66a7e51851771989d6d1347a540607387872e1c): latest protocol regression workflow passed, including the nested currency update regression.
+
+The state update helper now deep-merges nested maps: changing the gold balance must not erase the diamond balance; likewise a future partial skin/loadout update can preserve sibling map entries. This is still storage-helper regression evidence, not proof of in-game persistence.
+
+Incremental APK builds were also triggered:
+- Run 52611723175 (run 111, source af17d09): protocol/build preparation passed; APK patch step was still running at last check.
+- Run 52611837992 (run 112, source cf4c43f): protocol step passed; capture extraction was still running at last check.
+- Run 52611863711 (run 113, source c66a7e5): syntax/regression step passed; base APK download was still running at last check.
+
+Run 113 is the newest candidate path and should be checked to completion. Until its signing/artifact steps pass, no new APK candidate is available. Even after it completes, the build only contains the local profile storage foundation; no full feature menu, guest route, or client mutation integration is implied.
