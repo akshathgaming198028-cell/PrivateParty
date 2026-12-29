@@ -1971,3 +1971,34 @@ The first extraction path list also contained some guessed filenames that do not
 The debug-string report contains 1.39 strings including `UIDebugSetting`, `DebugInfoOn`, `DebugInfoOff`, `DebugInfoTab`, and `DegbugInfoButton` (spelling as stored in export). These strings establish that debug UI-related identifiers exist in the 1.39 binary/export; they do not yet establish which GameObject/button is exposed in the login or lobby UI, its activation condition, or whether the control is enabled in our build. Next inspect the actual C#/IL class bodies and the login controller's call sites before changing a patch.
 
 No client APK was modified by this reference-only workflow. Do not install anything yet.
+
+
+## Smokey 2022 reference extraction — 2026-12-30
+
+The corrected reference-inspection workflow completed successfully on branch `feature/legendary-139-aux-tcp` at commit `38ec72097d0d6870d12db51e58d010d9d7fcd7c5` (run `52631494679`, artifact `18191561610`). The report archive contains `archive_inventory.json`, `debug_string_hits.json`, and `selected_source_extracts.json`. Source extraction found **33/33 requested server files** and **21/21 requested 1.39 IL2CPP export files**; no selected source path was missing.
+
+### What the Smokey reference actually establishes
+
+- The archived Smokey server is a Node.js application, not a Python/Chaquopy service. Its embedded bootstrap sets `FF22_LAN=1`, `FF22_EMBEDDED=1`, uses SQLite via `DB_FILE`, binds to `0.0.0.0`, and starts live/version, login, main HTTP, TCP gateway, matchmaker, and connect-replacement services in one process.
+- The archive's progress notes describe the APK packaging route: an encrypted `assets/ff22server.bin` vault is unpacked by Java `KillGuard.unpackServer`, with native `libff22guard.so` doing the unpacking. The recovered server tree is therefore evidence of the embedded server payload's contents and bootstrap architecture, not evidence that the plain source tree itself is shipped as-is.
+- The recovered source identifies itself as **FF 1.70**. Its TCP gateway uses AES-128-CBC framing and a protocol router keyed by protocol/subcommand. This is not wire-compatible proof for our 1.39 lobby TCP channel. Reuse the architectural pattern (single-process embedded services, persistent local storage, explicit TCP dispatch, LAN/connect replacement only where needed); do not transplant its AES key, framing, message IDs, schemas, ports, or 1.70 replies into 1.39.
+- Smokey's one-process boot and SQLite persistence are relevant design references for a future self-contained 1.39 runtime. They do not by themselves solve the current 1.39 guest-to-lobby gate. The immediate implementation remains based on the observed 1.39 HTTP/TCP/UDP captures and existing Chaquopy integration unless a measured compatibility reason justifies a runtime change.
+
+### 1.39 debug UI findings — evidence boundary
+
+The 1.39 export contains `COW.DebugInfoUI`, `COW.UIDebugInfoController`, `COW.UIDebugLoginController`, and `COW.UIDebugSettingView`. The settings view declares `UIDebugSetting`, `DebugInfoOn`, `DebugInfoOff`, and `TestChangeClothCheckBox`; the debug info controller declares `OnUIInit`, `OnDebugInfoClick`, and `OnTestChangeClothCheckBox`. The export also contains the identifier `DegbugInfoButton` (spelling exactly as found).
+
+However, these exported C# bodies are largely native stubs and the IL contains `NativeIntrinsics.Asm` placeholders rather than recoverable managed logic. This proves the debug UI types and symbols exist in the 1.39 client; it does **not** establish the prefab/resource path, runtime visibility condition, settings flag default, input gesture, or whether the button is active in the shipping scene. No debug-button patch has been made and no build is claimed to expose it. Next step is to trace the corresponding native method RVAs and resource/prefab references in the exact 1.39 IL2CPP binary/metadata, then patch only after the visibility condition and target object are identified.
+
+### Current research artifact
+
+- Workflow: `52631494679` — source extraction and APK inventory completed; artifact upload started successfully.
+- Artifact: `18191561610`, `smokey-2022-reference-analysis` (895,085 bytes; SHA-256 digest reported by GitHub: `faf07cf2f8718be89d66ba691d4b99c249b09147a4a4624c153eec1fa5c600bf`).
+- Downloaded report inspected locally at `/mnt/data/smokey-2022-reference-analysis.zip`; it contains the three reports listed above.
+
+### Next research actions
+
+1. Parse the selected 1.39 C# and IL exports alongside the exact 1.39 metadata/native library to recover the debug UI resource ID and activation condition; do not equate symbol presence with visibility.
+2. Inspect the Smokey APK's actual asset and native startup layout, especially the relationship between `ff22server.bin`, `obb.bin`, `libnode.so`, Java bootstrap classes, and native unpacking. Distinguish APK contents from recovered source archive contents.
+3. Compare Smokey's 1.70 server handler patterns against the current 1.39 HTTP and TCP protocol captures, documenting only transferable design patterns and exact incompatibilities.
+4. Keep the primary runtime gate unchanged: determine why the 1.39 client stops after `/MajorLogin` and does not reach the expected local TCP/next HTTP stages; instrument the exact destination and connection attempt before changing replies.
