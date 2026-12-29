@@ -36,6 +36,8 @@ let playerCreateFlagTrueCalls = 0;
 let playerCreateFlagFalseCalls = 0;
 let playerNetworkCtorInsideCreateCalls = 0;
 const activeCreateDepth = Object.create(null);
+let createdPlayerObjects = Object.create(null);
+let followCameraGetterNonNullByPlayer = Object.create(null);
 
 function emit(name, details) {
     counts[name] = (counts[name] || 0) + 1;
@@ -261,6 +263,8 @@ function install() {
                 Object.keys(activeCreateDepth).forEach(function(key) {
                     delete activeCreateDepth[key];
                 });
+                createdPlayerObjects = Object.create(null);
+                followCameraGetterNonNullByPlayer = Object.create(null);
                 playerNetworkCtorCalls = 0;
                 initPropertiesCalls = 0;
                 waitingRoomStateCalls = 0;
@@ -283,9 +287,22 @@ function install() {
                             playerCameraFieldState = 'read_error_at_verdict';
                         }
                     }
-                    let result = 'NOT_CALLED';
-                    if (playerCreateNonNullReturns > 0) result = 'CREATED';
-                    else if (playerCreateCalls > 0) result = 'RETURNED_NULL';
+                    let result = 'NO_CREATE_CALL';
+                    if (playerCreateNonNullReturns > 0) result = 'PLAYER_OBJECT_RETURNED';
+                    else if (playerCreateCalls > 0) result = 'ONLY_NULL_RETURNS';
+                    let mainCameraObjects = 0;
+                    let characterControllerObjects = 0;
+                    let followCameraFieldObjects = 0;
+                    let followCameraGetterObjects = 0;
+                    Object.keys(createdPlayerObjects).forEach(function(key) {
+                        try {
+                            const player = createdPlayerObjects[key];
+                            if (!player.add(0x30).readPointer().isNull()) mainCameraObjects++;
+                            if (!player.add(0x68).readPointer().isNull()) characterControllerObjects++;
+                            if (!player.add(0xD8).readPointer().isNull()) followCameraFieldObjects++;
+                            if (followCameraGetterNonNullByPlayer[key]) followCameraGetterObjects++;
+                        } catch (e) {}
+                    });
                     emit('WAITING_ISLAND_PLAYER_CREATE_VERDICT',
                         'result=' + result +
                         ' calls=' + playerCreateCalls +
@@ -299,6 +316,11 @@ function install() {
                         ' waiting_room_state=' + waitingRoomStateCalls +
                         ' kinematics_updates=' + kinematicsUpdateCalls +
                         ' camera_fields=' + playerCameraFieldState +
+                        ' player_objects=' + Object.keys(createdPlayerObjects).length +
+                        ' main_camera_objects=' + mainCameraObjects +
+                        ' character_controller_objects=' + characterControllerObjects +
+                        ' follow_camera_field_objects=' + followCameraFieldObjects +
+                        ' follow_camera_getter_objects=' + followCameraGetterObjects +
                         ' follow_camera_getter_calls=' + followCameraGetterCalls +
                         ' observation_ms=50000');
                 }, 50000);
@@ -594,6 +616,7 @@ function install() {
             } else {
                 playerCreateNonNullReturns++;
                 lastPlayerObject = retval;
+                createdPlayerObjects[retval.toString()] = retval;
                 try {
                     const mainCamera = retval.add(0x30).readPointer();
                     const characterController = retval.add(0x68).readPointer();
@@ -617,6 +640,7 @@ function install() {
             this.player = args[0];
         }, function(retval) {
             followCameraGetterCalls++;
+            followCameraGetterNonNullByPlayer[this.player.toString()] = !retval.isNull();
             if (followCameraGetterCalls <= 8) {
                 emit('Player.get_FollowCamera',
                     'player=' + this.player +
