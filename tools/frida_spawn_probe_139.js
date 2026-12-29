@@ -58,8 +58,7 @@ let followCameraGetterNonNullByPlayer = Object.create(null);
 let lastGachaPurchaseAt = 0;
 let lastLoadoutChangeAt = 0;
 let lastProfileRequestAt = 0;
-const protoMemberNameByObject = Object.create(null);
-const protoMemberFieldByObject = Object.create(null);
+const protoTypeNameByPointer = Object.create(null);
 const interestingProtoMemberNames = {
     nickname: true, avatar_id: true, unlocked_level: true, skin_color: true,
     clothes: true, equiped_skills: true, is_selected: true, pve_primary_weapon: true,
@@ -587,32 +586,27 @@ function install() {
                 ' data_is_null=' + args[3].isNull());
         });
     // protobuf-net metadata: correlate property names with their actual wire tags.
-    attach(mod.base, 'ValueMember..ctor', 0x01523BC4,
+    attach(mod.base, 'MonoType.get_FullName', 0x01A32E00,
         function(args) {
-            protoMemberFieldByObject[args[0].toString()] = args[3].toInt32();
+            this.typePointer = args[0].toString();
+        }, function(retval) {
+            if (!retval.isNull()) {
+                protoTypeNameByPointer[this.typePointer] = safeIl2CppString(retval);
+            }
         });
     attach(mod.base, 'ValueMember.SetName', 0x015242F8,
         function(args) {
-            const key = args[0].toString();
             const name = safeIl2CppString(args[1]);
-            if (interestingProtoMemberNames[name]) {
-                protoMemberNameByObject[key] = name;
-                const tag = protoMemberFieldByObject[key];
-                if (tag !== undefined) {
-                    emit('ProtoMember.field_tag',
-                        'property=' + name + ' tag=' + tag);
-                }
-            }
-        });
-    attach(mod.base, 'ValueMember.get_FieldNumber', 0x0151D84C,
-        function(args) {
-            this.valueMemberKey = args[0].toString();
-        }, function(retval) {
-            const name = protoMemberNameByObject[this.valueMemberKey];
-            if (name) {
-                emit('ProtoMember.field_tag',
-                    'property=' + name + ' tag=' + retval.toInt32());
-            }
+            if (!interestingProtoMemberNames[name]) return;
+            let tag = -1;
+            let parentType = 'unknown';
+            try {
+                tag = args[0].add(0x08).readS32();
+                const typePointer = args[0].add(0x14).readPointer().toString();
+                parentType = protoTypeNameByPointer[typePointer] || ('ptr=' + typePointer);
+            } catch (e) {}
+            emit('ProtoMember.field_tag',
+                'type=' + parentType + ' property=' + name + ' tag=' + tag);
         });
 
     // Generic RequestPost<T> is a separate shared IL2CPP entry point.
