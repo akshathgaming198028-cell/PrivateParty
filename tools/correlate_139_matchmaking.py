@@ -43,7 +43,7 @@ def read_packets(data):
             raise ValueError("truncated PCAP record")
         ts = sec + frac / divisor
         if linktype == 1:
-            if len(frame) < 14 or frame[12:14] != b"\\x08\\x00":
+            if len(frame) < 14 or frame[12:14] != b"\x08\x00":
                 continue
             frame = frame[14:]
         if len(frame) < 20 or frame[0] >> 4 != 4:
@@ -109,7 +109,7 @@ def decode_tcp_frames(stream, direction):
     frames = []
     pos = 0
     while pos < len(stream):
-        if stream[pos:pos + 2] == b"\\x02\\x01":
+        if stream[pos:pos + 2] == b"\x02\x01":
             pos += 2
             continue
         if direction == "client":
@@ -219,7 +219,7 @@ def main():
                 continue
             reports.append(inspect_capture(wanted, archive.read(member)))
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(reports, indent=2) + "\\n")
+    args.output.write_text(json.dumps(reports, indent=2) + "\n")
     print(json.dumps(reports, indent=2))
 
 
