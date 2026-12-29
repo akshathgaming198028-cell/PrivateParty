@@ -1839,3 +1839,30 @@ Uploaded artifact: 18183841525, `legendary-barbosa-139-match-replay-candidate` (
 Decision: a tightly scoped early device smoke test is now useful rather than waiting for the entire 1.39 restoration. It should answer only: (1) clean install/launch, (2) guest registration and nickname submission, (3) whether the original main lobby is reached, and (4) whether the lobby displays the local billboard/profile data and exposes modes. If it fails, capture logcat and the safe Frida probe output around the registration/lobby stages. Do not test or judge cosmetics, Royale, full matchmaking, waiting-island character spawn, or full gameplay in this pass; those remain unfinished/unverified. Preserve the signed candidate as a diagnostic build and keep the full-game acceptance target unchanged.
 
 The protocol test workflow 52611863727 and candidate build workflow 52611863711 both completed successfully for source commit c66a7e5. This is CI/build evidence only, not device validation.
+
+## 2026-12-30 — First physical-device smoke test: guest stage reached, start-game handoff fails
+
+User tested the signed artifact produced by workflow 52611863711 on an Android device. Observed behavior:
+
+- APK launches and reaches the login screen.
+- With the user-reported manual placement of the generated build files into the APK assets area, the guest-login action advances to a **Start Game** button.
+- Tapping Start Game then shows “Error occurred when connecting to server, please re-login”; the client visually returns to the logged-out/login state.
+- User reports the same failure with internet enabled and disabled. The test therefore does **not** establish a working standalone offline lobby.
+- The supplied server log shows module startup and listeners on HTTP 127.0.0.1:8088, lobby TCP 127.0.0.1:10701, auxiliary TCP 127.0.0.1:10702 and UDP 127.0.0.1:10112. It records `GET /oauth/logout`, `POST /oauth/guest/token/grant` and three `POST /MajorLogin` requests, but no `/GetLoginData`, no `/PlatformRegister`, and no TCP application-frame entries.
+- The log also says `loaded mode-indexed UDP streams: [1, 15, 101]` and one match endpoint rewrite. Thus at least the mode-stream module was importable in the run that produced this log; the log alone cannot establish which manual file placement changed the outcome.
+
+### What this proves — and what it does not
+
+The guest-token grant and MajorLogin HTTP handlers are being reached. That is a useful partial result, but it is not proof that the account/profile registration sequence completed or that the lobby connection was established. The Start Game failure occurs after those HTTP calls, while the provided log has no evidence of a successful follow-on GetLoginData or lobby TCP exchange.
+
+The prior artifact contained a ZIP with the APK plus a `build/` directory. The build directory files are generated build inputs/diagnostics, not user-installable Android app files. They are intended to be embedded inside `assets/chaquopy/app.imy` by `tools/update_embedded_server.py`; copying loose Python/JSON files into the APK's ordinary `assets/` directory is not a supported runtime installation procedure. The APK updater already has explicit embedding support for `mode_streams_data.py`, `mode_tcp_schedule_data.py`, `matchmaking_protocol.py`, `mode_routing.py`, `udp_capture_data.py` and `replies_data.py`. The next candidate must be inspected after packaging, not assumed correct because the workflow succeeded.
+
+### Immediate diagnosis work
+
+- Add privacy-safe routing diagnostics: HTTP method/path/Host/content length, TCP and auxiliary-TCP accept events, and explicit mode-schedule import status. Never log request bodies, OAuth tokens or nickname contents.
+- Inspect the signed APK ZIP and nested `assets/chaquopy/app.imy` as a build acceptance gate. Compare embedded module names and SHA-256 values against generated inputs; report any missing module before signing/uploading.
+- Trace the first request after MajorLogin and identify which endpoint the client attempts for Start Game. If the app attempts a non-local host, fix the exact response/config address field; if it reaches local TCP but disconnects, inspect the first frame and reply sequence. Do not guess that Barbosa's remote links are still active without endpoint evidence.
+- Verify the local config is actually read by this client and determine why user reports internet-dependent behavior. Do not treat faster boot without internet as evidence of offline networking.
+- Rebuild and repeat the narrow guest → Start Game test. Do not resume full match feature work until this lobby handoff passes.
+
+A new source increment adds HTTP request routing logs and TCP/auxiliary accept logs, plus explicit mode-TCP-schedule import diagnostics. This is diagnostic instrumentation only; it does not yet fix the Start Game failure.
