@@ -40,6 +40,8 @@ TARGETS = (
     "COWGameBase_GameMode__Enum", "UIModelMapOpeningInfo",
     "LobbyServiceConnectionHandler", "TCPClientMessageUtil", "GameOpeningInfoReq",
     "UILobbyNewController", "UIModelGroup",
+    "UIDebugInfoController", "UIDebugLoginController", "UIDebugSettingView",
+    "UILoginController", "UIDebugSetting",
     "CSGetEPInfoRes", "CSGetManualCollectInfoRes", "ManualCollectInfo",
     "InventoryChangeMessage", "Item", "AwardData",
     "UIModelLogin", "UIModelInventory", "UIModelGacha",
