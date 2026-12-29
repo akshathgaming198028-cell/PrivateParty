@@ -56,7 +56,7 @@ class MatchmakingProtocolTests(unittest.TestCase):
             + fld_varint(4, 5)
             + fld_bytes(5, inner)
         )
-        frame = b"\\x03\\x00" + len(body).to_bytes(3, "big") + body
+        frame = b"\x03\x00" + len(body).to_bytes(3, "big") + body
         decoded = parse_matchmaking_success(frame)
         self.assertEqual(decoded["endpoint"], "127.0.0.1:10112")
         self.assertEqual(decoded["secret"].hex(), "8f9a2b3c4d5e6f7a8b9c0d1e2f3a4b5c")
@@ -66,7 +66,7 @@ class MatchmakingProtocolTests(unittest.TestCase):
 
     def test_server_frame_length_is_strict(self):
         body = fld_bytes(5, b"")
-        frame = b"\\x03\\x00" + (len(body) + 1).to_bytes(3, "big") + body
+        frame = b"\x03\x00" + (len(body) + 1).to_bytes(3, "big") + body
         with self.assertRaisesRegex(ValueError, "server frame length"):
             parse_matchmaking_success(frame)
 
