@@ -22,7 +22,8 @@ class ModeRoutingTests(unittest.TestCase):
 
     def test_zombie_868_is_direct_pve_not_pvp_battle(self):
         self.assertEqual(udp_stage_for_mode("zombie_pve", 868), "direct_pve")
-        self.assertEqual(udp_stage_for_mode("zombie_pve", 780), "direct_pve")
+        with self.assertRaisesRegex(ValueError, "direct PvE"):
+            udp_stage_for_mode("zombie_pve", 780)
 
     def test_unknown_pvp_size_fails_closed(self):
         with self.assertRaisesRegex(ValueError, "unrecognized"):
