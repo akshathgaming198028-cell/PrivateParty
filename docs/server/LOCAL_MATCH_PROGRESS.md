@@ -398,3 +398,16 @@ Second CI verification:
 - Artifact ID: 18118914050 (`139-mode-capture-data`, 4,769,155 bytes).
 
 The schema/data pipeline is now CI-green with compressed-record integrity and count checks. Runtime mode selection remains blocked on validated matchmaking-to-UDP session association; do not route Zombie based on the 868-byte packet size because that size is also used by the PvP battle join.
+
+
+## Explicit mode-scoped UDP routing rules — 2026-12-29
+
+Added a small pure-Python routing layer and regression tests:
+- `docs/server/mode_routing.py` maps only the three verified metadata tuples to Classic BR, Clash Squad, and Zombie PvE.
+- It rejects booleans, unknown tuples, unknown modes, and unexpected PvP command-100 packet sizes rather than guessing.
+- For PvP modes, the observed 780-byte command-100 frame identifies the Waiting Island stage and 868-byte frame identifies battle.
+- For Zombie PvE, both observed frame sizes resolve to the direct-PvE flow; it never returns a PvP Waiting Island or battle stage. This explicitly prevents the shared 868-byte size from being mistaken for PvP battle when the selected mode is Zombie.
+
+Tests: `docs/server/test_mode_routing.py` covers all three verified metadata tuples, invalid metadata, unknown tuples, PvP stage sizing, Zombie's direct flow, and fail-closed handling.
+
+Important integration boundary: these helpers are not yet imported by `srv_139.py`. The runtime still lacks a proven parser that extracts the selected metadata from the actual MatchmakingSussNtf and associates it with the UDP session. Do not install a candidate on the strength of this helper alone. Next: derive and test the notification metadata decoder from the captured protobuf bytes, then bind the decoded mode to the correct match session before switching WELCOME/stream data.
