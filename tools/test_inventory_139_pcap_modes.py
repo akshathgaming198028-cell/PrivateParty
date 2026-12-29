@@ -11,7 +11,7 @@ from inventory_139_pcap_modes import header, read_pcap
 class CaptureInventoryTests(unittest.TestCase):
     def test_udp_command_header_and_length_validation(self):
         # send_option 0 uses the 8-byte non-reliable header.
-        packet = bytearray(b"\\x6c\\x00\\x00\\x64\\x00\\x00\\x00\\x00")
+        packet = bytearray(b"\x6c\x00\x00\x64\x00\x00\x00\x00")
         self.assertEqual(header(bytes(packet)), 100)
         self.assertIsNone(header(bytes(packet) + b"x"))
 
