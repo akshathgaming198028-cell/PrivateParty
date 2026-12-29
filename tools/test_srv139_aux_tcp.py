@@ -66,7 +66,7 @@ class AuxiliaryTcpTests(unittest.TestCase):
         self.assertEqual(refreshed["access_token"], captured["access_token"])
 
     def test_non_oauth_and_non_json_responses_are_unchanged(self):
-        binary = b"\\x00\x01\x02"
+        binary = b"\x00\x01\x02"
         self.assertEqual(
             self.srv.refresh_oauth_response("/GetLoginData", binary, now=123),
             binary,
@@ -262,7 +262,7 @@ class AuxiliaryTcpTests(unittest.TestCase):
 
     def test_main_tcp_rejects_unknown_control_prefix(self):
         with self.assertRaisesRegex(ValueError, "unknown main TCP control"):
-            self.srv.parse_main_tcp_buffer(b"\x02\\x00")
+            self.srv.parse_main_tcp_buffer(b"\x02\x00")
 
     def test_partial_frame_is_buffered(self):
         hello = b"\x01\x01" + (553).to_bytes(4, "big") + b"A" * 553
