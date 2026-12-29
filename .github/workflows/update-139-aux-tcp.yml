@@ -7,7 +7,11 @@ on:
     paths:
       - ".github/workflows/update-139-aux-tcp.yml"
       - "docs/server/srv_139.py"
+      - "docs/server/replies.json"
+      - "docs/server/login_data_local.b64"
+      - "docs/server/tcp_conv.b64"
       - "tools/update_embedded_server.py"
+      - "tools/test_update_embedded_server.py"
       - "tools/extract_139_udp_stream.py"
       - "tools/test_srv139_aux_tcp.py"
       - "tools/inventory_139_pcap_modes.py"
@@ -78,6 +82,29 @@ jobs:
           python3 tools/validate_139_tcp_schedule.py build/mode_tcp_schedule_data.py build/mode_tcp_schedule_summary.json
           ls -lh build/udp_capture_data.py build/mode_streams_data.py build/mode_tcp_schedule_data.py
 
+      - name: Generate active-branch HTTP, login and TCP reply module
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import importlib.util
+          import json
+          from pathlib import Path
+          lines = [
+              "DATA = " + Path("docs/server/replies.json").read_text(encoding="utf-8").strip(),
+              "LOGIN_DATA_B64 = " + repr(Path("docs/server/login_data_local.b64").read_text().strip()),
+              "TCP_CONV_B64 = " + repr(Path("docs/server/tcp_conv.b64").read_text().strip()),
+          ]
+          output = Path("build/replies_data.py")
+          output.write_text("\n".join(lines) + "\n", encoding="utf-8")
+          spec = importlib.util.spec_from_file_location("active_replies", output)
+          module = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(module)
+          print("Active reply module:", len(module.DATA), "HTTP entries")
+          print("Login data chars:", len(module.LOGIN_DATA_B64))
+          print("TCP conversation chars:", len(module.TCP_CONV_B64))
+          PY
+          python3 -m py_compile build/replies_data.py
+
       - name: Incrementally patch Barbosa with local server and UDP match replay
         run: |
           set -euo pipefail
@@ -89,6 +116,7 @@ jobs:
             --mode-tcp-schedule-data build/mode_tcp_schedule_data.py \
             --matchmaking-protocol docs/server/matchmaking_protocol.py \
             --mode-routing docs/server/mode_routing.py \
+            --replies-data build/replies_data.py \
             --output candidate-unsigned.apk
           sha256sum input/Barbosa139-srv.apk candidate-unsigned.apk
 
@@ -120,5 +148,6 @@ jobs:
             build/mode_capture_inventory.json
             build/mode_streams_data.py
             build/mode_tcp_schedule_summary.json
+            build/replies_data.py
           if-no-files-found: error
           retention-days: 30
