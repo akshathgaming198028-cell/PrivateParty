@@ -253,13 +253,29 @@ def inspect_capture(name, data):
                     continue
                 try:
                     parsed = parse_client_match_start(frame)
-                    events.append({"kind": "request", "time": ts_at(offset),
-                                   "client_ip": src, "server_ip": dst,
-                                   "mode_value": parsed["mode_value"],
-                                   "frame_bytes": len(frame), "tcp_src_port": sport, "tcp_dst_port": dport,
-                                   "fixture_exact": frame == CLASSIC,
-                                   "fixture_match": ("classic_sample" if frame == CLASSIC else
-                                                     "clash_squad_derived" if frame == CLASH_SQUAD else None)})
+                    expected_fixture = {
+                        1: CLASSIC,
+                        15: CLASH_SQUAD,
+                    }.get(parsed["mode_value"])
+                    mismatch_offsets = []
+                    if expected_fixture is not None and len(frame) == len(expected_fixture):
+                        mismatch_offsets = [
+                            {"offset": i, "captured": frame[i], "fixture": expected_fixture[i]}
+                            for i in range(len(frame)) if frame[i] != expected_fixture[i]
+                        ]
+                    events.append({
+                        "kind": "request", "time": ts_at(offset),
+                        "client_ip": src, "server_ip": dst,
+                        "mode_value": parsed["mode_value"],
+                        "frame_bytes": len(frame),
+                        "frame_sha256": hashlib.sha256(frame).hexdigest(),
+                        "tcp_src_port": sport, "tcp_dst_port": dport,
+                        "fixture_compared": expected_fixture is not None,
+                        "fixture_exact": frame == expected_fixture if expected_fixture is not None else None,
+                        "fixture_length_bytes": len(expected_fixture) if expected_fixture is not None else None,
+                        "fixture_mismatch_count": len(mismatch_offsets) if expected_fixture is not None and len(frame) == len(expected_fixture) else None,
+                        "fixture_mismatch_offsets": mismatch_offsets[:32],
+                    })
                 except ValueError:
                     continue
         else:
@@ -331,15 +347,30 @@ def inspect_capture(name, data):
             key = (src, sport, dst, dport)
             item = candidates.setdefault(key, {"client_ip":src,"client_port":sport,
                 "server_ip":dst,"server_port":dport,"hello_time":None,
-                "first_cmd100_time":None,"cmd100_bytes":None})
+                "first_cmd100_time":None,"cmd100_bytes":None,
+                "hello_bytes":None,"hello_sha256":None,"first_server_response_time":None,
+                "first_server_response_bytes":None})
             if cmd == 1 and len(payload) == 28 and item["hello_time"] is None:
                 item["hello_time"] = ts
+                item["hello_bytes"] = len(payload)
+                item["hello_sha256"] = hashlib.sha256(payload).hexdigest()
             if cmd == 100 and item["hello_time"] is not None and ts >= item["hello_time"] and item["first_cmd100_time"] is None:
                 item["first_cmd100_time"] = ts
                 item["cmd100_bytes"] = len(payload)
         for item in candidates.values():
             if item["hello_time"] is None or item["hello_time"] < notification["time"] - 2:
                 continue
+            reverse_key = (host, server_port, client_ip, item["client_port"])
+            server_udp = [
+                row for row in packets
+                if row[1] == "udp" and row[2] == host and row[3] == server_port
+                and row[4] == client_ip and row[5] == item["client_port"]
+                and row[0] >= item["hello_time"]
+            ]
+            if server_udp:
+                first_response = min(server_udp, key=lambda row: row[0])
+                item["first_server_response_time"] = first_response[0]
+                item["first_server_response_bytes"] = len(first_response[6])
             item["mode_name"] = mode_name
             try:
                 stage = udp_stage_for_mode(mode_name, item["cmd100_bytes"])
