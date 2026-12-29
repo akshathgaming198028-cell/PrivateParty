@@ -23,6 +23,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Compile protocol research modules
         run: python3 -m py_compile docs/server/matchmaking_protocol.py docs/server/test_matchmaking_protocol.py docs/server/mode_routing.py docs/server/test_mode_routing.py
+      - name: Compile embedded server and regression tests
+        run: python3 -m py_compile docs/server/srv_139.py tools/test_srv139_aux_tcp.py
       - name: Check Frida probe JavaScript syntax
         run: node --check tools/frida_spawn_probe_139.js
       - name: Run protocol regression tests
@@ -30,3 +32,4 @@ jobs:
         run: |
           python3 -m unittest -v test_matchmaking_protocol
           python3 -m unittest -v test_mode_routing
+          cd ../.. && python3 tools/test_srv139_aux_tcp.py -v
