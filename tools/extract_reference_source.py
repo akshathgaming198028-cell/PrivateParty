@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Extract a bounded set of reviewable source files from reference release archives."""
 from __future__ import annotations
-import argparse, hashlib, json, zipfile
+import argparse, hashlib, json, re, zipfile
 from pathlib import Path
 
 SERVER_FILES = [
@@ -71,7 +71,22 @@ def main():
         "2022.Server.stuff.zip":SERVER_FILES,
         "il2cpp.Studio.Export.1.39.zip":DEBUG_FILES,
     }
-    result={"purpose":"Source excerpts for architecture comparison and 1.39 debug UI investigation; reference files are not copied into the runtime.","archives":{}}
+    result={"purpose":"Source excerpts for architecture comparison and 1.39 debug UI investigation; reference files are not copied into the runtime.","archives":{},"native_header_matches":[]}
+    # The exported C# stubs delegate into native IL2CPP. Search the full generated
+    # header for their native declarations instead of truncating the 11 MB header.
+    export_zip=a.input/"il2cpp.Studio.Export.1.39.zip"
+    if export_zip.exists():
+        header_path="il2cpp Studio Export 1.39/Assembly-CSharp/Assembly-CSharp.h"
+        with zipfile.ZipFile(export_zip) as z:
+            if header_path in z.namelist():
+                lines=z.read(header_path).decode("utf-8","replace").splitlines()
+                needles=re.compile(r"UIDebug|DebugInfoUI|DegbugInfoButton|DebugInfoOn|DebugInfoOff",re.I)
+                hits=[]
+                for i,line in enumerate(lines):
+                    if needles.search(line):
+                        lo=max(0,i-2); hi=min(len(lines),i+3)
+                        hits.append({"line":i+1,"context":"\\n".join(f"{n+1}: {lines[n]}" for n in range(lo,hi))})
+                result["native_header_matches"]=hits
     for archive,names in targets.items():
         p=a.input/archive
         block={"archive_bytes":p.stat().st_size if p.exists() else None,"files":[]}
