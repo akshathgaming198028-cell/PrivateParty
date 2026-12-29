@@ -341,3 +341,10 @@ The decoded `UISettingController.OnTopTabClick` handles ordinary settings tabs b
 Commit `def252669495731bdfb80dd8249d2ac0950a0959` expands the native disassembler to include actual Unity network spawn and local ownership methods (`ClientScene.OnObjectSpawn`, `AddPlayer` overloads, `InternalAddPlayer`, `NetworkIdentity.SetLocalPlayer`, and NetworkServer player assignment). CI run 109 (`52638363194`) is still resolving this target set; download and inspect its artifact when ready.
 
 Reviewed the active server flow: TCP cmd=3 chooses a mode-specific TCP schedule and stores the pending mode by client IP. UDP hello/cmd=100 then chooses that mode's embedded stream. PvP sends waiting-island first and advances to battle when the waiting replay completes; PvE is direct. This is only the server's intended replay lifecycle. It does not establish that the client accepted the packets, spawned a Unity network object, or marked it local. Correlate the new native call chain with actual captured UDP frames before changing spawn behavior.
+
+
+### Latest continuation — corrected native disassembly and login redirect guard (2026-12-30)
+
+The first expanded spawn artifact (`18194106776`) revealed a disassembler bug: it stopped at the first PC-relative literal load, so major methods such as `ClientScene.OnObjectSpawn` were only partially decoded. Fixed the control-flow walker in commit `898b0c1ede5a4ae30d9208581756f636eaa4ed12`; run `52639057298` is rebuilding the native method report. Do not draw conclusions from the previous artifact's zero call-xref counts.
+
+Also changed `/MajorLogin` handling to fail closed with HTTP 502 if protobuf field 10 cannot be redirected to `http://127.0.0.1:8088/`, rather than returning a potentially remote captured endpoint. Regression test is in place and protocol test run `52639157226` passed. Candidate run `52639157132` is building this version. Still need a device/client trace to prove the client accepts MajorLogin and proceeds to `/GetLoginData` or local TCP.
