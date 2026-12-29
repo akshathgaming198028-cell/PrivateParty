@@ -69,6 +69,24 @@ function install() {
     console.log('[SPAWN139] module=' + MODULE_NAME +
         ' base=' + mod.base + ' arch=' + Process.arch);
 
+    // Game UDP dispatcher registration: map captured command IDs to generic message types.
+    const trackedUdpCommands = {
+        101: true, 104: true, 105: true, 110: true, 111: true,
+        117: true, 118: true, 130: true, 135: true, 170: true,
+        278: true, 500: true, 501: true, 1000: true, 1001: true,
+        1009: true, 1010: true, 1011: true
+    };
+    attach(mod.base, 'NetworkClient_1.RegisterHandler', 0x01BACCA8,
+        function(args) {
+            const command = args[1].toUInt32();
+            if (trackedUdpCommands[command]) {
+                emit('NetworkClient_1.RegisterHandler',
+                    'cmd=' + command +
+                    ' handler=' + args[2] +
+                    ' methodInfo=' + args[3]);
+            }
+        });
+
     // MessageNotify fields used by the periodic cmd=8 matchmaking handler.
     attach(mod.base, 'MessageNotify.get_protocol', 0x024E77BC,
         function(args) {}, function(retval) {
