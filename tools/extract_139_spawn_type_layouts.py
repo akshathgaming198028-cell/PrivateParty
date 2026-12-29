@@ -34,6 +34,7 @@ TARGETS = (
     "CSGetGachaInfoRes", "CSGetGachaDescRes",
     "CSLotteryExtraRewardReq", "CSExchangeGachaExtraRewardRes",
     "CSGetEPInfoRes", "LoginDescRes",
+    "CSGetSkillListRes", "PetInfo", "AvatarSkillSlot",
     "HttpManager", "HttpRequest",
 )
 DECL = re.compile(
