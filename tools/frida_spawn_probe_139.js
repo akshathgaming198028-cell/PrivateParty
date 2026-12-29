@@ -515,6 +515,16 @@ function install() {
                 'error=' + args[1].toInt32() +
                 ' response_is_null=' + args[2].isNull());
         });
+    attach(mod.base, 'PlatformRegisterRes.get_success', 0x024E9770,
+        null, function(retval) {
+            emit('PlatformRegisterRes.get_success', 'value=' + retval.toInt32());
+        });
+    attach(mod.base, 'PlatformRegisterRes.get_reason', 0x024E9780,
+        null, function(retval) {
+            let length = 'null';
+            try { if (!retval.isNull()) length = retval.add(0x08).readU32(); } catch (e) {}
+            emit('PlatformRegisterRes.get_reason', 'string_length=' + length);
+        });
     attach(mod.base, 'UIModelGacha.RequestGachaInfoRes', 0x010ED2E4,
         function(args) {
             emit('UIModelGacha.RequestGachaInfoRes',
