@@ -65,6 +65,13 @@ DEBUG_FILES = [
     "il2cpp Studio Export 1.39/Assembly-CSharp/csharp/proto/LoginProfileRes.cs",
     "il2cpp Studio Export 1.39/Assembly-CSharp/csharp/proto/PlatformRegisterReq.cs",
     "il2cpp Studio Export 1.39/Assembly-CSharp/csharp/proto/PlatformRegisterRes.cs",
+    "il2cpp Studio Export 1.39/Assembly-CSharp/il/proto/LoginReq.il",
+    "il2cpp Studio Export 1.39/Assembly-CSharp/il/proto/LoginRes.il",
+    "il2cpp Studio Export 1.39/Assembly-CSharp/il/proto/LoginDescRes.il",
+    "il2cpp Studio Export 1.39/Assembly-CSharp/il/proto/LoginProfileRes.il",
+    "il2cpp Studio Export 1.39/Assembly-CSharp/il/proto/MajorLoginRes.il",
+    "il2cpp Studio Export 1.39/Assembly-CSharp/il/proto/PlatformRegisterReq.il",
+    "il2cpp Studio Export 1.39/Assembly-CSharp/il/proto/PlatformRegisterRes.il",
     "il2cpp Studio Export 1.39/Assembly-CSharp/il/tcp/MatchmakingStartReq.il",
     "il2cpp Studio Export 1.39/Assembly-CSharp/il/tcp/MatchmakingSussNtf.il",
 ]
