@@ -880,3 +880,10 @@ This is a probe-quality correction, not a gameplay fix. The previous retained tr
 The TCP→UDP correlation script now reuses docs/server/mode_routing.py for metadata-to-mode and cmd=100-length-to-stage classification, rather than maintaining a second independent mapping. UDP candidates are restricted to the exact server host and port from MatchmakingSussNtf, and the first cmd=100 must occur after that tuple's HELLO. The refreshed correlation workflow passed on commit 8811f1d8b415484af5dfc98f6f7356f6c16cca0e and produced artifact 18164962597. The protocol regression workflow also passed on commit 5ecf3dca1efb2948d5b29cddfb1a0ffe9cc11aa2.
 
 The incremental candidate workflow at commit 8811f1d8b415484af5dfc98f6f7356f6c16cca0e passed syntax, embedded-server, inventory, update, and mode-schema tests; it also successfully extracted the mode-specific streams and TCP schedules and patched the existing Barbosa base. APK alignment/signing and artifact publication were still running at this checkpoint; device testing has not occurred.
+
+
+### Latest candidate build completed — 2026-12-29
+
+The incremental candidate at commit 8811f1d8b415484af5dfc98f6f7356f6c16cca0e completed successfully (workflow run 52571221091). The candidate patch step preserved the existing Barbosa client entries and replaced only app.imy with the embedded server/data runtime. APK signature verification passed for v1, v2, and v3. Manifest reports package com.tech.barbosa, version 1.39.0, min SDK 15, target SDK 28, and native ABIs armeabi, armeabi-v7a, and x86. Artifact ID 18164962741, approximately 719 MB; uploaded artifact SHA-256 77d840ae9e20b1ddb30883ebb2e9ad9a42db11dc162e167a69563473c1dee640.
+
+This is a build-complete, CI-verified candidate, not a runtime-verified release. No installation or gameplay test has been performed. The waiting-island avatar, full battle progression, direct Zombie waves/boss/results, guest persistence, and return-to-main-screen remain device-validation gates.
