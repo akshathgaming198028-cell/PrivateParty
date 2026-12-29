@@ -11,6 +11,7 @@ import collections
 import hashlib
 import io
 import json
+import re
 import zipfile
 import sys
 from pathlib import Path
@@ -34,7 +35,7 @@ def safe_proto_shape(data, depth=0):
             endpoint = None
             try:
                 text_value = value.decode("utf-8")
-                if len(text_value) < 64 and ":" in text_value and any(ch.isdigit() for ch in text_value):
+                if text_value.isprintable() and re.match(r"^\\d{1,3}(?:\\.\\d{1,3}){3}:\\d{1,5}$", text_value):
                     endpoint = text_value
             except Exception:
                 pass
