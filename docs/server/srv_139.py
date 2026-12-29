@@ -629,10 +629,39 @@ def udp_serve():
         log('UDP match server failed: ' + traceback.format_exc())
 
 
+def refresh_oauth_response(path, body, now=None):
+    """Refresh captured local-only OAuth timestamps so the fixed guest identity does not expire."""
+    if not path.startswith('/oauth/') or not body:
+        return body
+    try:
+        payload = json.loads(body.decode('utf-8'))
+        if not isinstance(payload, dict) or 'expiry_time' not in payload:
+            return body
+        current = int(time.time() if now is None else now)
+        created = int(payload.get('create_time') or current)
+        access_ttl = int(payload.get('expires_in') or
+                         max(1, int(payload['expiry_time']) - created))
+        payload['create_time'] = current
+        payload['expiry_time'] = current + access_ttl
+        if 'expires_in' in payload:
+            payload['expires_in'] = access_ttl
+        if 'refresh_expiry_time' in payload:
+            refresh_ttl = max(
+                access_ttl,
+                int(payload['refresh_expiry_time']) - created
+            )
+            payload['refresh_expiry_time'] = current + refresh_ttl
+        return json.dumps(payload, separators=(',', ':')).encode('utf-8')
+    except Exception as exc:
+        log('OAuth timestamp refresh skipped for %s: %s' % (path, exc))
+        return body
+
+
 class H(http.server.BaseHTTPRequestHandler):
-    def _reply(self, body, code=200):
+    def _reply(self, body, code=200, content_type='application/octet-stream'):
         self.send_response(code)
-        self.send_header('Content-Type', 'application/octet-stream')
+        self.send_header('Content-Type', content_type)
+        self.send_header('Cache-Control', 'no-store')
         self.send_header('Content-Length', str(len(body)))
         self.end_headers()
         if body:
@@ -648,8 +677,12 @@ class H(http.server.BaseHTTPRequestHandler):
             log('HTTP UNKNOWN %s %s' % (self.command, path))
             self._reply(b'')
         else:
+            body = refresh_oauth_response(path, body)
+            is_json = body.lstrip().startswith((b'{', b'['))
+            content_type = ('application/json; charset=utf-8'
+                            if is_json else 'application/octet-stream')
             log('HTTP OK %s %s (%d bytes)' % (self.command, path, len(body)))
-            self._reply(body)
+            self._reply(body, content_type=content_type)
 
     do_GET = _handle
     do_POST = _handle
