@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+"""Inventory the HTTP response table embedded in the Barbosa 1.39 base APK.
+
+The report contains paths, methods, lengths, hashes and JSON key names only.
+It never emits response bodies, bearer tokens, refresh tokens, or identifiers.
+"""
+import argparse
+import base64
+import collections
+import hashlib
+import io
+import json
+import zipfile
+from pathlib import Path
+
+APP_IMY = "assets/chaquopy/app.imy"
+
+
+def summarize_body(body):
+    result = {
+        "body_bytes": len(body),
+        "sha256": hashlib.sha256(body).hexdigest(),
+        "looks_json": body.lstrip().startswith((b"{", b"[")),
+    }
+    try:
+        value = json.loads(body.decode("utf-8"))
+        if isinstance(value, dict):
+            result["json_keys"] = sorted(value.keys())
+            for key in ("expires_in", "expiry_time", "refresh_expiry_time", "create_time"):
+                if isinstance(value.get(key), (int, float)):
+                    result[key] = int(value[key])
+    except Exception:
+        pass
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--apk", required=True, type=Path)
+    parser.add_argument("--output", required=True, type=Path)
+    args = parser.parse_args()
+
+    with zipfile.ZipFile(args.apk) as apk:
+        if APP_IMY not in apk.namelist():
+            raise ValueError("base APK does not contain app.imy")
+        with zipfile.ZipFile(io.BytesIO(apk.read(APP_IMY))) as app:
+            source = app.read("replies_data.py").decode("utf-8")
+
+    namespace = {}
+    exec(compile(source, "embedded/replies_data.py", "exec"), namespace)
+    data = namespace["DATA"]
+    by_path = collections.defaultdict(list)
+    entries = []
+    for key, value in data.items():
+        if " " not in key:
+            continue
+        method, path = key.split(" ", 1)
+        body = base64.b64decode(value["b64"])
+        summary = summarize_body(body)
+        row = {"method": method, "path": path, **summary}
+        entries.append(row)
+        by_path[path].append(row)
+
+    collisions = []
+    for path, variants in sorted(by_path.items()):
+        hashes = {v["sha256"] for v in variants}
+        if len(variants) > 1:
+            collisions.append({
+                "path": path,
+                "methods": [v["method"] for v in variants],
+                "variant_count": len(variants),
+                "different_bodies": len(hashes) > 1,
+                "body_hashes": sorted(hashes),
+            })
+
+    login_data = {}
+    encoded = namespace.get("LOGIN_DATA_B64")
+    if encoded:
+        try:
+            raw = base64.b64decode(encoded)
+            obj = json.loads(raw.decode("utf-8"))
+            if isinstance(obj, dict):
+                login_data = {
+                    "json_keys": sorted(obj.keys()),
+                    **{k: int(obj[k]) for k in
+                       ("expires_in", "expiry_time", "refresh_expiry_time", "create_time")
+                       if isinstance(obj.get(k), (int, float))}
+                }
+        except Exception:
+            login_data = {"decode": "not a plain JSON response"}
+
+    report = {
+        "total_method_path_entries": len(entries),
+        "unique_paths": len(by_path),
+        "entries": entries,
+        "duplicate_paths": collisions,
+        "different_body_collisions": sum(x["different_bodies"] for x in collisions),
+        "embedded_login_data": login_data,
+    }
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps({
+        "total_entries": len(entries),
+        "unique_paths": len(by_path),
+        "duplicate_paths": len(collisions),
+        "different_body_collisions": report["different_body_collisions"],
+        "login_data": login_data,
+    }, indent=2))
+
+
+if __name__ == "__main__":
+    main()
