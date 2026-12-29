@@ -13,6 +13,10 @@ on:
       - "tools/inventory_139_pcap_modes.py"
       - "tools/test_inventory_139_pcap_modes.py"
       - "tools/test_update_embedded_server.py"
+      - "tools/extract_139_tcp_schedule.py"
+      - "tools/validate_139_tcp_schedule.py"
+      - "tools/correlate_139_matchmaking.py"
+      - "docs/server/matchmaking_protocol.py"
   workflow_dispatch:
 
 permissions:
@@ -33,7 +37,7 @@ jobs:
       - name: Syntax and protocol regression tests
         run: |
           set -euo pipefail
-          python3 -m py_compile docs/server/srv_139.py tools/update_embedded_server.py tools/extract_139_udp_stream.py
+          python3 -m py_compile docs/server/srv_139.py docs/server/matchmaking_protocol.py tools/update_embedded_server.py tools/extract_139_udp_stream.py tools/extract_139_tcp_schedule.py tools/validate_139_tcp_schedule.py
           python3 tools/test_srv139_aux_tcp.py
           python3 tools/test_inventory_139_pcap_modes.py
           python3 tools/test_update_embedded_server.py
@@ -66,7 +70,12 @@ jobs:
           python3 tools/extract_139_mode_streams.py \
             --pcap-zip input/research/PCAPdroid.zip \
             --output build/mode_streams_data.py
-          ls -lh build/udp_capture_data.py build/mode_streams_data.py
+          python3 tools/extract_139_tcp_schedule.py \
+            --pcap-zip input/research/PCAPdroid.zip \
+            --output-py build/mode_tcp_schedule_data.py \
+            --summary build/mode_tcp_schedule_summary.json
+          python3 tools/validate_139_tcp_schedule.py build/mode_tcp_schedule_data.py build/mode_tcp_schedule_summary.json
+          ls -lh build/udp_capture_data.py build/mode_streams_data.py build/mode_tcp_schedule_data.py
 
       - name: Incrementally patch Barbosa with local server and UDP match replay
         run: |
@@ -76,6 +85,8 @@ jobs:
             --server docs/server/srv_139.py \
             --udp-capture-data build/udp_capture_data.py \
             --mode-streams-data build/mode_streams_data.py \
+            --mode-tcp-schedule-data build/mode_tcp_schedule_data.py \
+            --matchmaking-protocol docs/server/matchmaking_protocol.py \
             --output candidate-unsigned.apk
           sha256sum input/Barbosa139-srv.apk candidate-unsigned.apk
 
@@ -106,5 +117,6 @@ jobs:
             Barbosa139-match-replay-candidate.apk
             build/mode_capture_inventory.json
             build/mode_streams_data.py
+            build/mode_tcp_schedule_summary.json
           if-no-files-found: error
           retention-days: 30
