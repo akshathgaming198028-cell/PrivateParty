@@ -35,6 +35,11 @@ jobs:
             --capture "cs phuss.pcap" \
             --capture "myeh booyah cs.pcap" \
             --capture "zbi.pcap" \
+            --capture "2.pcap" \
+            --capture "PCAPdroid_15_Dec_23_55_45.pcap" \
+            --capture "THE CHARACTER TAB.pcap" \
+            --capture "invite and group join sqd.pcap" \
+            --capture "old 1.pcap" \
             --output build/tcp_conversation_inventory.json
       - uses: actions/upload-artifact@v4
         with:
