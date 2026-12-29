@@ -39,6 +39,45 @@ class AuxiliaryTcpTests(unittest.TestCase):
             os.path.isdir = original_isdir
         cls.srv.log = lambda _message: None
 
+
+    def test_oauth_timestamps_are_refreshed_for_local_guest(self):
+        captured = {
+            "uid": 10980827,
+            "create_time": 1797165550,
+            "expiry_time": 1798461550,
+            "refresh_expiry_time": 1800_000_000,
+            "expires_in": 1296000,
+            "access_token": "opaque-local-test-token",
+        }
+        body = __import__("json").dumps(captured).encode("utf-8")
+        now = 1800000000
+        refreshed = __import__("json").loads(
+            self.srv.refresh_oauth_response(
+                "/oauth/guest/token/grant", body, now=now
+            ).decode("utf-8")
+        )
+        self.assertEqual(refreshed["create_time"], now)
+        self.assertEqual(refreshed["expiry_time"], now + 1296000)
+        self.assertEqual(refreshed["expires_in"], 1296000)
+        self.assertEqual(
+            refreshed["refresh_expiry_time"],
+            now + (1800000000 - 1797165550),
+        )
+        self.assertEqual(refreshed["access_token"], captured["access_token"])
+
+    def test_non_oauth_and_non_json_responses_are_unchanged(self):
+        binary = b"\\x00\\x01\\x02"
+        self.assertEqual(
+            self.srv.refresh_oauth_response("/GetLoginData", binary, now=123),
+            binary,
+        )
+        self.assertEqual(
+            self.srv.refresh_oauth_response(
+                "/oauth/token/inspect", b"not-json", now=123
+            ),
+            b"not-json",
+        )
+
     def test_login_data_aux_endpoint_is_local(self):
         body = self.srv.BY_PATH["/GetLoginData"]
         self.assertIn(b"127.0.0.1:10701", body)
