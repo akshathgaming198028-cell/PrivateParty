@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""Extract selected IL2CPP generated type layouts from Il2CppInspector types.cs."""
+import argparse
+import re
+from pathlib import Path
+
+TARGETS = (
+    "PlayerSpawnRegion", "PlayerSpawnPoint", "PlayerRoundSpawnPoints",
+    "WaitingResponseHandler", "PlayerNetwork", "Player",
+    "RoomJoinNtf", "RoomStateNtf", "RoomPlayerInfo",
+)
+DECL = re.compile(
+    r"\b(?:class|struct)\s+(" + "|".join(map(re.escape, TARGETS)) + r")\b"
+)
+
+
+def extract_blocks(source):
+    lines = source.splitlines()
+    output = []
+    seen = set()
+    for index, line in enumerate(lines):
+        match = DECL.search(line)
+        if not match or match.group(1) in seen:
+            continue
+        name = match.group(1)
+        start = max(0, index - 5)
+        depth = 0
+        opened = False
+        end = min(len(lines), index + 500)
+        for cursor in range(index, end):
+            current = lines[cursor].split("//", 1)[0]
+            depth += current.count("{") - current.count("}")
+            if "{" in current:
+                opened = True
+            if opened and depth <= 0:
+                end = cursor + 1
+                break
+        output.append((name, start, lines[start:end]))
+        seen.add(name)
+    return output
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--types", required=True, type=Path)
+    parser.add_argument("--output", required=True, type=Path)
+    args = parser.parse_args()
+    source = args.types.read_text(encoding="utf-8", errors="replace")
+    blocks = extract_blocks(source)
+    report = [
+        "# Selected 1.39 IL2CPP type layouts",
+        "",
+        "Generated from the exact Barbosa 1.39 libil2cpp.v7a.so and global-metadata.dat.",
+        "Fields and offsets are static metadata, not proof that a runtime object is populated.",
+        "",
+    ]
+    for name, start, lines in blocks:
+        report += [f"## {name} (types.cs lines {start + 1}-{start + len(lines)})", "CSHARP_BEGIN"]
+        report += lines
+        report += ["CSHARP_END", ""]
+    missing = sorted(set(TARGETS) - {name for name, _, _ in blocks})
+    if missing:
+        report += ["## Not found", ""] + [f"- {name}" for name in missing]
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text("\n".join(report) + "\n", encoding="utf-8")
+    print(f"Extracted {len(blocks)} selected type declarations")
+
+
+if __name__ == "__main__":
+    main()
