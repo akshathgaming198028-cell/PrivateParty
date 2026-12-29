@@ -88,6 +88,30 @@ class AuxiliaryTcpTests(unittest.TestCase):
             else:
                 setattr(builtins, key, previous)
 
+    def test_major_login_rewrite_failure_never_returns_captured_public_endpoint(self):
+        key = ("POST", "/MajorLogin")
+        previous = self.srv.BY_METHOD_PATH.get(key)
+        self.srv.BY_METHOD_PATH[key] = b"\\x08\\x01"  # no MajorLoginRes.server_url field 10
+        replies = []
+        handler = object.__new__(self.srv.H)
+        handler.path = "/MajorLogin"
+        handler.command = "POST"
+        handler.headers = {"Content-Length": "0"}
+        handler.rfile = io.BytesIO(b"")
+        handler._reply = lambda body, code=200, content_type="application/octet-stream": (
+            replies.append((body, code, content_type))
+        )
+        try:
+            self.srv.H._handle(handler)
+        finally:
+            if previous is None:
+                self.srv.BY_METHOD_PATH.pop(key, None)
+            else:
+                self.srv.BY_METHOD_PATH[key] = previous
+        self.assertEqual(len(replies), 1)
+        self.assertEqual(replies[0][0], b"")
+        self.assertEqual(replies[0][1], 502)
+
     def test_oauth_timestamps_are_refreshed_for_local_guest(self):
         captured = {
             "uid": 10980827,
