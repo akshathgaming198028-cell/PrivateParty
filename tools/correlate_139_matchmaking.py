@@ -173,7 +173,25 @@ def inspect_capture(name, data):
         stream, ts_at = tcp_stream(segments)
         decoded_frames = decode_tcp_frames(stream, direction)
         heartbeat_frames = []
+        server_frame_timeline = []
         if direction == "server":
+            for frame_offset in range(max(0, len(stream) - 5)):
+                command, region = stream[frame_offset], stream[frame_offset + 1]
+                if region != 0 or command not in (3, 8, 10):
+                    continue
+                body_size = int.from_bytes(stream[frame_offset + 2:frame_offset + 5], "big")
+                frame_end = frame_offset + 5 + body_size
+                if body_size > 2048 or frame_end > len(stream):
+                    continue
+                frame_bytes = stream[frame_offset:frame_end]
+                server_frame_timeline.append({
+                    "cmd": command,
+                    "offset": frame_offset,
+                    "time": ts_at(frame_offset),
+                    "bytes": len(frame_bytes),
+                    "body_bytes": body_size,
+                    "sha256": hashlib.sha256(frame_bytes).hexdigest(),
+                })
             for heartbeat_offset in range(max(0, len(stream) - 20)):
                 if stream[heartbeat_offset:heartbeat_offset + 2] != b"\x08\x00":
                     continue
@@ -208,7 +226,8 @@ def inspect_capture(name, data):
             "frame_count":len(decoded_frames),
             "frame_prefixes":[{"offset":off,"bytes":len(frame),"prefix_hex":frame[:8].hex()}
                               for off,frame in decoded_frames[:12]],
-            "cmd8_heartbeat_frames":heartbeat_frames})
+            "cmd8_heartbeat_frames":heartbeat_frames,
+            "server_frame_timeline":server_frame_timeline})
         if direction == "client":
             for offset, frame in decoded_frames:
                 if len(frame) < 6 or frame[:2] != b"\x03\x01":
