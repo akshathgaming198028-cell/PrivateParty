@@ -49,6 +49,7 @@ TARGETS = (
     "CSGetEPInfoRes", "LoginDescRes",
     "CSGetSkillListRes", "PetInfo", "AvatarSkillSlot",
     "HttpManager", "HttpRequest",
+    "ProtoMemberAttribute", "ValueMember", "MetaType", "RuntimeTypeModel",
 )
 DECL = re.compile(
     r"\b(?:class|struct|enum)\s+(" + "|".join(map(re.escape, TARGETS)) + r")\b"
