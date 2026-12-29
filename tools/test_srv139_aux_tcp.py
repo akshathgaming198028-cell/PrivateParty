@@ -286,6 +286,123 @@ class AuxiliaryTcpTests(unittest.TestCase):
             b"\x08\x01",
         )
 
+    def test_local_backpack_builder_uses_persisted_state_not_captured_account_items(self):
+        profile = self.srv.default_local_profile()
+        profile["avatar_id"] = 7
+        profile["profile"]["selected_profile_id"] = 7
+        profile["equipment"]["clothes_ids"] = [11, 22, 33, 44]
+        profile["inventory"]["currencies"] = {"coins": 500, "gems": 25}
+        profile["inventory"]["owned_items"] = [
+            101,
+            {"id": 202, "cnt": 3, "item_type": 4},
+        ]
+        body = self.srv.build_local_backpack_response(profile)
+        top = self.srv.parse_proto_fields(body)
+        wallet = next(v for f, w, v in top if f == 1 and w == 2)
+        selected = next(v for f, w, v in top if f == 2 and w == 2)
+        items = [v for f, w, v in top if f == 3 and w == 2]
+        wallet_fields = self.srv.parse_proto_fields(wallet)
+        self.assertEqual(
+            {f: v for f, w, v in wallet_fields if w == 0},
+            {1: 500, 2: 25, 3: 0},
+        )
+        selected_fields = self.srv.parse_proto_fields(selected)
+        self.assertEqual(
+            next(v for f, w, v in selected_fields if f == 1 and w == 0),
+            7,
+        )
+        clothes = next(v for f, w, v in selected_fields if f == 3 and w == 2)
+        decoded = []
+        offset = 0
+        while offset < len(clothes):
+            value, offset = self.srv._read_varint(clothes, offset)
+            decoded.append(value)
+        self.assertEqual(decoded, [11, 22, 33, 44])
+        self.assertEqual(len(items), 2)
+        self.assertEqual(
+            next(v for f, w, v in self.srv.parse_proto_fields(items[1])
+                 if f == 1 and w == 0),
+            202,
+        )
+
+    def test_choose_loadout_and_select_profile_request_schemas(self):
+        packed = b"".join(self.srv._encode_varint(x) for x in [11, 22, 33, 44])
+        choose = (
+            self.srv.encode_proto_bytes_field(1, packed)
+            + self.srv.encode_proto_varint_field(2, 9001)
+        )
+        self.assertEqual(
+            self.srv.parse_choose_loadout_request(choose),
+            {"clothes_ids": [11, 22, 33, 44], "loadout_group_id": 9001},
+        )
+        select = self.srv.encode_proto_varint_field(1, 7)
+        self.assertEqual(
+            self.srv.parse_select_profile_request(select),
+            {"selected_profile_id": 7},
+        )
+
+    def test_local_profile_mutation_http_routes_persist_equipment_and_profile(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            old_paths = self.srv.PROFILE_PATHS
+            self.srv.PROFILE_PATHS = [str(Path(tmp) / "profile.json")]
+            try:
+                def make_handler(path, body=b""):
+                    handler = object.__new__(self.srv.H)
+                    handler.path = path
+                    handler.command = "POST"
+                    handler.headers = {"Content-Length": str(len(body))}
+                    handler.rfile = io.BytesIO(body)
+                    handler.wfile = io.BytesIO()
+                    handler.send_response = lambda code: setattr(handler, "status", code)
+                    handler.send_header = lambda _key, _value: None
+                    handler.end_headers = lambda: None
+                    handler._reply = types.MethodType(self.srv.H._reply, handler)
+                    return handler
+
+                packed = b"".join(self.srv._encode_varint(x) for x in [11, 22, 33, 44])
+                choose_request = (
+                    self.srv.encode_proto_bytes_field(1, packed)
+                    + self.srv.encode_proto_varint_field(2, 9001)
+                )
+                choose = make_handler("/ChooseLoadout", choose_request)
+                self.srv.H._handle(choose)
+                saved = self.srv.load_local_profile()
+                self.assertEqual(saved["equipment"]["clothes_ids"], [11, 22, 33, 44])
+                self.assertEqual(saved["equipment"]["loadout_group_id"], 9001)
+                choose_fields = self.srv.parse_proto_fields(choose.wfile.getvalue())
+                self.assertEqual([f for f, w, _ in choose_fields], [1])
+
+                select = make_handler(
+                    "/SelectProfile", self.srv.encode_proto_varint_field(1, 7)
+                )
+                self.srv.H._handle(select)
+                saved = self.srv.load_local_profile()
+                self.assertEqual(saved["profile"]["selected_profile_id"], 7)
+                avatar_wrapper = self.srv.parse_proto_fields(select.wfile.getvalue())
+                avatar = next(v for f, w, v in avatar_wrapper if f == 1 and w == 2)
+                avatar_fields = self.srv.parse_proto_fields(avatar)
+                self.assertEqual(
+                    next(v for f, w, v in avatar_fields if f == 1 and w == 0),
+                    7,
+                )
+                self.assertEqual(
+                    next(v for f, w, v in avatar_fields if f == 6 and w == 0),
+                    1,
+                )
+
+                backpack = make_handler("/GetBackpack")
+                self.srv.H._handle(backpack)
+                top = self.srv.parse_proto_fields(backpack.wfile.getvalue())
+                self.assertEqual([f for f, w, _ in top], [1, 2, 3, 3, 3, 3])
+                selected = next(v for f, w, v in top if f == 2 and w == 2)
+                selected_fields = self.srv.parse_proto_fields(selected)
+                self.assertEqual(
+                    next(v for f, w, v in selected_fields if f == 1 and w == 0),
+                    7,
+                )
+            finally:
+                self.srv.PROFILE_PATHS = old_paths
+
     def test_real_http_reply_table_loads_and_rewrites_version_response(self):
         version = json.loads(
             self.srv.lookup_http_response("GET", "/live/ver.php").decode("utf-8")
