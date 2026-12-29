@@ -158,7 +158,7 @@ def inspect_capture(name, data):
                               for off,frame in decoded_frames[:12]]})
         if direction == "client":
             for offset, frame in decoded_frames:
-                if len(frame) < 6 or frame[:2] != b"\\x03\\x01":
+                if len(frame) < 6 or frame[:2] != b"\x03\x01":
                     continue
                 try:
                     parsed = parse_client_match_start(frame)
@@ -174,7 +174,7 @@ def inspect_capture(name, data):
             # response families before the 5-byte cmd=3 notification envelope.
             scan = 0
             while True:
-                offset = stream.find(b"\\x03\\x00", scan)
+                offset = stream.find(b"\x03\x00", scan)
                 if offset < 0 or offset + 5 > len(stream):
                     break
                 size = int.from_bytes(stream[offset + 2:offset + 5], "big")
