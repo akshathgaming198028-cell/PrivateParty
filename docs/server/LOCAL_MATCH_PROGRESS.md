@@ -516,3 +516,73 @@ Status boundary:
 - No CI result is claimed for these new files yet, and no new APK has been built or device-tested.
 
 Next: run the decoder tests in the repository's actual test workflow, then inspect client mode-selection and notification-to-UDP correlation. Only after the complete TCP/UDP association is fixture-backed should the runtime replace fixed conversation-index replay with request-aware response selection.
+
+
+## TCP matchmaking to UDP session correlation — confirmed from raw PCAPs — 2026-12-29
+
+A new timestamped capture-analysis tool, `tools/correlate_139_matchmaking.py`, now reassembles the TCP 10701 stream, extracts the actual client cmd=3 request and server cmd=3 MatchmakingSussNtf, then correlates the notification's UDP endpoint with client UDP source ports, HELLO packets and first cmd=100 packets. It does not print opaque token or secret contents.
+
+### Exact fixture check
+
+The 105-byte Classic request fixture in `docs/server/test_matchmaking_protocol.py` matches the actual client frame in `SENT 1.39 waitin island and modes fix.pcap` byte-for-byte (`fixture_exact=true`). This directly satisfies the capture-vs-fixture check; it is not merely a matching length or decoded mode value.
+
+### Notification metadata semantics confirmed across modes
+
+The server notification's nested fields 6, 7 and 8 are now cross-validated against the selected request and the known mode inventory:
+
+| Capture | Client request nested field 2 | Notification fields 6 / 7 / 8 | Confirmed tuple |
+| --- | ---: | --- | --- |
+| SENT 1.39 waitin island and modes fix.pcap | 1 | 1 / 1 / 1 | map 1 / game 1 / match 1 (Classic BR) |
+| br phuss.pcap | 1 | 1 / 1 / 1 | map 1 / game 1 / match 1 (Classic BR) |
+| clash squad.pcap | 15 | 1 / 15 / 1 | map 1 / game 15 / match 1 (Clash Squad) |
+| zbi.pcap | 101 | 6 / 101 / 1 | map 6 / game 101 / match 1 (Zombie PvE) |
+
+The notification frame sizes observed in these captures are 777, 774, 772 and 775 bytes respectively. The mode request field-2 values are 1 (Classic), 15 (Clash Squad), and 101 (Zombie). This resolves the previous ambiguity: notification field 6 = map ID, field 7 = game-mode ID, field 8 = match-mode ID for these verified captures.
+
+The standalone decoder now returns both the raw unnamed metadata values and a named `mode_metadata` object. Regression tests cover the three observed metadata tuples and request mode 101.
+
+### Which UDP session follows MatchmakingSussNtf?
+
+The capture correlation is now explicit. The notification advertises UDP server `129.121.41.138:10112`; the first client HELLO to that endpoint follows within roughly 0.9–3.1 seconds. The exact client source port and first cmd=100 size are:
+
+| Capture | First UDP source port | HELLO after notification | First cmd=100 | Second UDP source port | Second cmd=100 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| SENT waiting-island capture | 39289 | +0.884 s | 780 bytes | 40019 | 868 bytes |
+| br phuss.pcap | 36428 | +2.516 s | 780 bytes | 59793 | 868 bytes |
+| clash squad.pcap | 38468 | +1.215 s | 780 bytes | 39745 | 868 bytes |
+| zbi.pcap | 52940 | +3.069 s | 868 bytes | none observed | none observed |
+
+For the SENT capture, the first session sends its 780-byte cmd=100 about 16.13 seconds after HELLO. The second HELLO arrives about 62.30 seconds after MatchmakingSussNtf, and its 868-byte cmd=100 follows about 29.51 seconds after that HELLO. BR and Clash Squad show the same two-stage pattern. The Zombie capture instead has one direct session: its 868-byte cmd=100 follows about 6.78 seconds after HELLO, with no 780-byte Waiting Island request and no second UDP session.
+
+**Conclusion:** the first UDP session after the match-found notification is the Waiting Island PvP session for Classic BR and Clash Squad (780-byte cmd=100). The later second UDP session is the PvP battle session (868-byte cmd=100). Zombie's first and only session is direct PvE (868-byte cmd=100); it does not use Waiting Island PvP. This is backed by source-port tuples and timestamps from the same PCAPs, not by packet size alone.
+
+### Guest OAuth lifetime and login boundary
+
+Inspection of the captured `POST /oauth/guest/token/grant` JSON response (without exposing token strings) shows:
+- `expires_in = 1,296,000` seconds = 15 days for the access-token response.
+- `refresh_expiry_time - create_time = 2,592,000` seconds = 30 days for the captured refresh window.
+- The embedded `refresh_oauth_response()` updates `create_time` and `expiry_time` on each handled `/oauth/` response, using the captured `expires_in` or captured expiry delta. This makes the returned expiry timestamps roll forward when the endpoint is called.
+
+This does **not** prove an indefinitely renewable Guest account: the responder replays captured token strings and changes timestamp fields; it does not mint a fresh access/refresh token pair. Actual long-term token acceptance and end-to-end Guest login on the standalone in-app server remain unverified. HTTP 200 alone is not proof that the client accepted the whole OAuth → MajorLogin → GetLoginData sequence.
+
+The current HTTP responder still dispatches by URL path and returns captured bodies without validating request bodies. The next login investigation must compare the device's actual request path/method/order and response acceptance against the captured HAR/logs, rather than assuming that the recorded OAuth responses alone solve login.
+
+### Waiting-Island character issue — current evidence boundary
+
+The captured PvP waiting stream does contain the local player's join/replication sequence (cmd 101, cmd 130, cmd 118, and cmd 500/501 state replication); the local player's PRI record includes current/max HP 200. Therefore the missing-character symptom is not explained by a total absence of player replication data in the capture.
+
+Still unproven on-device:
+- whether the client accepts the local player's join record and binds the entity to the correct runtime player object;
+- whether the expected spawn-point / revive initialization path runs;
+- whether camera ownership/attachment completes;
+- whether input/movement state becomes active before the countdown;
+- whether the server replay's timing/order/ACK behavior matches the client's expected state machine.
+
+Previously identified 1.39 client-side names remain investigation leads, not confirmed root causes: `PlayerNetwork.SetIsInWaitingRoom`, `SyncStateWithServer`, `UpdateKinematics`, `ReviveInitMotionState`, `WaitingResponseHandler`, and `PlayerRoundSpawnPoints`. The next useful step is to correlate the retained Frida spawn traces and exported 1.39 native/metadata artifacts with the join/replication timeline, then add targeted diagnostics. No root cause or fix is claimed yet.
+
+### Current implementation boundary
+
+- The matchmaking decoder and mode metadata are still standalone research helpers; `srv_139.py` has not yet been converted to request-aware mode routing.
+- Runtime TCP still replays `CONV[idx]` by per-connection index. Runtime UDP still assigns stage using per-IP HELLO alternation and guesses missing sessions from packet length. These heuristics must be replaced by a session state keyed to the decoded matchmaking result before claiming correct multi-mode behavior.
+- The current embedded APK remains the earlier BR capture-replay candidate. No new APK was built from this correlation work.
+- The mode-routing helper now rejects a 780-byte PvP waiting packet for Zombie; only the observed 868-byte direct-PvE start is accepted.
