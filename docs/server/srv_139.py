@@ -9,6 +9,16 @@ import base64, http.server, os, socket, struct, threading, time, traceback, zlib
 
 from replies_data import DATA as REPLIES, LOGIN_DATA_B64, TCP_CONV_B64
 
+try:
+    from mode_tcp_schedule_data import MODE_TCP_SCHEDULES
+except Exception:
+    MODE_TCP_SCHEDULES = {}
+
+try:
+    from matchmaking_protocol import parse_client_match_start
+except Exception:
+    parse_client_match_start = None
+
 LOG_PATHS = [
     '/sdcard/Android/data/com.tech.barbosa/files/srv139.log',
     '/sdcard/Download/srv139.log',
@@ -183,6 +193,31 @@ def rewrite_tcp_reply_server_addr(reply_hex):
 
 
 CONV = json.loads(zlib.decompress(base64.b64decode(TCP_CONV_B64)).decode())
+PENDING_MATCH_MODE_BY_IP = {}
+PENDING_MATCH_MODE_LOCK = threading.Lock()
+
+
+def send_mode_tcp_schedule(conn, schedule, start_time, stop_event, send_lock):
+    """Send captured mode-specific lobby replies at their recorded relative times."""
+    for delay_ms, frame in schedule:
+        remaining = start_time + (delay_ms / 1000.0) - time.monotonic()
+        if remaining > 0 and stop_event.wait(remaining):
+            return
+        if stop_event.is_set():
+            return
+        try:
+            reply_hex, _changed = rewrite_tcp_reply_server_addr(frame.hex())
+            payload = bytes.fromhex(reply_hex)
+            with send_lock:
+                conn.sendall(payload)
+            log('TCP scheduled mode frame cmd=%d bytes=%d at +%dms' %
+                (payload[0], len(payload), delay_ms))
+        except Exception as exc:
+            log('TCP schedule stopped: %s' % exc)
+            stop_event.set()
+            return
+
+
 _udp_endpoint_rewrites = 0
 for _entry in CONV:
     _entry['replies'] = [
@@ -716,7 +751,14 @@ def parse_main_tcp_buffer(buf):
 def tcp_conn(conn):
     buf = b''
     idx = 0
+    send_lock = threading.Lock()
+    schedule_stop = threading.Event()
+    schedule_thread = None
     try:
+        try:
+            client_ip = conn.getpeername()[0]
+        except Exception:
+            client_ip = 'unknown'
         while True:
             data = conn.recv(65536)
             if not data:
@@ -725,25 +767,65 @@ def tcp_conn(conn):
             events, buf = parse_main_tcp_buffer(buf)
             for event_type, payload in events:
                 if event_type == 'keepalive':
-                    conn.sendall(payload)
+                    with send_lock:
+                        conn.sendall(payload)
                     log('TCP keepalive 0201 -> ACK 02')
                     continue
                 frame = payload
+
+                # Captured match-start request: six-byte client envelope + 99-byte body.
+                if frame[:2] == b'\x03\x01' and len(frame) == 105:
+                    if parse_client_match_start is None:
+                        log('TCP match request: protobuf parser unavailable; no replay')
+                        idx += 1
+                        continue
+                    try:
+                        mode_value = parse_client_match_start(frame)['mode_value']
+                    except Exception as exc:
+                        log('TCP match request rejected: %s' % exc)
+                        idx += 1
+                        continue
+
+                    # A later mode request on this connection supersedes the earlier one.
+                    schedule_stop.set()
+                    schedule_stop = threading.Event()
+                    schedule = MODE_TCP_SCHEDULES.get(mode_value)
+                    if schedule:
+                        with PENDING_MATCH_MODE_LOCK:
+                            PENDING_MATCH_MODE_BY_IP[client_ip] = mode_value
+                        schedule_start = time.monotonic()
+                        schedule_thread = threading.Thread(
+                            target=send_mode_tcp_schedule,
+                            args=(conn, schedule, schedule_start, schedule_stop, send_lock),
+                            daemon=True,
+                        )
+                        schedule_thread.start()
+                        log('TCP match mode=%d -> timed schedule (%d frames)' %
+                            (mode_value, len(schedule)))
+                    else:
+                        with PENDING_MATCH_MODE_LOCK:
+                            PENDING_MATCH_MODE_BY_IP.pop(client_ip, None)
+                        log('TCP match mode=%d is not captured; no cross-mode replay' %
+                            mode_value)
+                    idx += 1
+                    continue
+
                 if idx < len(CONV):
                     log('TCP in cmd=%d -> replay #%d (%d frames)' % (frame[0], idx, len(CONV[idx]['replies'])))
                     for h in CONV[idx]['replies']:
                         reply = bytes.fromhex(h)
-                        # The one-byte 02 replies belong to individual 0201
-                        # keepalives and are now generated when each arrives.
+                        # Keepalive ACKs are generated per incoming 0201 event.
                         if reply == b'\x02':
                             continue
-                        conn.sendall(reply)
+                        with send_lock:
+                            conn.sendall(reply)
                     idx += 1
                 else:
                     log('TCP in cmd=%d -> no more replay' % frame[0])
     except Exception as e:
         log('TCP error %s' % e)
     finally:
+        schedule_stop.set()
         conn.close()
 
 def tcp_serve():
