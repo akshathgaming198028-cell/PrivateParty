@@ -689,6 +689,30 @@ class H(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
+def parse_main_tcp_buffer(buf):
+    """Split main lobby TCP frames and respondable keepalives without losing partial data."""
+    events = []
+    while buf:
+        if buf[0] == 2:
+            if len(buf) < 2:
+                break
+            if buf[:2] != b'\\x02\\x01':
+                raise ValueError('unknown main TCP control frame: %s' % buf[:2].hex())
+            events.append(('keepalive', b'\\x02'))
+            buf = buf[2:]
+            continue
+        if len(buf) < 6:
+            break
+        length = int.from_bytes(buf[2:6], 'big')
+        if length > 1024 * 1024:
+            raise ValueError('main TCP frame length out of range: %d' % length)
+        if len(buf) < 6 + length:
+            break
+        events.append(('frame', buf[:6 + length]))
+        buf = buf[6 + length:]
+    return events, buf
+
+
 def tcp_conn(conn):
     buf = b''
     idx = 0
@@ -698,21 +722,22 @@ def tcp_conn(conn):
             if not data:
                 break
             buf += data
-            while buf:
-                if buf[0] == 2:
-                    buf = buf[2:]
+            events, buf = parse_main_tcp_buffer(buf)
+            for event_type, payload in events:
+                if event_type == 'keepalive':
+                    conn.sendall(payload)
+                    log('TCP keepalive 0201 -> ACK 02')
                     continue
-                if len(buf) < 6:
-                    break
-                ln = struct.unpack('>I', buf[2:6])[0]
-                if len(buf) < 6 + ln:
-                    break
-                frame = buf[:6 + ln]
-                buf = buf[6 + ln:]
+                frame = payload
                 if idx < len(CONV):
                     log('TCP in cmd=%d -> replay #%d (%d frames)' % (frame[0], idx, len(CONV[idx]['replies'])))
                     for h in CONV[idx]['replies']:
-                        conn.sendall(bytes.fromhex(h))
+                        reply = bytes.fromhex(h)
+                        # The one-byte 02 replies belong to individual 0201
+                        # keepalives and are now generated when each arrives.
+                        if reply == b'\\x02':
+                            continue
+                        conn.sendall(reply)
                     idx += 1
                 else:
                     log('TCP in cmd=%d -> no more replay' % frame[0])
