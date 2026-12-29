@@ -135,6 +135,17 @@ def decode_tcp_frames(stream, direction):
 
 
 
+def safe_field_shape(data):
+    try:
+        return [
+            {"field": number, "wire": wire,
+             "value": value if wire == 0 else {"bytes": len(value)}}
+            for number, wire, value in parse_fields(data)
+        ]
+    except Exception:
+        return []
+
+
 def notification_static_fingerprint(frame):
     """Hash invariant notification fields while excluding match ID, token and mode tuple."""
     outer = parse_fields(frame[5:])
@@ -191,6 +202,7 @@ def inspect_capture(name, data):
                     "bytes": len(frame_bytes),
                     "body_bytes": body_size,
                     "sha256": hashlib.sha256(frame_bytes).hexdigest(),
+                    "field_shape": safe_field_shape(frame_bytes[5:]),
                 })
             for heartbeat_offset in range(max(0, len(stream) - 20)):
                 if stream[heartbeat_offset:heartbeat_offset + 2] != b"\x08\x00":
@@ -271,6 +283,24 @@ def inspect_capture(name, data):
                     scan = end
                 except ValueError:
                     continue
+    # Attach request/notification-relative timing to every server TCP frame.
+    for flow in debug_flows:
+        if flow["direction"] != "server":
+            continue
+        timeline = flow.get("server_frame_timeline", [])
+        for notification in [e for e in events if e["kind"] == "notification"]:
+            mode = notification["metadata_fields"].get(7)
+            matching = [e for e in events if e["kind"] == "request"
+                        and e["mode_value"] == mode and e["time"] <= notification["time"]]
+            request_time = max((e["time"] for e in matching), default=None)
+            for frame in timeline:
+                frame["ms_from_notification"] = round(
+                    (frame["time"] - notification["time"]) * 1000, 2)
+                frame["ms_from_mode_request"] = (
+                    round((frame["time"] - request_time) * 1000, 2)
+                    if request_time is not None else None
+                )
+
     notifications = [e for e in events if e["kind"] == "notification"]
     output = {"capture": name, "tcp_debug_flows": debug_flows, "tcp_match_events": events, "udp_candidates": []}
     for notification in notifications:
