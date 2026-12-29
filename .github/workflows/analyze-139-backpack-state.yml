@@ -1,0 +1,35 @@
+name: Analyze 1.39 backpack and loadout state
+
+on:
+  push:
+    branches:
+      - feature/legendary-139-aux-tcp
+    paths:
+      - ".github/workflows/analyze-139-backpack-state.yml"
+      - "tools/analyze_139_backpack_state.py"
+      - "docs/server/replies.json"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Summarize backpack and loadout structures without item IDs or balances
+        run: |
+          set -euo pipefail
+          python3 -m py_compile tools/analyze_139_backpack_state.py
+          python3 tools/analyze_139_backpack_state.py \
+            --replies docs/server/replies.json \
+            --output build/backpack-state-structure.json
+          cat build/backpack-state-structure.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 139-backpack-state-structure
+          path: build/backpack-state-structure.json
+          if-no-files-found: error
+          retention-days: 30
