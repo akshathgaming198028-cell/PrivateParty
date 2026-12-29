@@ -21,6 +21,7 @@ TARGETS = (
     "CSModifyNicknameReq", "CSModifyNicknameRes",
     "AvatarProfile", "AvatarProfileData", "BaseProfileInfo",
     "LoginProfileRes", "CSGetProfileListRes",
+    "GameSettingData", "EHighFPS", "EShowShadow", "jGlZrw", "wxfxZdk",
     "CSGetEPInfoRes", "CSGetManualCollectInfoRes", "ManualCollectInfo",
     "InventoryChangeMessage", "Item", "AwardData",
     "UIModelLogin", "UIModelInventory", "UIModelGacha",
