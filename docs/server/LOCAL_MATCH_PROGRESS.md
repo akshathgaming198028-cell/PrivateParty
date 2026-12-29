@@ -1612,3 +1612,8 @@ The mode-opening probe was extended to dump bounded, value-safe list summaries f
 
 
 The first enum extraction confirms `EHighFPS.On = 0`, `EHighFPS.Off = 1`, and `EShowShadow.On = 0`, `EShowShadow.Off = 1`. These are setting values, not proof that the options are currently visible or that the device can sustain a requested frame rate. The probe records both the visibility-gate return values and the selected setting values before any patch is attempted.
+
+
+The exact opening-message model is now available too. `GameOpeningInfoDesc` carries `map_id`, localized name/language, start/end times, tips, rank/count limits, `enable`, `game_mode`, `match_mode`, new flag, config time window, player-count limit, visual style, difficulty, PVE force-matchmaking flag, weekday and sort ID. `GameOpeningInfoRes` wraps the repeated description list, timezone offset and localized game-mode-name list.
+
+The local `MapConfigData` table contains `ConfigID`, `MapID`, `ModeID` and the map/waiting-room/resource identifiers. It exposes `MakeConfigID(map_id, mode_id)`, `GetMapIDFromConfigID(configID)` and `GetModeIDFromConfigID(configID)`. The Frida probe now logs these mapping inputs/outputs and the `GameOpeningInfoDesc` map/game/match IDs, enable flag, PVE force-matchmaking flag and sort ID while the opening response is processed. This will resolve whether the response's `map_id` is a map ID or a packed local config ID before any local response is synthesized.
