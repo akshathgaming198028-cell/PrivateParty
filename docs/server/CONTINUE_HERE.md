@@ -35,6 +35,9 @@ Restore original Barbosa Free Fire 1.39 as a standalone offline game: first-inst
 - The current `POST /PlatformRegister` local handler is provisional: the route and protobuf field numbers still need runtime confirmation.
 - `LoginProfileRes` is now mapped through `CSGetProfileListRes`, `AvatarProfile`, `AvatarSkillSlot`, `CSGetSkillListRes` and `PetInfo`. The retained HAR has five profile records while the current static reply has one minimal profile record. Exact ProtoMember tag numbers still need mapping; do not infer them from property order.
 - The client contains the warning `AVATAR CUSTOMIZE IS DISABLED IN OFFLINE VERSION, PLEASE LOGIN!`; investigate the offline customization gate before claiming cosmetics work.
+- Mode visibility is fed by a lobby TCP `GameOpeningInfoRes` notification handled at `LobbyServiceConnectionHandler.OnMsgGameOpeningInfoNtf` (`0x01CF90C8`), not an HTTP route. The exact TCP command ID/framing and whether retained replay captures already contain it remain unresolved.
+- The gacha catalog confirms chest ID `9` is `Type_TURNTABLE` (ELottery.Type=1), with 12 prize records and turntable property categories 1/2. The turntable UI exists, but spins, reward results and persistence are untested.
+- A runtime Frida hook now correlates protobuf-net property names with actual field tags using `ValueMember` layout; it has not yet been run on a device.
 - 8012/6674 discovery and additional match-service ports remain unimplemented locally and require dependency analysis.
 - The local billboard value is patched into embedded `assets/localConfig.json` and the version response; client display remains device-unverified.
 
@@ -43,10 +46,12 @@ Restore original Barbosa Free Fire 1.39 as a standalone offline game: first-inst
 1. Recheck the latest branch HEAD, candidate build workflow and all checks.
 2. Map exact ProtoMember tag numbers for `AvatarProfile` and `PetInfo`; then build a local default profile response without copying account-specific HAR values.
 3. Confirm the exact platform-registration route and protobuf field numbers with the safe runtime probe.
-4. Investigate the offline avatar customization gate and actual wardrobe/loadout mutation path.
-5. Continue mapping 8012/6674 and the later match-service dependencies.
-6. Update `LOCAL_MATCH_PROGRESS.md` with every meaningful finding and keep this handoff file concise/current.
-7. Only request device installation when a focused test can answer a concrete unresolved question; the signed candidate is not feature-complete.
+4. Map the lobby TCP `GameOpeningInfoRes` notification command ID/framing and compare it with retained 10701 replay captures.
+5. Investigate the offline avatar customization gate and actual wardrobe/loadout mutation path.
+6. Implement the chest-9 turntable purchase/result flow only after the HTTP request and response schemas are confirmed.
+7. Continue mapping 8012/6674 and the later match-service dependencies.
+8. Update `LOCAL_MATCH_PROGRESS.md` with every meaningful finding and keep this handoff file concise/current.
+9. Only request device installation when a focused test can answer a concrete unresolved question; the signed candidate is not feature-complete.
 
 ## New-chat resume instruction
 
