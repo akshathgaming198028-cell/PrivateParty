@@ -1730,3 +1730,18 @@ The nested reply comparison resolves the two mutation response shapes:
 - `POST /SelectProfile` is a one-field wrapper whose field 1 contains an `AvatarProfile` message (fields 1, 3, 4 and 6 in the capture), matching avatar ID, skin colour, clothes and selected state.
 
 The captured `SelectedItems` has 15 slots and four clothes entries, but no loadout list, emotes, shows or ranking cards. A future stateful `ChooseLoadout` handler therefore needs to return the updated `SelectedItems` wrapper, and a stateful `SelectProfile` handler needs to return the selected `AvatarProfile` wrapper. Static replies cannot reflect the user's latest choices.
+
+
+## Backpack / loadout structure diagnostics — 2026-12-30
+
+A CI-only structural inventory of the retained 1.39 `GET /GetBackpack` response was added and run. The 43,251-byte payload contains top-level fields 1 (wallet), 2 (selected items) and 3 (inventory records), with 1,773 inventory records. The selected-items message contains fields 1, 2, 3, 5, 6, 7 and 10; field 3 decodes as four packed clothing IDs and field 7 as 15 packed slot values. The wallet submessage has fields 1 and 2. No values or account identifiers are emitted by the report.
+
+The first diagnostic version incorrectly assumed inventory item type/subtype were fields 8/9 and loadout records were repeated field 4. The CI output showed those assumptions were wrong: each inventory record has varint fields 1, 2 (missing from one record), 4, 5 (missing from one record), and 7; field 7 is present once in all 1,773 records. The expanded structural report now aggregates wire types and child-field shapes without exposing item IDs or balances. It is not yet enough to label fields 4/5 or selected fields 5/6/10 semantically. Do not implement item mutations from guessed field meanings.
+
+The expanded analyzer is `tools/analyze_139_backpack_state.py`, commit `4d4218933706bfed56105deced2b218668f062a6`; its workflow `Analyze 1.39 backpack and loadout state` run `52610873919` completed successfully. It confirms the observed structure and keeps item IDs, quantities, balances, nicknames, account IDs and tokens out of its output. This is static captured-response analysis only, not proof that any inventory action is functional or persistent.
+
+The exact 1.39 metadata extractor already includes `CSGetBackpackRes`, `BackPackBaseInfo`, `BackPackData`, `InventoryItemInfo`, `LoadoutInfo`, `SelectedItems`, `AccountWallet`, `CSChooseLoadoutReq/Res`, `CSGetSelectedItemsRes` and `CSChangeClothesReq/Res` in its target set. Next, compare those exact type declarations with the observed field shapes and obtain verified protobuf-net field tags before assigning semantic names or writing a local stateful response encoder.
+
+### Mode-opening and protocol investigation correction
+
+The latest static metadata finding is that mode visibility is driven by lobby TCP `GameOpeningInfoRes` notification handling at `LobbyServiceConnectionHandler.OnMsgGameOpeningInfoNtf` (`0x01CF90C8`), not a known HTTP endpoint. The Frida probe currently hooks the notification handler and request/update methods, but the TCP command ID/framing and actual response delivery still need capture/runtime correlation. Do not continue searching only the HTTP reply table for this response.
