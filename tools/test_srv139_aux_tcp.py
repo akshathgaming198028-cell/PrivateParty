@@ -50,6 +50,7 @@ class AuxiliaryTcpTests(unittest.TestCase):
             "refresh_expiry_time": 1800_000_000,
             "expires_in": 1296000,
             "access_token": "opaque-local-test-token",
+            "refresh_token": "opaque-local-refresh-token",
         }
         body = __import__("json").dumps(captured).encode("utf-8")
         now = 1800000000
@@ -66,6 +67,7 @@ class AuxiliaryTcpTests(unittest.TestCase):
             now + (1800000000 - 1797165550),
         )
         self.assertEqual(refreshed["access_token"], captured["access_token"])
+        self.assertEqual(refreshed["refresh_token"], captured["refresh_token"])
 
     def test_non_oauth_and_non_json_responses_are_unchanged(self):
         binary = b"\x00\x01\x02"
