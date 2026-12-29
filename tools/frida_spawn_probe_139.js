@@ -57,6 +57,7 @@ let createdPlayerObjects = Object.create(null);
 let followCameraGetterNonNullByPlayer = Object.create(null);
 let lastGachaPurchaseAt = 0;
 let lastLoadoutChangeAt = 0;
+let lastProfileRequestAt = 0;
 
 function emit(name, details) {
     counts[name] = (counts[name] || 0) + 1;
@@ -736,6 +737,7 @@ function install() {
         });
     attach(mod.base, 'UIModelAvatarProfile.RequestLoginGetProfile', 0x0118A470,
         function(args) {
+            lastProfileRequestAt = Date.now();
             emit('UIModelAvatarProfile.RequestLoginGetProfile',
                 'http_option=' + args[1].toUInt32());
         });
@@ -744,6 +746,63 @@ function install() {
             emit('UIModelAvatarProfile.RequestLoginGetProfile.callback',
                 'error=' + args[1].toInt32() +
                 ' response_is_null=' + args[2].isNull());
+        });
+    attach(mod.base, 'UIModelAvatarProfile.ChangeSelectedAvatar', 0x0118B20C,
+        function(args) {
+            emit('UIModelAvatarProfile.ChangeSelectedAvatar',
+                'avatar_id=' + args[1].toUInt32() +
+                ' from_list=' + args[2].toInt32());
+        });
+    attach(mod.base, 'UIModelAvatarProfile.ChangeSelectedAvatar.callback', 0x0118EEDC,
+        function(args) {
+            emit('UIModelAvatarProfile.ChangeSelectedAvatar.callback',
+                'error=' + args[1].toInt32() +
+                ' response_is_null=' + args[2].isNull());
+        });
+    attach(mod.base, 'UIModelAvatarProfile.RequestUnlockProfile', 0x0118C4A0,
+        function(args) {
+            emit('UIModelAvatarProfile.RequestUnlockProfile',
+                'avatar_id=' + args[1].toUInt32() +
+                ' currency_type=' + args[2].toInt32());
+        });
+    attach(mod.base, 'UIModelAvatarProfile.RequestUnlockProfile.callback', 0x0118F33C,
+        function(args) {
+            emit('UIModelAvatarProfile.RequestUnlockProfile.callback',
+                'error=' + args[1].toInt32() +
+                ' response_is_null=' + args[2].isNull());
+        });
+    attach(mod.base, 'UIModelAvatarProfile.RequestUseUpgradeCard', 0x0118C778,
+        function(args) {
+            emit('UIModelAvatarProfile.RequestUseUpgradeCard',
+                'avatar_id=' + args[1].toUInt32() +
+                ' card_id=' + args[2].toUInt32());
+        });
+    attach(mod.base, 'UIModelAvatarProfile.RequestUnLockSkillSlot', 0x0118D370,
+        function(args) {
+            emit('UIModelAvatarProfile.RequestUnLockSkillSlot',
+                'avatar_id=' + args[1].toUInt32() +
+                ' slot_index=' + args[2].toInt32() +
+                ' currency_type=' + args[3].toInt32());
+        });
+    attach(mod.base, 'AvatarProfile.get_avatar_id', 0x024FE348,
+        null, function(retval) {
+            if (lastProfileRequestAt && Date.now() - lastProfileRequestAt < 5000) {
+                emit('AvatarProfile.get_avatar_id', 'avatar_id=' + retval.toUInt32());
+            }
+        });
+    attach(mod.base, 'AvatarProfile.get_clothes', 0x024FE378,
+        null, function(retval) {
+            if (lastProfileRequestAt && Date.now() - lastProfileRequestAt < 5000) {
+                let count = 'null';
+                try { if (!retval.isNull()) count = retval.add(0x0c).readU32(); } catch (e) {}
+                emit('AvatarProfile.get_clothes', 'array_count=' + count);
+            }
+        });
+    attach(mod.base, 'AvatarProfile.get_is_selected', 0x024FE390,
+        null, function(retval) {
+            if (lastProfileRequestAt && Date.now() - lastProfileRequestAt < 5000) {
+                emit('AvatarProfile.get_is_selected', 'value=' + retval.toInt32());
+            }
         });
     attach(mod.base, 'AccountInfoBasic.get_nickname', 0x024FB898,
         null, function(retval) {
