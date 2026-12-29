@@ -1273,3 +1273,42 @@ The HAR and static table likely represent different captured account/session sna
 3. Map the `GetLoginData` fields 20 and 31 against the exact 1.39 message definition before changing the local reply.
 4. Correct the `LoginGetProfile` and `GetManualCollectInfo` response structures using the exact message schemas, then add tests.
 5. Design local persistence for nickname, profile, unlocked inventory, equipped slots, collection and gacha results; do not leave `PurchaseGacha`, `ChooseLoadout` or `SelectProfile` as static no-op responses.
+
+
+## 2026-12-30 — Registration and game-message schemas; runtime probes expanded
+
+### Exact 1.39 protobuf model findings
+
+The expanded Il2CppInspector type-layout artifact confirms these structures:
+
+- `PlatformRegisterReq`: `nickname`, `access_token`, `open_id`, `region`, `avatar_id`, `platform_type`, `platform_sdk_id`, `source`.
+- `PlatformRegisterRes`: `success` (bool) and `reason` (string).
+- `CSGetManualCollectInfoRes`: only one property, `uint[] manual_event_ids`. Therefore the current two-byte `GetManualCollectInfo` reply (field 15 varint) is definitively the wrong message shape; the 1.39 response should be field 1 repeated uint IDs, or a valid empty instance.
+- `CSGetBackpackReq`: `item_type` and `is_login`; `CSGetBackpackRes`: `wallet`, `selected_items`, and `items`.
+- `CSLotteryReq`: `chest_id`, `gacha_type`, `chest_sub_id`, `consume_type`.
+- `CSLotteryRes`: `lottery_goods`, `reward_goods`, `extra_one_goods`, `lottery_count_weekly`, `next_free_time`, one-/ten-draw purchase limits, `not_got_num`, `first_draw_reward_num`, `exchange_item_num`, and `has_big_reward`.
+- `CSChooseLoadoutReq`: `uint[] loadouts` and `ulong group_id`; `CSSelectProfileReq`: `avatar_id`.
+
+This establishes that gacha draws, loadout changes and profile selection have dedicated protobuf message models. It does not yet establish their command IDs or whether every operation uses the same TCP path. The static HTTP `PurchaseGacha`/loadout/profile routes should not be assumed to be the real mutation path until the client send calls are observed.
+
+### Runtime probe additions
+
+`tools/frida_spawn_probe_139.js` now also records:
+
+- `UIModelLogin.RequestPlatformRegister`: nickname length only and selected avatar ID (never the nickname text).
+- Registration callback: HTTP error code and whether a response object is present.
+- `PlatformRegisterRes.get_success` and reason-string length.
+- `HttpManager.RequestPost` and `CreatePostReq`: safe command/path text, request/response data-type flags and whether the data object is null; no body, token or credential contents.
+- `UIModelGacha.Purchase`: chest ID, draw type, consume type and repurchase flag.
+- `NetworkClient.Send` within two seconds of gacha or loadout actions: message type only, to correlate the action with the actual protocol command.
+- Backpack request, collection request and loadout-change entry points.
+
+This should allow the next on-device trace to identify the registration HTTP command and gacha/loadout TCP message IDs without collecting names, tokens, account IDs or packet payloads. No device trace has been collected yet.
+
+### Ghidra limitation
+
+An active-branch Ghidra workflow was added for the exact 1.39 native library and the login/inventory/gacha method addresses. The workflow ran, but Ghidra reported bad instruction data at the supplied method starts and did not produce trustworthy pseudocode. The Il2CppInspector metadata addresses and method signatures remain valid evidence, but the first-pass Ghidra output is not usable for call-flow conclusions. Runtime hooks and protobuf type layouts are the current reliable next steps.
+
+### Pending correction
+
+The invalid `GetManualCollectInfo` response is now fully explained by the 1.39 message definition. The next server change should replace its current field-15 response with a valid field-1 repeated-`uint32` message (or a valid empty instance), with a regression test. The exact captured manual event IDs can be extracted from the retained HAR if a populated initial collection state is preferred.
