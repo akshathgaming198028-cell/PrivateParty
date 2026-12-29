@@ -202,8 +202,10 @@ def inspect_capture(name, data):
         client_ip = notification["client_ip"]
         candidates = {}
         for row in packets:
+            if row[1] != "udp":
+                continue
             ts, proto, src, sport, dst, dport, payload = row
-            if proto != "udp" or src != client_ip or dport != server_port:
+            if src != client_ip or dport != server_port:
                 continue
             header = parse_header(payload)
             if not header:
