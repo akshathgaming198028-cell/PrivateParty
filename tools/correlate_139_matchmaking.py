@@ -109,6 +109,9 @@ def decode_tcp_frames(stream, direction):
     frames = []
     pos = 0
     while pos < len(stream):
+        if stream[pos:pos + 2] == b"\\x02\\x01":
+            pos += 2
+            continue
         if direction == "client":
             if pos + 6 > len(stream):
                 break
