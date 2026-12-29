@@ -777,3 +777,8 @@ The schedule extractor is now restricted to the actual matchmaking TCP port 1070
 ### Cross-capture UDP secret compatibility verified
 
 Compared the 16-byte match secret fingerprints from all four captures used by the pipeline: SENT Classic, br phuss Classic UDP, Clash Squad, and Zombie PvE. All four produce the same SHA-256 fingerprint (`77462eb7…b8ec0ea`). This confirms the Classic UDP stream sourced from br phuss is cryptographically compatible with the SENT Classic TCP notification. The opaque prepare-token fingerprints differ per capture, so each mode must continue using its own captured MatchmakingSussNtf rather than reusing the BR token.
+
+
+### Incremental candidate build with TCP schedules embedded
+
+The updated `update-139-aux-tcp` workflow completed successfully on commit `6217516205a8156de9e286b623564015f147afb6` (run 52474950422). It passed syntax/protocol tests, extracted the mode UDP streams and private timed TCP schedules, embedded `mode_tcp_schedule_data.py` plus `matchmaking_protocol.py` into the existing Barbosa app.imy, patched the APK, and signed the candidate. Artifact ID: `18126020421` (719,229,318 bytes). This is an intermediate integration build only; do not install yet because the Waiting Island character-spawn path and on-device behavior remain unverified.
