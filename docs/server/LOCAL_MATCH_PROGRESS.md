@@ -2343,3 +2343,10 @@ Correction to the inline-pool fix: enabling Capstone skip-data alone did not res
 
 
 Additional narrowing from the first complete `UISettingController.OnTopTabClick` method: it handles the standard settings tab button offsets (including 0x140, 0x144, 0x148, 0x14C, 0x154, and 0x164) but does not read the debug button at 0x15C or DebugInfoTab object at 0x158. Therefore the debug entry is not handled by this generic top-tab method; its open/visibility path must be in `OnUIInit` or a separate event/child-controller binding.
+
+
+## Unity network-spawn disassembly expansion — 2026-12-30
+
+The next analysis target list now explicitly includes `ClientScene.OnObjectSpawn`, `ClientScene.AddPlayer` overloads, `InternalAddPlayer`, `NetworkIdentity.SetLocalPlayer` / `SetNotLocalPlayer`, `isLocalPlayer`, and NetworkServer player-assignment methods. This corrects the earlier gap where method names appeared in the investigation notes but were not actually selected for disassembly. Source commit: `def252669495731bdfb80dd8249d2ac0950a0959`; CI run 109 (`52638363194`) is resolving the expanded list.
+
+Server-path review also confirms the current match flow is staged: a TCP cmd=3 match-start request selects a captured mode-specific TCP notification schedule; that request records the pending mode by client IP. A subsequent UDP hello or cmd=100 selects the matching embedded UDP stream. PvP starts with the waiting-island stream and advances to battle only after the waiting stream replay completes; PvE uses its direct stream. This describes the server's current replay logic, not proof that the client successfully spawns the local avatar. The next correlation must map actual UDP replay records to the Unity network spawn/ownership callbacks and verify whether a local player identity is assigned.
