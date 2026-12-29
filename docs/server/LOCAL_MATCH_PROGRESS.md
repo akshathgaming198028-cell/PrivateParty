@@ -995,3 +995,16 @@ A further decode of the 8012 response shows two nested endpoint records under to
 ### PvP UDP stage selection hardened
 
 The runtime no longer chooses waiting-vs-battle by counting UDP HELLOs from a client IP. `PvpStageTracker` now keeps a per-client match generation and advances from `waiting` to `battle` only when the waiting-island replay actually completes; a late completion callback from an older match cannot advance a newer match. Zombie remains `direct_pve` and never enters the PvP stage tracker. Regression coverage now deliberately seeds the legacy HELLO counter to 99 and verifies that the second UDP session still receives the waiting stream until completion. CI passed this tracker/test state in run 52579507868.
+
+
+### One-run waiting-island player creation verdict
+
+The Frida probe now emits one consolidated event 40 seconds after the first `OnMsgMatchMakingSussNtf` in the run: `WAITING_ISLAND_PLAYER_CREATE_VERDICT`. Its `result` is one of:
+
+- `CREATED`: `Player.CreatePlayer` returned a non-null object during the post-match-found observation window. This is the decisive positive signal that the client created a Player object; subsequent `PlayerNetwork.ctor` / `InitProperties` and kinematics events show how far initialization proceeds.
+- `RETURNED_NULL`: `Player.CreatePlayer` was called, but every observed return was null. This localizes failure to the creation call/result rather than the absence of a spawn request.
+- `NOT_CALLED`: no `Player.CreatePlayer` call occurred during the 40-second window after match-found. Investigate the upstream room/spawn dispatch path (RoomJoinNtf, RoomStateNtf, WaitingResponseHandler, spawn-region lookup and UDP dispatcher events).
+
+The counters reset at match-found so a main-lobby player creation cannot contaminate the island verdict. The event also includes call and return counts. Keep the trace running for at least 40 seconds after match-found; use a PvP BR run, not Zombie, because Zombie intentionally bypasses the waiting island. This single verdict answers the immediate created-vs-not-created question; it does not by itself prove the camera or visible avatar rendered correctly.
+
+CI was updated to run `node --check tools/frida_spawn_probe_139.js` whenever the probe changes. Method-address extraction is also running against the exact Barbosa 1.39 ARM32 library and metadata; its report will validate the offsets/signatures before we treat the Frida trace as conclusive.
