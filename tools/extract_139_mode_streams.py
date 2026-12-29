@@ -34,6 +34,42 @@ def constants_from_module(source):
     if missing: raise ValueError("extracted module missing "+", ".join(sorted(missing)))
     return {key:values[key] for key in sorted(required)}
 
+
+def validate_mode_streams(modes):
+    """Enforce distinct PvP waiting-island and direct PvE data contracts."""
+    if not isinstance(modes, dict) or not modes:
+        raise ValueError("mode stream map must be a non-empty dictionary")
+    for name, row in modes.items():
+        for field in ("map_id", "game_mode", "match_mode"):
+            if not isinstance(row.get(field), int) or row[field] < 0:
+                raise ValueError("%s has invalid %s" % (name, field))
+        flow = row.get("flow_type")
+        if flow == "pvp_waiting_island":
+            required = ("WAIT_WELCOME_HEX", "BATTLE_WELCOME_HEX",
+                        "WAIT_STREAM_B64", "BATTLE_STREAM_B64",
+                        "WAIT_STREAM_COUNT", "BATTLE_STREAM_COUNT")
+            forbidden = ("DIRECT_WELCOME_HEX", "DIRECT_STREAM_B64")
+        elif flow == "direct_pve":
+            required = ("DIRECT_WELCOME_HEX", "DIRECT_STREAM_B64",
+                        "DIRECT_STREAM_COUNT", "DIRECT_STREAM_DURATION_MS")
+            forbidden = ("WAIT_WELCOME_HEX", "WAIT_STREAM_B64",
+                         "BATTLE_WELCOME_HEX", "BATTLE_STREAM_B64")
+        else:
+            raise ValueError("%s has unsupported flow_type %r" % (name, flow))
+        missing = [key for key in required if key not in row]
+        present_forbidden = [key for key in forbidden if key in row]
+        if missing:
+            raise ValueError("%s missing required %s data: %s" %
+                             (name, flow, ", ".join(missing)))
+        if present_forbidden:
+            raise ValueError("%s mixes incompatible flow data: %s" %
+                             (name, ", ".join(present_forbidden)))
+        count_key = "DIRECT_STREAM_COUNT" if flow == "direct_pve" else "WAIT_STREAM_COUNT"
+        if not isinstance(row[count_key], int) or row[count_key] <= 0:
+            raise ValueError("%s has invalid stream packet count" % name)
+    return True
+
+
 def build(pcap_zip:Path):
     result={}
     with zipfile.ZipFile(pcap_zip) as archive:
@@ -62,6 +98,7 @@ def build(pcap_zip:Path):
             row.update(stream_data)
             row["summary"]=summary
             result[mode]=row
+    validate_mode_streams(result)
     return result
 
 def main():
