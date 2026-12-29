@@ -60,3 +60,12 @@ In a new conversation, say:
 > Continue PrivateParty 1.39 from the latest `feature/legendary-139-aux-tcp` branch. Read `docs/server/CONTINUE_HERE.md` and `docs/server/LOCAL_MATCH_PROGRESS.md` first, verify the current GitHub branch head and workflow statuses, then continue the next technical task without asking me to repeat prior context.
 
 The Git documents persist independently of chat history. A new conversation should re-read them from the active branch rather than assume its cached summary is the newest state.
+
+
+## Expanded product target clarified — 2026-12-30
+
+The acceptance scope now explicitly includes the full 1.39 main-menu feature set (Elite Pass/season content, Incubator, Diamond/Gold/Weapon Royale, Store, Armory, Redeem, backpack, profile, avatar/clothing, banners, pets, weapon skins/loadouts and expansion-pack assets), plus durable local progression. Read `docs/server/139_ACCEPTANCE_SCOPE.md` before narrowing implementation.
+
+Important architecture distinction: the Unity/IL2CPP client remains the game; `assets/chaquopy/app.imy` is the embedded Python service payload used for local HTTP/TCP/UDP and offline state. Python is not replacing Unity gameplay. Static captured replies are temporary bootstrap fixtures, not final account persistence. The final state layer must be per-install and durable (SQLite or equivalent), with actions mutating owned items, currencies, draws, profile, equipment and preferences so force-stop/relaunch does not reset them.
+
+The same selected avatar/equipment must carry from main menu into PvP waiting island and the full match. A login-only or menu-only install is not the target. Do not request a broad install test until there is a meaningful focused candidate; the main-menu test should verify all implemented panels/actions and persistence after restart, while match character continuity is a separate acceptance gate.
