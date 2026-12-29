@@ -167,6 +167,7 @@ class AuxiliaryTcpTests(unittest.TestCase):
         self.assertEqual(parsed, {"nickname": "Guest_42", "avatar_id": 7})
 
     def test_local_profile_persists_nickname_without_auth_fields(self):
+        # Always restore the process-wide profile path after the temporary-store test.
         with tempfile.TemporaryDirectory() as tmp:
             old_paths = self.srv.PROFILE_PATHS
             self.srv.PROFILE_PATHS = [str(Path(tmp) / "profile.json")]
