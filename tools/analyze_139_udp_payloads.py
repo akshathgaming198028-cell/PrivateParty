@@ -158,6 +158,14 @@ def notification_secret(schedule):
     raise ValueError("no MatchmakingSussNtf in mode TCP schedule")
 
 
+def find_proto_shape(data):
+    for offset in range(min(9, len(data))):
+        shape = safe_proto_shape(data[offset:])
+        if shape:
+            return {"offset": offset, "fields": shape}
+    return None
+
+
 def analyze_phase(stream, key):
     counts = {}
     samples = {}
@@ -180,7 +188,7 @@ def analyze_phase(stream, key):
                 "flags": parsed["flags"],
                 "sequence_id": parsed["sequence_id"],
                 "payload_sha256": hashlib.sha256(payload).hexdigest(),
-                "protobuf_shape": safe_proto_shape(payload),
+                "protobuf_shape": find_proto_shape(payload),
             }
         except Exception as exc:
             decode_errors[command] = str(exc)
