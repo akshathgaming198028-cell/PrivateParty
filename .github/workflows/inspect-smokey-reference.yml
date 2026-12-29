@@ -7,6 +7,7 @@ on:
     paths:
       - ".github/workflows/inspect-smokey-reference.yml"
       - "tools/inspect_smokey_reference.py"
+      - "tools/extract_reference_source.py"
 
 permissions:
   contents: read
