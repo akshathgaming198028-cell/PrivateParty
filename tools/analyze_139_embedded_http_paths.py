@@ -88,6 +88,12 @@ def summarize_body(body, path=None):
             for key in ("expires_in", "expiry_time", "refresh_expiry_time", "create_time"):
                 if isinstance(value.get(key), (int, float)):
                     result[key] = int(value[key])
+            if path == "/oauth/guest/token/grant":
+                result["jwt_time_claims"] = {
+                    key: jwt_time_summary(value[key])
+                    for key in ("access_token", "refresh_token")
+                    if key in value
+                }
     except Exception:
         shape = safe_proto_shape(body)
         if shape:
