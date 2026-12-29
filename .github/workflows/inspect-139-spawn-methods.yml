@@ -74,5 +74,6 @@ jobs:
             build/spawn-disassembly.txt
             build/spawn-type-layouts.txt
             build/inspector.log
+            build/metadata.json
           if-no-files-found: error
           retention-days: 30
