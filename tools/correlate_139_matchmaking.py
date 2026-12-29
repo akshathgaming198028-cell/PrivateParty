@@ -1,0 +1,224 @@
+#!/usr/bin/env python3
+"""Correlate 1.39 TCP match-found notifications with subsequent UDP sessions.
+
+Reports packet tuples, timestamps, request lengths and unnamed protobuf metadata.
+Never emits opaque session-token or TEA-secret contents.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import socket
+import struct
+import zipfile
+from pathlib import Path
+
+from extract_139_udp_stream import parse_header
+from matchmaking_protocol import parse_client_match_start, parse_matchmaking_success
+from test_matchmaking_protocol import CLASSIC
+
+
+def read_packets(data):
+    magic = data[:4]
+    formats = {
+        bytes.fromhex("d4c3b2a1"): ("<", 1_000_000),
+        bytes.fromhex("a1b2c3d4"): (">", 1_000_000),
+        bytes.fromhex("4d3cb2a1"): ("<", 1_000_000_000),
+        bytes.fromhex("a1b23c4d"): (">", 1_000_000_000),
+    }
+    if magic not in formats:
+        raise ValueError("unsupported PCAP magic")
+    endian, divisor = formats[magic]
+    linktype = struct.unpack(endian + "HHIIII", data[4:24])[5]
+    if linktype not in (1, 101):
+        raise ValueError("unsupported PCAP link type %d" % linktype)
+    rows = []
+    pos = 24
+    while pos + 16 <= len(data):
+        sec, frac, included, _ = struct.unpack_from(endian + "IIII", data, pos)
+        pos += 16
+        frame = data[pos:pos + included]
+        pos += included
+        if len(frame) != included:
+            raise ValueError("truncated PCAP record")
+        ts = sec + frac / divisor
+        if linktype == 1:
+            if len(frame) < 14 or frame[12:14] != b"\\x08\\x00":
+                continue
+            frame = frame[14:]
+        if len(frame) < 20 or frame[0] >> 4 != 4:
+            continue
+        ihl = (frame[0] & 15) * 4
+        if len(frame) < ihl or int.from_bytes(frame[6:8], "big") & 0x1fff:
+            continue
+        src = socket.inet_ntoa(frame[12:16])
+        dst = socket.inet_ntoa(frame[16:20])
+        proto = frame[9]
+        if proto == 17 and len(frame) >= ihl + 8:
+            sport, dport, size, _ = struct.unpack("!HHHH", frame[ihl:ihl + 8])
+            payload = frame[ihl + 8:ihl + size]
+            if len(payload) == size - 8:
+                rows.append((ts, "udp", src, sport, dst, dport, payload))
+        elif proto == 6 and len(frame) >= ihl + 20:
+            total = min(int.from_bytes(frame[2:4], "big"), len(frame))
+            tcp = frame[ihl:total]
+            if len(tcp) < 20:
+                continue
+            sport, dport, seq = struct.unpack("!HHI", tcp[:8])
+            offset = (tcp[12] >> 4) * 4
+            if offset < 20 or len(tcp) < offset:
+                continue
+            payload = tcp[offset:]
+            if payload:
+                syn = 1 if tcp[13] & 0x02 else 0
+                rows.append((ts, "tcp", src, sport, dst, dport,
+                             (seq + syn) & 0xffffffff, payload))
+    return rows
+
+
+def tcp_stream(segments):
+    segments.sort(key=lambda row: row[0])
+    base = segments[0][0]
+    pieces = []
+    for seq, ts, payload in segments:
+        offset = (seq - base) & 0xffffffff
+        if offset > 4 * 1024 * 1024:
+            continue
+        pieces.append((offset, ts, payload))
+    end = max(offset + len(payload) for offset, _, payload in pieces)
+    data = bytearray(end)
+    present = bytearray(end)
+    for offset, ts, payload in sorted(pieces):
+        for i, value in enumerate(payload):
+            at = offset + i
+            if not present[at]:
+                data[at] = value
+                present[at] = 1
+    if not all(present):
+        # Keep only the contiguous prefix; do not fabricate bytes across gaps.
+        first_gap = present.find(0)
+        data = data[:first_gap]
+    def timestamp_at(offset):
+        candidates = [(ts, start) for start, ts, payload in pieces
+                      if start <= offset < start + len(payload)]
+        return min(candidates)[0] if candidates else segments[0][1]
+    return bytes(data), timestamp_at
+
+
+def decode_tcp_frames(stream, direction):
+    frames = []
+    pos = 0
+    while pos < len(stream):
+        if direction == "client":
+            if pos + 6 > len(stream):
+                break
+            size = int.from_bytes(stream[pos + 2:pos + 6], "big")
+            header = 6
+        else:
+            if pos + 5 > len(stream):
+                break
+            size = int.from_bytes(stream[pos + 2:pos + 5], "big")
+            header = 5
+        if size > 2 * 1024 * 1024 or pos + header + size > len(stream):
+            break
+        frame = stream[pos:pos + header + size]
+        frames.append((pos, frame))
+        pos += header + size
+    return frames
+
+
+def inspect_capture(name, data):
+    packets = read_packets(data)
+    tcp_flows = {}
+    for row in packets:
+        if row[1] != "tcp":
+            continue
+        ts, _, src, sport, dst, dport, seq, payload = row
+        if sport == 10701 or dport == 10701:
+            key = (src, sport, dst, dport)
+            tcp_flows.setdefault(key, []).append((seq, ts, payload))
+    events = []
+    for key, segments in tcp_flows.items():
+        src, sport, dst, dport = key
+        direction = "server" if sport == 10701 else "client"
+        stream, ts_at = tcp_stream(segments)
+        for offset, frame in decode_tcp_frames(stream, direction):
+            if len(frame) < 5 or frame[0] != 3:
+                continue
+            try:
+                if direction == "client" and frame[1] == 1:
+                    parsed = parse_client_match_start(frame)
+                    events.append({"kind": "request", "time": ts_at(offset),
+                                   "client_ip": src, "server_ip": dst,
+                                   "mode_value": parsed["mode_value"],
+                                   "frame_bytes": len(frame),
+                                   "fixture_exact": frame == CLASSIC})
+                elif direction == "server" and frame[1] == 0:
+                    parsed = parse_matchmaking_success(frame)
+                    events.append({"kind": "notification", "time": ts_at(offset),
+                                   "client_ip": dst, "server_ip": src,
+                                   "endpoint": parsed["endpoint"],
+                                   "metadata_fields": parsed["metadata_fields"],
+                                   "frame_bytes": len(frame),
+                                   "opaque_token_length": parsed["opaque_token_length"]})
+            except ValueError:
+                continue
+    notifications = [e for e in events if e["kind"] == "notification"]
+    output = {"capture": name, "tcp_match_events": events, "udp_candidates": []}
+    for notification in notifications:
+        host, port_text = notification["endpoint"].rsplit(":", 1)
+        server_port = int(port_text)
+        client_ip = notification["client_ip"]
+        candidates = {}
+        for row in packets:
+            ts, proto, src, sport, dst, dport, payload = row
+            if proto != "udp" or src != client_ip or dport != server_port:
+                continue
+            header = parse_header(payload)
+            if not header:
+                continue
+            _, cmd, _, _, _ = header
+            key = (src, sport, dst, dport)
+            item = candidates.setdefault(key, {"client_ip":src,"client_port":sport,
+                "server_ip":dst,"server_port":dport,"hello_time":None,
+                "first_cmd100_time":None,"cmd100_bytes":None})
+            if cmd == 1 and len(payload) == 28 and item["hello_time"] is None:
+                item["hello_time"] = ts
+            if cmd == 100 and item["first_cmd100_time"] is None:
+                item["first_cmd100_time"] = ts
+                item["cmd100_bytes"] = len(payload)
+        for item in candidates.values():
+            if item["hello_time"] is None or item["hello_time"] < notification["time"] - 2:
+                continue
+            item["hello_after_notification_ms"] = round(
+                (item["hello_time"] - notification["time"]) * 1000, 2)
+            if item["first_cmd100_time"] is not None:
+                item["cmd100_after_hello_ms"] = round(
+                    (item["first_cmd100_time"] - item["hello_time"]) * 1000, 2)
+            output["udp_candidates"].append(item)
+    output["udp_candidates"].sort(key=lambda x:x["hello_time"] or 0)
+    return output
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--pcap-zip", required=True, type=Path)
+    parser.add_argument("--capture", action="append", required=True)
+    parser.add_argument("--output", required=True, type=Path)
+    args = parser.parse_args()
+    reports = []
+    with zipfile.ZipFile(args.pcap_zip) as archive:
+        names = archive.namelist()
+        for wanted in args.capture:
+            member = next((n for n in names if n.endswith(wanted)), None)
+            if not member:
+                reports.append({"capture": wanted, "error": "not found"})
+                continue
+            reports.append(inspect_capture(wanted, archive.read(member)))
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(json.dumps(reports, indent=2) + "\\n")
+    print(json.dumps(reports, indent=2))
+
+
+if __name__ == "__main__":
+    main()
