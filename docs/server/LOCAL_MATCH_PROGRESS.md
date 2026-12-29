@@ -247,3 +247,6 @@ Therefore:
 - The captured zbi.pcap direct-stage stream is evidence for the direct PvE path, but wave progression, boss identity/health, result transition, and return-to-main-screen still require semantic correlation and eventual device verification.
 - Ranked is part of the full-match PvP flow; do not infer a separate Waiting Island implementation solely from the label.
 - The generated three-mode data remains CI-verified and separate from the currently embedded runtime APK until the mode-aware runtime integration is completed.
+
+
+The Zombie PvE extractor now also emits a per-minute histogram of server command IDs >= 1000, alongside the overall command counts and bounded first/last command sequences. This is intended to help correlate capture phases with wave progression and the final boss/result segment. The histogram is evidence for correlation only; no command ID is yet assigned a wave or boss meaning.
