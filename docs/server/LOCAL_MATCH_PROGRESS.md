@@ -2224,3 +2224,19 @@ Further native analysis resolved the intended override mechanism:
 Based on this native evidence, `tools/update_embedded_server.py` now writes `debugInfoOverride=true` and `debugInfoDisplay=true` into the existing APK's `assets/localConfig.json`. The updater verifies both values after rebuilding, and `tools/verify_embedded_139_apk.py` now fails the build if either flag is absent. `tools/test_update_embedded_server.py` asserts both keys. This is an evidence-based config enablement, not a guessed native branch patch.
 
 Important distinction: this should make the game's `ShowDebugInfo` setting resolve to true and initialize the debug-info On toggle. Whether the DebugInfoUI overlay / debug settings controller is actually instantiated and visibly reachable in the running app still needs full resource/open-route analysis and device confirmation. No native code patch was applied.
+
+
+## Native debug controller ARM-state review — 2026-12-30
+
+The retrieved dual-decode artifact `18192549317` confirms the target functions decode coherently in ARM state after applying the Il2CppInspector-reported XOR transform; the Thumb interpretation is not coherent. This resolves the earlier decoder-mode concern.
+
+Useful observations from the ARM listing:
+- `UIDebugInfoController_GetResourceID` at `0x01331960` loads a resource identifier through a global configuration/object chain and reads offset `0xAE4` from an object at offset `0x50`. This is not enough to identify the actual resource enum or prefab.
+- `UIDebugInfoController_OnUIInit` at `0x013319E0` initializes the base UI, resolves a resource object, and begins binding several UI components. The retrieved listing was truncated at 384 bytes in that artifact, so the complete binding/visibility logic is not available from it.
+- `UIDebugInfoController_OnDebugInfoClick` at `0x01331D00` is a real click handler and contains UI-state branching and toggling logic. It is not a standalone visibility gate.
+- `UIDebugInfoController_OnTestChangeClothCheckBox` calls the `GameConfig.set_TestChangeClothIngame` method at `0x025653A8`, confirming that the checkbox is a configuration control, not the debug-button visibility switch.
+- `UILoginController_InitLoginButtons` is a substantial UI binding method; the current excerpt shows component resolution and button setup, but not a proven debug-button condition.
+
+The current corrected disassembler uses ARM-state decoding, applies the XOR transform, and bounds each method by the next method address. The active native-analysis workflow `52635832122` is still running. It also targets `GameConfig.get_ShowDebugInfo`, `GameConfig.get_DisplayDebugInfo`, and the local-config reader so the actual setting/visibility path can be distinguished from `debugSkipRoomCheck`.
+
+No debug patch has been applied. Do not claim the visible menu is enabled until the getter semantics, resource ID/prefab, and actual visibility caller are verified.
