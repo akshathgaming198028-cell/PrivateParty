@@ -2081,3 +2081,10 @@ The Research archive inventory independently confirms these exact paths exist un
 The source extraction script now requests both C# and IL for all seven login types. The already downloaded artifact `18191507785` was generated before these new targets were added, so it does **not** contain those additional login extracts. The updated script is committed on the active branch at `6d14fef01cf088664841c22952f494d39fb1b648`; a fresh workflow artifact is still needed to inspect the exact serialized field/tag metadata. The previous artifact's `MajorLoginRes.cs` confirms the `server_url` property and native accessor RVAs, but it does not establish protobuf field numbers.
 
 The GitHub branch HEAD was rechecked after this update and matches `6d14fef01cf088664841c22952f494d39fb1b648`. No fresh workflow run for that commit was returned by the commit-run query yet; do not claim the new login IL extraction completed.
+
+
+## Native disassembly tooling prepared for debug UI — 2026-12-30
+
+Updated `tools/disassemble_139_methods.py` to include the debug UI methods found in the 1.39 generated header, plus `UILoginController.GetResourceID` and `UILoginController.InitLoginButtons`. The added targets cover both debug controllers' resource/init/click/refresh methods and the debug settings view's init method. This makes the existing ARM32 ELF + metadata disassembly workflow report their native bodies and direct BL/BLX callers when supplied the matching 1.39 binary and metadata.
+
+This is a tooling preparation only. The disassembly has **not** yet been run against the exact binary in this turn, so there are no verified caller xrefs, branch conditions, or resource IDs yet. The next concrete binary-analysis step is to run this tool against the same 1.39 `libil2cpp.so`/metadata pair used by the export, then resolve `GetResourceID` results and inspect the callers of `UILoginController.InitLoginButtons` before making any debug visibility patch.
