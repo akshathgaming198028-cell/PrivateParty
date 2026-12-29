@@ -253,3 +253,12 @@ Commits: server fix `704c435c`; regression test `3ddc558b`. CI run `52634333463`
 Candidate build run `52634333476` is underway, currently in the incremental APK patch stage. Do not install until the build completes and nested Chaquopy payload verification succeeds.
 
 Debug menu is still **not enabled**. Corrected analysis artifact `18192336897` resolved method names but standalone disassembly remains unreliable; no debug patch is authorized from those RVAs. Continue by validating native code address mapping / runtime hooks, then trace the actual debug resource and visibility path.
+
+
+## Login and debug investigation update — 2026-12-30
+
+- Decoded 1.39 `POST /MajorLogin`: protobuf field 10 is `MajorLoginRes.server_url` and the captured value is `https://client.barbosasmobile.com`.
+- Current `srv_139.py` already rewrites field 10 to `http://127.0.0.1:8088/`; the regression test asserts the remote host is absent. Candidate build run `52634350507` / run 124 passed its server tests (38) and nested Chaquopy package verification; signed APK artifact `18192498253` was produced (788 MB). This candidate has not been device-tested, so login is still unverified.
+- Native disassembly is ARM-state, not Thumb. Dual-decode artifact `18192549317` confirmed coherent ARM prologues. Updated method-boundary/ARM-only analysis is being run from commit `d81a748d3d7dbdf1e47631443e5f3bc3651c9fb5`.
+- Debug UI methods are real native functions. `GetResourceID` returns a value through a global object at offset 0xAE4; actual resource ID remains unresolved. `OnUIInit`, `OnDebugInfoClick`, and `UILoginController.InitLoginButtons` need full ARM body and resource/reference analysis before any patch.
+- Do not claim guest login fixed or debug menu enabled. The immediate next evidence gate is a fresh test of the newly built candidate and inspection of the full ARM-state debug methods. No debug patch has been applied.
