@@ -135,13 +135,19 @@ def decode_tcp_frames(stream, direction):
 
 
 
-def safe_field_shape(data):
+def safe_field_shape(data, depth=0):
     try:
-        return [
-            {"field": number, "wire": wire,
-             "value": value if wire == 0 else {"bytes": len(value)}}
-            for number, wire, value in parse_fields(data)
-        ]
+        result = []
+        for number, wire, value in parse_fields(data):
+            if wire == 0:
+                shown = value
+            elif number == 5 and depth < 2 and len(value) <= 32:
+                nested = safe_field_shape(value, depth + 1)
+                shown = {"bytes": len(value), "nested": nested} if nested else {"bytes": len(value)}
+            else:
+                shown = {"bytes": len(value)}
+            result.append({"field": number, "wire": wire, "value": shown})
+        return result
     except Exception:
         return []
 
