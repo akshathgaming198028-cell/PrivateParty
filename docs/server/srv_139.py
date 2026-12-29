@@ -225,6 +225,16 @@ def save_local_profile_state(profile):
         return _write_local_profile_locked(payload)
 
 
+def _deep_merge_dict(target, updates):
+    """Merge nested state maps so updating one currency/skin does not erase its siblings."""
+    for key, value in updates.items():
+        if isinstance(value, dict) and isinstance(target.get(key), dict):
+            _deep_merge_dict(target[key], value)
+        else:
+            target[key] = value
+    return target
+
+
 def update_local_profile_state(section, values):
     """Merge a local state section while preserving all other saved profile/equipment data."""
     allowed = ("profile", "equipment", "inventory", "progression", "preferences")
@@ -239,7 +249,7 @@ def update_local_profile_state(section, values):
                 break
             except Exception:
                 pass
-        current[section].update(values)
+        _deep_merge_dict(current[section], values)
         return _write_local_profile_locked(current)
 
 
