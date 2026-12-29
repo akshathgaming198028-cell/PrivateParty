@@ -41,6 +41,8 @@ SERVER_FILES = [
 ]
 DEBUG_FILES = [
     "il2cpp Studio Export 1.39/Assembly-CSharp/csharp/COW/DebugInfoUI.cs",
+    "il2cpp Studio Export 1.39/Assembly-CSharp/csharp/COW/GameConfig.cs",
+    "il2cpp Studio Export 1.39/Assembly-CSharp/il/COW/GameConfig.il",
     "il2cpp Studio Export 1.39/Assembly-CSharp/csharp/COW/UIDebugInfoController.cs",
     "il2cpp Studio Export 1.39/Assembly-CSharp/csharp/COW/UIDebugLoginController.cs",
     "il2cpp Studio Export 1.39/Assembly-CSharp/csharp/COW/UIDebugSettingView.cs",
