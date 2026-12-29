@@ -234,7 +234,36 @@ class AuxiliaryTcpTests(unittest.TestCase):
             b"\x02",
         ])
 
-    def test_partial_frame_is_buffered(self):
+
+    def test_main_tcp_keepalive_ack_and_frame_order(self):
+        body = b"captured-match-start"
+        frame = b"\\x03\\x01" + len(body).to_bytes(4, "big") + body
+        events, remainder = self.srv.parse_main_tcp_buffer(
+            b"\\x02\\x01" + frame + b"\\x02"
+        )
+        self.assertEqual(events, [
+            ("keepalive", b"\\x02"),
+            ("frame", frame),
+        ])
+        self.assertEqual(remainder, b"\\x02")
+
+    def test_main_tcp_partial_keepalive_and_frame_are_buffered(self):
+        body = b"captured-match-start"
+        frame = b"\\x03\\x01" + len(body).to_bytes(4, "big") + body
+        events, remainder = self.srv.parse_main_tcp_buffer(b"\\x02")
+        self.assertEqual(events, [])
+        self.assertEqual(remainder, b"\\x02")
+        events, remainder = self.srv.parse_main_tcp_buffer(remainder + b"\\x01" + frame[:5])
+        self.assertEqual(events, [("keepalive", b"\\x02")])
+        self.assertEqual(remainder, frame[:5])
+        events, remainder = self.srv.parse_main_tcp_buffer(remainder + frame[5:])
+        self.assertEqual(events, [("frame", frame)])
+        self.assertEqual(remainder, b"")
+
+    def test_main_tcp_rejects_unknown_control_prefix(self):
+        with self.assertRaisesRegex(ValueError, "unknown main TCP control"):
+            self.srv.parse_main_tcp_buffer(b"\\x02\\x00")
+\n    def test_partial_frame_is_buffered(self):
         hello = b"\x01\x01" + (553).to_bytes(4, "big") + b"A" * 553
         replies, remainder = self.srv.process_aux_tcp_buffer(hello[:100])
         self.assertEqual(replies, [])
