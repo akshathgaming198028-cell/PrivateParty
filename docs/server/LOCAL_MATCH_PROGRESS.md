@@ -2088,3 +2088,13 @@ The GitHub branch HEAD was rechecked after this update and matches `6d14fef01cf0
 Updated `tools/disassemble_139_methods.py` to include the debug UI methods found in the 1.39 generated header, plus `UILoginController.GetResourceID` and `UILoginController.InitLoginButtons`. The added targets cover both debug controllers' resource/init/click/refresh methods and the debug settings view's init method. This makes the existing ARM32 ELF + metadata disassembly workflow report their native bodies and direct BL/BLX callers when supplied the matching 1.39 binary and metadata.
 
 This is a tooling preparation only. The disassembly has **not** yet been run against the exact binary in this turn, so there are no verified caller xrefs, branch conditions, or resource IDs yet. The next concrete binary-analysis step is to run this tool against the same 1.39 `libil2cpp.so`/metadata pair used by the export, then resolve `GetResourceID` results and inspect the callers of `UILoginController.InitLoginButtons` before making any debug visibility patch.
+
+
+## CI jobs started for the expanded login and debug work — 2026-12-30
+
+Two fresh CI jobs are now confirmed running on the active branch:
+
+- Run `52632505628` (run number 10): Smokey/Research source extraction, including the expanded 1.39 login C# + IL targets. At the latest check, reference APK downloads were in progress; no new artifact is available yet.
+- Run `52632588257` (run number 88): 1.39 native spawn/waiting-room analysis workflow, now also using the expanded debug UI method target list from `tools/disassemble_139_methods.py`. Frida syntax validation, checkout, native library/metadata download, and .NET setup succeeded; Il2CppInspector build was in progress. Method resolution and artifact upload have not yet completed.
+
+These runs were confirmed through GitHub Actions job status, not assumed from the commits. Recheck both before reporting any disassembly or login-tag result. Latest durable handoff docs are updated through commit `7fe5fcfea60434897cfba17659614e9e81f9685f` on the active branch.
