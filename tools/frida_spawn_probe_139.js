@@ -58,6 +58,7 @@ let followCameraGetterNonNullByPlayer = Object.create(null);
 let lastGachaPurchaseAt = 0;
 let lastLoadoutChangeAt = 0;
 let lastProfileRequestAt = 0;
+let lastMapOpeningUpdateAt = 0;
 const protoTypeNameByPointer = Object.create(null);
 const interestingProtoMemberNames = {
     nickname: true, avatar_id: true, unlocked_level: true, skin_color: true,
@@ -566,6 +567,61 @@ function install() {
         null, function(retval) {
             emit('GameFacade.IsNoWaitingRoomGame', 'value=' + retval.toInt32());
         });
+    attach(mod.base, 'MapConfigData.MakeConfigID', 0x01D060B0,
+        function(args) {
+            emit('MapConfigData.MakeConfigID',
+                'map_id=' + args[1].toUInt32() +
+                ' mode_id=' + args[2].toUInt32());
+        }, function(retval) {
+            emit('MapConfigData.MakeConfigID.result',
+                'config_id=' + retval.toUInt32());
+        });
+    attach(mod.base, 'MapConfigData.GetMapIDFromConfigID', 0x01D060BC,
+        function(args) {
+            emit('MapConfigData.GetMapIDFromConfigID',
+                'config_id=' + args[1].toUInt32());
+        }, function(retval) {
+            emit('MapConfigData.GetMapIDFromConfigID.result',
+                'map_id=' + retval.toUInt32());
+        });
+    attach(mod.base, 'MapConfigData.GetModeIDFromConfigID', 0x01D060D0,
+        function(args) {
+            emit('MapConfigData.GetModeIDFromConfigID',
+                'config_id=' + args[1].toUInt32());
+        }, function(retval) {
+            emit('MapConfigData.GetModeIDFromConfigID.result',
+                'mode_id=' + retval.toUInt32());
+        });
+    attach(mod.base, 'GameOpeningInfoDesc.get_map_id', 0x024C7E6C,
+        null, function(retval) {
+            if (lastMapOpeningUpdateAt && Date.now() - lastMapOpeningUpdateAt < 5000)
+                emit('GameOpeningInfoDesc.get_map_id', 'value=' + retval.toUInt32());
+        });
+    attach(mod.base, 'GameOpeningInfoDesc.get_enable', 0x024C7EC4,
+        null, function(retval) {
+            if (lastMapOpeningUpdateAt && Date.now() - lastMapOpeningUpdateAt < 5000)
+                emit('GameOpeningInfoDesc.get_enable', 'value=' + retval.toInt32());
+        });
+    attach(mod.base, 'GameOpeningInfoDesc.get_game_mode', 0x024C7ED4,
+        null, function(retval) {
+            if (lastMapOpeningUpdateAt && Date.now() - lastMapOpeningUpdateAt < 5000)
+                emit('GameOpeningInfoDesc.get_game_mode', 'value=' + retval.toUInt32());
+        });
+    attach(mod.base, 'GameOpeningInfoDesc.get_match_mode', 0x024C7EE4,
+        null, function(retval) {
+            if (lastMapOpeningUpdateAt && Date.now() - lastMapOpeningUpdateAt < 5000)
+                emit('GameOpeningInfoDesc.get_match_mode', 'value=' + retval.toUInt32());
+        });
+    attach(mod.base, 'GameOpeningInfoDesc.get_pve_force_mm', 0x024C7F34,
+        null, function(retval) {
+            if (lastMapOpeningUpdateAt && Date.now() - lastMapOpeningUpdateAt < 5000)
+                emit('GameOpeningInfoDesc.get_pve_force_mm', 'value=' + retval.toInt32());
+        });
+    attach(mod.base, 'GameOpeningInfoDesc.get_sort_id', 0x024C7F4C,
+        null, function(retval) {
+            if (lastMapOpeningUpdateAt && Date.now() - lastMapOpeningUpdateAt < 5000)
+                emit('GameOpeningInfoDesc.get_sort_id', 'value=' + retval.toUInt32());
+        });
     attach(mod.base, 'GameModeSettingManager.GetModeSetting', 0x015FC360,
         function(args) {
             emit('GameModeSettingManager.GetModeSetting',
@@ -687,6 +743,7 @@ function install() {
         });
     attach(mod.base, 'UIModelMapOpeningInfo.UpdateMapOpeningInfo', 0x00F7A620,
         function(args) {
+            lastMapOpeningUpdateAt = Date.now();
             emit('UIModelMapOpeningInfo.UpdateMapOpeningInfo',
                 'response_is_null=' + args[1].isNull());
         });
