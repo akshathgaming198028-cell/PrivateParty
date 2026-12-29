@@ -371,6 +371,15 @@ class AuxiliaryTcpTests(unittest.TestCase):
                 self.assertEqual(saved["equipment"]["loadout_group_id"], 9001)
                 choose_fields = self.srv.parse_proto_fields(choose.wfile.getvalue())
                 self.assertEqual([f for f, w, _ in choose_fields], [1])
+                chosen_items = next(v for f, w, v in choose_fields if f == 1 and w == 2)
+                chosen_fields = self.srv.parse_proto_fields(chosen_items)
+                chosen_clothes = next(v for f, w, v in chosen_fields if f == 3 and w == 2)
+                decoded_clothes = []
+                offset = 0
+                while offset < len(chosen_clothes):
+                    value, offset = self.srv._read_varint(chosen_clothes, offset)
+                    decoded_clothes.append(value)
+                self.assertEqual(decoded_clothes, [11, 22, 33, 44])
 
                 select = make_handler(
                     "/SelectProfile", self.srv.encode_proto_varint_field(1, 7)
@@ -400,6 +409,15 @@ class AuxiliaryTcpTests(unittest.TestCase):
                     next(v for f, w, v in selected_fields if f == 1 and w == 0),
                     7,
                 )
+                backpack_clothes = next(
+                    v for f, w, v in selected_fields if f == 3 and w == 2
+                )
+                decoded_backpack_clothes = []
+                offset = 0
+                while offset < len(backpack_clothes):
+                    value, offset = self.srv._read_varint(backpack_clothes, offset)
+                    decoded_backpack_clothes.append(value)
+                self.assertEqual(decoded_backpack_clothes, [11, 22, 33, 44])
             finally:
                 self.srv.PROFILE_PATHS = old_paths
 
