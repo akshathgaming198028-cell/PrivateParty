@@ -34,6 +34,15 @@ let lastPlayerObject = ptr(0);
 let followCameraGetterCalls = 0;
 let cameraControllerGetterCalls = 0;
 let cameraControllerSetterCalls = 0;
+let localPlayerCheckCalls = 0;
+let localPlayerTrueChecks = 0;
+let localPlayerFalseChecks = 0;
+let staticLocalPlayerCheckCalls = 0;
+let staticLocalPlayerTrueChecks = 0;
+let staticLocalPlayerFalseChecks = 0;
+let localPlayerStatusByObject = Object.create(null);
+let createdPlayerLocalStatusByPointer = Object.create(null);
+let createLocalCheckByThread = Object.create(null);
 let followCameraPointerByPlayer = Object.create(null);
 let cameraByController = Object.create(null);
 let playerCreateFlagTrueCalls = 0;
@@ -266,6 +275,15 @@ function install() {
                 followCameraGetterCalls = 0;
                 cameraControllerGetterCalls = 0;
                 cameraControllerSetterCalls = 0;
+                localPlayerCheckCalls = 0;
+                localPlayerTrueChecks = 0;
+                localPlayerFalseChecks = 0;
+                staticLocalPlayerCheckCalls = 0;
+                staticLocalPlayerTrueChecks = 0;
+                staticLocalPlayerFalseChecks = 0;
+                localPlayerStatusByObject = Object.create(null);
+                createdPlayerLocalStatusByPointer = Object.create(null);
+                createLocalCheckByThread = Object.create(null);
                 followCameraPointerByPlayer = Object.create(null);
                 cameraByController = Object.create(null);
                 Object.keys(activeCreateDepth).forEach(function(key) {
@@ -296,13 +314,25 @@ function install() {
                         }
                     }
                     let result = 'NO_CREATE_CALL';
-                    if (playerCreateNonNullReturns > 0) result = 'PLAYER_OBJECT_RETURNED';
-                    else if (playerCreateCalls > 0) result = 'ONLY_NULL_RETURNS';
+                    if (playerCreateCalls > 0 && playerCreateNonNullReturns === 0) {
+                        result = 'ONLY_NULL_RETURNS';
+                    } else if (localPlayerObjects > 0) {
+                        result = 'LOCAL_PLAYER_CREATED';
+                    } else if (playerCreateNonNullReturns > 0 &&
+                            remotePlayerObjects === Object.keys(createdPlayerObjects).length) {
+                        result = 'ONLY_REMOTE_PLAYERS_CREATED';
+                    } else if (playerCreateNonNullReturns > 0) {
+                        result = 'PLAYER_OBJECTS_RETURNED_LOCALITY_UNKNOWN';
+                    }
                     let mainCameraObjects = 0;
                     let characterControllerObjects = 0;
                     let followCameraFieldObjects = 0;
                     let followCameraGetterObjects = 0;
                     let followCameraWithCameraObjects = 0;
+                    let localPlayerObjects = 0;
+                    let remotePlayerObjects = 0;
+                    let localityUnknownObjects = 0;
+                    let localPlayerCameraReadyObjects = 0;
                     Object.keys(createdPlayerObjects).forEach(function(key) {
                         try {
                             const player = createdPlayerObjects[key];
@@ -313,6 +343,21 @@ function install() {
                             const followCameraPointer = followCameraPointerByPlayer[key];
                             if (followCameraPointer && cameraByController[followCameraPointer]) {
                                 followCameraWithCameraObjects++;
+                            }
+                            let isLocal = createdPlayerLocalStatusByPointer[key];
+                            if (isLocal === undefined &&
+                                    Object.prototype.hasOwnProperty.call(localPlayerStatusByObject, key)) {
+                                isLocal = localPlayerStatusByObject[key];
+                            }
+                            if (isLocal === true) {
+                                localPlayerObjects++;
+                                if (followCameraPointer && cameraByController[followCameraPointer]) {
+                                    localPlayerCameraReadyObjects++;
+                                }
+                            } else if (isLocal === false) {
+                                remotePlayerObjects++;
+                            } else {
+                                localityUnknownObjects++;
                             }
                         } catch (e) {}
                     });
@@ -335,6 +380,16 @@ function install() {
                         ' follow_camera_field_objects=' + followCameraFieldObjects +
                         ' follow_camera_getter_objects=' + followCameraGetterObjects +
                         ' follow_camera_with_camera_objects=' + followCameraWithCameraObjects +
+                        ' local_player_objects=' + localPlayerObjects +
+                        ' remote_player_objects=' + remotePlayerObjects +
+                        ' locality_unknown_objects=' + localityUnknownObjects +
+                        ' local_player_camera_ready_objects=' + localPlayerCameraReadyObjects +
+                        ' local_check_calls=' + localPlayerCheckCalls +
+                        ' local_check_true=' + localPlayerTrueChecks +
+                        ' local_check_false=' + localPlayerFalseChecks +
+                        ' static_local_check_calls=' + staticLocalPlayerCheckCalls +
+                        ' static_local_check_true=' + staticLocalPlayerTrueChecks +
+                        ' static_local_check_false=' + staticLocalPlayerFalseChecks +
                         ' follow_camera_getter_calls=' + followCameraGetterCalls +
                         ' camera_controller_getter_calls=' + cameraControllerGetterCalls +
                         ' camera_controller_setter_calls=' + cameraControllerSetterCalls +
@@ -616,6 +671,7 @@ function install() {
             const tid = Process.getCurrentThreadId();
             this.createThread = tid;
             activeCreateDepth[tid] = (activeCreateDepth[tid] || 0) + 1;
+            createLocalCheckByThread[tid] = undefined;
             if (args[5].toInt32()) playerCreateFlagTrueCalls++;
             else playerCreateFlagFalseCalls++;
             emit('Player.CreatePlayer.enter',
@@ -627,12 +683,17 @@ function install() {
             if (tid !== undefined) {
                 activeCreateDepth[tid] = Math.max(0, (activeCreateDepth[tid] || 1) - 1);
             }
+            const localCheck = createLocalCheckByThread[tid];
+            delete createLocalCheckByThread[tid];
             if (retval.isNull()) {
                 playerCreateNullReturns++;
             } else {
                 playerCreateNonNullReturns++;
                 lastPlayerObject = retval;
                 createdPlayerObjects[retval.toString()] = retval;
+                if (localCheck !== undefined) {
+                    createdPlayerLocalStatusByPointer[retval.toString()] = localCheck;
+                }
                 try {
                     const mainCamera = retval.add(0x30).readPointer();
                     const characterController = retval.add(0x68).readPointer();
@@ -663,6 +724,37 @@ function install() {
                     'player=' + this.player +
                     ' returned_null=' + retval.isNull() +
                     ' camera=' + retval);
+            }
+        });
+    attach(mod.base, 'Player.IsLocalPlayer', 0x008D5020,
+        function(args) {
+            this.player = args[0].toString();
+        }, function(retval) {
+            const isLocal = retval.toInt32() !== 0;
+            localPlayerCheckCalls++;
+            if (isLocal) localPlayerTrueChecks++;
+            else localPlayerFalseChecks++;
+            localPlayerStatusByObject[this.player] = isLocal;
+            if (localPlayerCheckCalls <= 24 || isLocal) {
+                emit('Player.IsLocalPlayer',
+                    'player=' + this.player + ' value=' + isLocal);
+            }
+        });
+    attach(mod.base, 'Player.IsLocalPlayer.static', 0x008E6AAC,
+        function(args) {
+            this.threadId = Process.getCurrentThreadId();
+            this.insideCreate = activeCreateDepth[this.threadId] > 0;
+        }, function(retval) {
+            const isLocal = retval.toInt32() !== 0;
+            staticLocalPlayerCheckCalls++;
+            if (isLocal) staticLocalPlayerTrueChecks++;
+            else staticLocalPlayerFalseChecks++;
+            if (this.insideCreate) {
+                createLocalCheckByThread[this.threadId] = isLocal;
+            }
+            if (staticLocalPlayerCheckCalls <= 24 || isLocal) {
+                emit('Player.IsLocalPlayer.static',
+                    'value=' + isLocal + ' inside_create=' + !!this.insideCreate);
             }
         });
     attach(mod.base, 'CameraControllerBase.get_Camera', 0x017A8514,
