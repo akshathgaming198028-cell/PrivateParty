@@ -28,6 +28,22 @@ TARGETS = [
     "PlayerSpawnPoint__ctor",
     "PlayerRoundSpawnPoints__ctor",
     "WaitingResponseHandler_Init",
+    "UIModelLogin_RequestLogin",
+    "UIModelLogin_CreateLoginReqInfoData",
+    "UIModelLogin_ProcessSuccessfulLogin",
+    "UIModelLogin_RequestPlatformRegister",
+    "UIModelLogin_RequestPlatformRegister_c_AnonStorey2___m__0",
+    "UIModelLogin_RequestPlatformRegister_c_AnonStorey2_RequestPlatformRegister_c_AnonStorey3___m__0",
+    "UIModelLogin_RequestPlatformRegister_c_AnonStorey2_RequestPlatformRegister_c_AnonStorey3___m__1",
+    "PlatformRegisterReq_set_nickname",
+    "UIModelGacha_RequestGachaInfoRes",
+    "UIModelGacha_RequestGachaDescRes",
+    "UIModelGacha_Purchase",
+    "UIModelGacha_ExchangeGachaExtraReward",
+    "UIModelInventory_RequestBackpack",
+    "UIModelInventory_ChooseLoadOut",
+    "UIModelInventory_UpdateBackPackInfo",
+    "UIModelCollection_RequestBackpackCollection",
 ]
 
 def walk(node, out):
