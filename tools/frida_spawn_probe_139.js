@@ -59,6 +59,7 @@ let lastGachaPurchaseAt = 0;
 let lastLoadoutChangeAt = 0;
 let lastProfileRequestAt = 0;
 const protoMemberNameByObject = Object.create(null);
+const protoMemberFieldByObject = Object.create(null);
 const interestingProtoMemberNames = {
     nickname: true, avatar_id: true, unlocked_level: true, skin_color: true,
     clothes: true, equiped_skills: true, is_selected: true, pve_primary_weapon: true,
@@ -534,11 +535,21 @@ function install() {
                 ' data_is_null=' + args[3].isNull());
         });
     // protobuf-net metadata: correlate property names with their actual wire tags.
+    attach(mod.base, 'ValueMember..ctor', 0x01523BC4,
+        function(args) {
+            protoMemberFieldByObject[args[0].toString()] = args[3].toInt32();
+        });
     attach(mod.base, 'ValueMember.SetName', 0x015242F8,
         function(args) {
+            const key = args[0].toString();
             const name = safeIl2CppString(args[1]);
             if (interestingProtoMemberNames[name]) {
-                protoMemberNameByObject[args[0].toString()] = name;
+                protoMemberNameByObject[key] = name;
+                const tag = protoMemberFieldByObject[key];
+                if (tag !== undefined) {
+                    emit('ProtoMember.field_tag',
+                        'property=' + name + ' tag=' + tag);
+                }
             }
         });
     attach(mod.base, 'ValueMember.get_FieldNumber', 0x0151D84C,
