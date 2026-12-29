@@ -194,3 +194,10 @@ The 1.70 reference's `MajorLogin` response returns a token and `server_url`, the
 The expanded reference artifact `18191507785` (run `52631821439`) contains 27 generated-header matches and exposes 1.39 native method RVAs for `UIDebugInfoController`, `UIDebugLoginController`, and `UIDebugSettingView`. Key addresses: `UIDebugInfoController.GetResourceID=0x01331960`, `OnUIInit=0x013319E0`, `OnDebugInfoClick=0x01331D00`; `UIDebugLoginController.GetResourceID=0x0133207C`, `OnUIInit=0x013320FC`; `UIDebugSettingView.OnInit=0x013329CC`; `UILoginController.InitLoginButtons=0x00C692F0`. These are source-export RVAs only; matching binary identity and native disassembly are required before patching. Some exported field/instance offsets are placeholder values, so do not use those as real offsets.
 
 The same inventory confirms Smokey's `ff22server.bin` and `obb.bin` are opaque binary assets, not ZIP-signature nested archives. Full details and caveats are in `LOCAL_MATCH_PROGRESS.md` under “Native debug-controller address map”. The expanded report predates the latest additional login-schema extraction list; refresh and inspect that artifact before drawing conclusions about 1.39 login fields.
+
+
+## Smokey service-topology comparison — 2026-12-30
+
+Recovered 1.70 source runs live/version, login, main game API, TCP gateway, TCP matchmaker, and a Garena-connect replacement inside one embedded Node process; SQLite backs its embedded/LAN mode. Its connect replacement supplies a persistent local guest identity/token and is a useful clue for investigating the 1.39 guest-auth handoff. Its TCP framing and AES-128-CBC are different from our captured 1.39 protocol and must not be transplanted. See LOCAL_MATCH_PROGRESS.md under “Smokey 1.70 service topology compared with 1.39”.
+
+Next 1.39 action: trace the client immediately after MajorLogin response parsing. Log only selected URL/host, request type, and TCP connect target (never tokens or personal values), then compare against local HTTP/TCP listener logs. This decides whether the failure is a server_url handoff, a missing SDK/connect endpoint, a failed TCP connect, or a first-frame protocol mismatch.
