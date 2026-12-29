@@ -782,3 +782,8 @@ Compared the 16-byte match secret fingerprints from all four captures used by th
 ### Incremental candidate build with TCP schedules embedded
 
 The updated `update-139-aux-tcp` workflow completed successfully on commit `6217516205a8156de9e286b623564015f147afb6` (run 52474950422). It passed syntax/protocol tests, extracted the mode UDP streams and private timed TCP schedules, embedded `mode_tcp_schedule_data.py` plus `matchmaking_protocol.py` into the existing Barbosa app.imy, patched the APK, and signed the candidate. Artifact ID: `18126020421` (719,229,318 bytes). This is an intermediate integration build only; do not install yet because the Waiting Island character-spawn path and on-device behavior remain unverified.
+
+
+### Client-side matchmaking status instrumentation expanded
+
+The IL2CPP report confirms `MessageNotify` exposes `protocol`, `ret`, `cmd`, and `content` getters. The Frida probe now samples those values (for byte-array content, length plus only the first eight bytes), hooks `LobbyServiceConnectionHandler.OnMsgMatchMaking` and its asynchronous callback, and traces `UIModelMatch.RequestStartMatchMaking`, cancel, waiting-controller init/update/cancel, `UIFrontEndScene.OnStartMatchMaking`/`OnEndMatchMaking`, and `IsMatchMakingLoading`. Per-frame hooks are throttled to avoid flooding logs. This should distinguish a TCP status-delivery problem from a UI state transition once a device trace is available.
