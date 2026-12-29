@@ -334,3 +334,10 @@ Disassembly update: Capstone skip-data alone still stopped `UISettingController.
 
 
 The decoded `UISettingController.OnTopTabClick` handles ordinary settings tabs but does not touch `DebugInfoTab` (0x158) or `DegbugInfoButton` (0x15C). Trace the separate debug child-controller/event binding in the full `OnUIInit` body.
+
+
+### Latest continuation — Unity spawn targets and server replay lifecycle (2026-12-30)
+
+Commit `def252669495731bdfb80dd8249d2ac0950a0959` expands the native disassembler to include actual Unity network spawn and local ownership methods (`ClientScene.OnObjectSpawn`, `AddPlayer` overloads, `InternalAddPlayer`, `NetworkIdentity.SetLocalPlayer`, and NetworkServer player assignment). CI run 109 (`52638363194`) is still resolving this target set; download and inspect its artifact when ready.
+
+Reviewed the active server flow: TCP cmd=3 chooses a mode-specific TCP schedule and stores the pending mode by client IP. UDP hello/cmd=100 then chooses that mode's embedded stream. PvP sends waiting-island first and advances to battle when the waiting replay completes; PvE is direct. This is only the server's intended replay lifecycle. It does not establish that the client accepted the packets, spawned a Unity network object, or marked it local. Correlate the new native call chain with actual captured UDP frames before changing spawn behavior.
