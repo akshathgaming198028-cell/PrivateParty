@@ -101,6 +101,16 @@ class AuxiliaryTcpTests(unittest.TestCase):
         http_server.assert_called_once()
         self.assertEqual(FakeThread.started, 4)
 
+    def test_diagnostics_use_installed_barbosa_package_path(self):
+        self.assertIn(
+            "/sdcard/Android/data/com.tech.barbosa/files/srv139.log",
+            self.srv.LOG_PATHS,
+        )
+        self.assertNotIn(
+            "/sdcard/Android/data/com.dts.freefireth/files/srv139.log",
+            self.srv.LOG_PATHS,
+        )
+
     def test_login_data_aux_endpoint_is_local(self):
         body = self.srv.BY_PATH["/GetLoginData"]
         self.assertIn(b"127.0.0.1:10701", body)
