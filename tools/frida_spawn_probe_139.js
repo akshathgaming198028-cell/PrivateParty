@@ -107,6 +107,10 @@ function safeReadU32(pointer, offset) {
     try { return pointer.add(offset).readU32(); } catch (e) { return -1; }
 }
 
+function safeReadU8(pointer, offset) {
+    try { return pointer.add(offset).readU8(); } catch (e) { return -1; }
+}
+
 function summarizeMapModeData(pointer) {
     if (pointer.isNull()) return 'null';
     return 'match=' + safeReadU32(pointer, 0x08) +
@@ -122,8 +126,8 @@ function summarizeMapOpeningInfo(pointer) {
         ' info_id=' + safeReadU32(pointer, 0x48) +
         ' limited_rank=' + safeReadU32(pointer, 0x3c) +
         ' limited_count=' + safeReadU32(pointer, 0x40) +
-        ' permanent=' + safeReadU32(pointer, 0x4d) +
-        ' auto_match=' + safeReadU32(pointer, 0x4e) +
+        ' permanent=' + safeReadU8(pointer, 0x4d) +
+        ' auto_match=' + safeReadU8(pointer, 0x4e) +
         ' sort=' + safeReadU32(pointer, 0x78);
 }
 
