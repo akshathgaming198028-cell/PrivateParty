@@ -163,8 +163,26 @@ def inspect_capture(name, data):
                         "time": ts_at(heartbeat_offset),
                         "bytes": 21,
                     })
+        client_key = (dst, dport, src, sport)
+        client_segments = tcp_flows.get(client_key, [])
+        client_keepalives = [ts for seq, ts, payload in client_segments
+                             if payload == b"\\x02\\x01"]
+        server_keepalive_acks = [ts for seq, ts, payload in segments
+                                 if payload == b"\\x02"]
+        keepalive_pairs = []
+        for client_time in client_keepalives:
+            next_ack = next((ack for ack in server_keepalive_acks
+                             if client_time <= ack <= client_time + 1.0), None)
+            keepalive_pairs.append({
+                "client_time": client_time,
+                "ack_delay_ms": round((next_ack - client_time) * 1000, 2)
+                    if next_ack is not None else None,
+            })
         debug_flows.append({"src":src,"sport":sport,"dst":dst,"dport":dport,
             "direction":direction,"tcp_segments":len(segments),"stream_bytes":len(stream),
+            "keepalive_stats":{"client_0201_packets":len(client_keepalives),
+                               "server_02_packets":len(server_keepalive_acks),
+                               "pairs":keepalive_pairs},
             "stream_prefix_hex":stream[:12].hex(),
             "frame_count":len(decoded_frames),
             "frame_prefixes":[{"offset":off,"bytes":len(frame),"prefix_hex":frame[:8].hex()}
