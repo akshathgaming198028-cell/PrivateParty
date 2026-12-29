@@ -29,8 +29,12 @@ def main():
             packets = read_packets(archive.read(member))
             flows = {}
             for row in packets:
-                ts, proto, src, sport, dst, dport, seq, payload = row
-                if proto not in ("tcp", "udp"):
+                ts, proto, src, sport, dst, dport = row[:6]
+                if proto == "tcp":
+                    _seq, payload = row[6], row[7]
+                elif proto == "udp":
+                    payload = row[6]
+                else:
                     continue
                 port_counts[(proto, sport, dport)] += 1
                 if src == TARGET_IP or dst == TARGET_IP or sport == TARGET_PORT or dport == TARGET_PORT:
