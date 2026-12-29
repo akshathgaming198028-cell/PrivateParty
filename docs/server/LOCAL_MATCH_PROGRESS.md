@@ -2294,3 +2294,14 @@ The generated 1.39 type layout now resolves nested `GameConfig.LocalConfig` exac
 - `debugSkipRoomCheck` — bool at object offset `0x29`
 
 These offsets match the native `GameConfig.get_DisplayDebugInfo` code, which checks the override byte at 0x27 and reads the display byte at 0x28. This independently confirms that the two JSON keys we now set are the intended local-config override fields, not guessed names. The debug-info setting should therefore resolve to true in the candidate.
+
+
+### Settings UI type layout confirms the debug panel is integrated
+
+Generated type layout for 1.39 now confirms:
+- `UISettingView.DebugInfoTab` is a `GameObject` at offset `0x158`.
+- `UISettingView.DegbugInfoButton` (original spelling) is a `UIToggleButton` at offset `0x15C`.
+- `UISettingController.m_debuginfoController` is a `UIDebugInfoController` field at offset `0x68`.
+- `UIDebugInfoController` inherits `UIBaseController`, whose generic `OpenChildController<T>` method is available.
+
+This confirms the debug page is a child controller owned by the normal settings controller, not an unrelated standalone UI. The pending ARM trace of `UISettingController.OnUIInit`, `UISettingController.OnTopTabClick`, and `UISettingView.OnInit` should reveal whether the local ShowDebugInfo override activates the tab and how the child controller is opened.
