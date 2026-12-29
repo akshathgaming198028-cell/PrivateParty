@@ -1,0 +1,64 @@
+name: Inspect 1.39 spawn and waiting-room method addresses
+
+on:
+  push:
+    branches:
+      - feature/legendary-139-aux-tcp
+    paths:
+      - ".github/workflows/inspect-139-spawn-methods.yml"
+      - "tools/report_methods.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download exact 1.39 native library and metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir -p input build
+          gh release download Research --pattern "libil2cpp.v7a.so" --dir input --repo "$GH_REPO"
+          gh release download Research --pattern "global-metadata.dat" --dir input --repo "$GH_REPO"
+          ls -lh input
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            9.0.x
+      - name: Build Il2CppInspector
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --recurse-submodules --shallow-submodules https://github.com/djkaty/Il2CppInspector.git "$RUNNER_TEMP/il2i"
+          CSPROJ=$(find "$RUNNER_TEMP/il2i" -name '*.csproj' | grep -i 'cli' | head -1)
+          dotnet publish "$CSPROJ" -c Release -r linux-x64 --self-contained false -o "$RUNNER_TEMP/iinsp"
+          curl -fL -o "$RUNNER_TEMP/plugins.zip" https://github.com/djkaty/Il2CppInspectorPlugins/releases/latest/download/plugins.zip
+          unzip -q -o "$RUNNER_TEMP/plugins.zip" -d "$RUNNER_TEMP/iinsp"
+      - name: Resolve 1.39 method addresses
+        env:
+          DOTNET_ROLL_FORWARD: Major
+        run: |
+          set -euo pipefail
+          CLI="$RUNNER_TEMP/iinsp/Il2CppInspector"
+          chmod +x "$CLI"
+          "$CLI" -i input/libil2cpp.v7a.so -m input/global-metadata.dat \
+            -c build/types.cs -o build/metadata.json -p build/il2cpp.py -d build/dll \
+            > build/inspector.log 2>&1
+          python3 tools/report_methods.py build/metadata.json build/spawn-method-report.txt
+          cat build/spawn-method-report.txt
+          tail -40 build/inspector.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 139-spawn-method-addresses
+          path: |
+            build/spawn-method-report.txt
+            build/inspector.log
+          if-no-files-found: error
+          retention-days: 30
