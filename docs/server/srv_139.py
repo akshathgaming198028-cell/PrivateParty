@@ -51,8 +51,8 @@ for key, v in REPLIES.items():
     method, path = key.split(' ', 1)
     body = base64.b64decode(v['b64'])
     if path == '/live/ver.php':
-        # the APK is 1.39.0; the version reply must match it (the download-error check)
-        body = body.replace(b'"1.39.5"', b'"1.39.0"')
+        # The APK is 1.39.0; align the version response and set the requested offline billboard.
+        body = rewrite_version_response(body)
     BY_METHOD_PATH[(method.upper(), path)] = body
     BY_PATH.setdefault(path, body)
 
@@ -60,6 +60,20 @@ for key, v in REPLIES.items():
 def lookup_http_response(method, path):
     """Prefer the captured method/path pair; retain path fallback for legacy callers."""
     return BY_METHOD_PATH.get((method.upper(), path), BY_PATH.get(path))
+
+BILLBOARD_MESSAGE = "Welcome to Infernuzz's Offline Game"
+
+
+def rewrite_version_response(body):
+    """Return the captured 1.39 version JSON with local version and billboard values."""
+    payload = json.loads(body.decode('utf-8'))
+    if not isinstance(payload, dict):
+        raise ValueError("version response must be a JSON object")
+    payload["remote_version"] = "1.39.0"
+    payload["remote_option_version"] = "1.39.0"
+    payload["billboard_msg"] = BILLBOARD_MESSAGE
+    return json.dumps(payload, separators=(',', ':')).encode('utf-8')
+
 # the game's server address: point it at this phone's TCP lobby
 def _read_varint(data, pos):
     value = 0
