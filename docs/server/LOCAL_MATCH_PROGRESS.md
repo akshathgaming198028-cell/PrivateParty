@@ -351,3 +351,15 @@ The mode-data embedding candidate completed successfully:
 Artifact page: https://github.com/akshathgaming198028-cell/PrivateParty/actions/runs/52460530543/artifacts
 
 This confirms the generated three-mode module is packaged into the candidate APK alongside the original BR replay module. It does **not** confirm runtime mode selection: `srv_139.py` has not yet been changed to import/use `MODE_STREAMS`, and the fixed TCP replay still does not map the selected mode. Keep this APK as a CI-verified packaging checkpoint, not a new gameplay test candidate. Do not install it yet.
+
+
+## Mode schema hardening — 2026-12-29
+
+The generated mode-data validator was tightened before runtime integration:
+- Rejects booleans masquerading as integer map/game/match metadata.
+- Requires positive packet counts and positive stream durations for each required stage.
+- Requires non-empty WELCOME and stream payload fields.
+- Checks WELCOME values are valid hexadecimal with a minimum packet-header length.
+- Keeps the flow split strict: PvP must carry waiting + battle data; direct Zombie PvE must carry only its direct-start data.
+
+The schema test suite now includes regression cases for zero durations, boolean metadata, malformed WELCOME hex, missing PvP waiting data, and accidental PvP-stage fields in direct PvE. The branch push should run the mode extraction workflow; record its CI result before treating this hardening as CI-verified. This does not change runtime routing or make CS/Zombie playable in the APK.
