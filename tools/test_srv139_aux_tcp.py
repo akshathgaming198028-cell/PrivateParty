@@ -275,6 +275,28 @@ class AuxiliaryTcpTests(unittest.TestCase):
             finally:
                 self.srv.PROFILE_PATHS = old_paths
 
+    def test_major_login_and_login_data_advertise_only_local_endpoints(self):
+        major = self.srv.lookup_http_response("POST", "/MajorLogin")
+        rewritten_major = self.srv.rewrite_major_login_server_url(major)
+        major_fields = self.srv.parse_proto_fields(rewritten_major)
+        self.assertEqual(
+            next(value for field, wire, value in major_fields
+                 if field == 10 and wire == 2),
+            self.srv.LOCAL_HTTP_SERVER_URL.encode("utf-8"),
+        )
+        self.assertNotIn(b"client.barbosasmobile.com", rewritten_major)
+
+        login_data = self.srv.lookup_http_response("POST", "/GetLoginData")
+        fields = self.srv.parse_proto_fields(login_data)
+        endpoints = {
+            field: value.decode("utf-8")
+            for field, wire, value in fields
+            if field in (14, 32) and wire == 2
+        }
+        self.assertEqual(endpoints[14], self.srv.LOCAL_MAIN_TCP_ENDPOINT)
+        self.assertEqual(endpoints[32], self.srv.LOCAL_AUX_TCP_ENDPOINT)
+        self.assertNotIn(b"129.121.41.138", login_data)
+
     def test_login_data_nickname_rewrite_preserves_other_fields(self):
         captured = b"\x08\x01\x22\x03Old"
         rewritten = self.srv.rewrite_protobuf_string_field(
