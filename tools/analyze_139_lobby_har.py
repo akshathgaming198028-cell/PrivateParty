@@ -56,6 +56,9 @@ def main():
             "path": parsed.path,
             "query_parameter_names": sorted({p.split("=", 1)[0] for p in parsed.query.split("&") if p}),
             "request_header_names": sorted({h.get("name", "").lower() for h in req.get("headers", []) if h.get("name")}),
+            "request_body_size": req.get("bodySize"),
+            "post_data_field_names": sorted(post.keys()) if isinstance(post, dict) else [],
+            "post_data_size": post.get("size") if isinstance(post, dict) else None,
             "request_mime_type": post.get("mimeType") if isinstance(post, dict) else None,
             "request_post_parameter_names": sorted({
                 p.get("name") for p in post.get("params", [])
