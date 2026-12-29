@@ -87,3 +87,10 @@ The same selected avatar/equipment must carry from main menu into PvP waiting is
 - Source commits: 582d09ee235aab129d9858b9522b6d41956ba729, a43b616a7355f62df50467e8ed5c156b9bb1a2f8, d11bb71e1492cb939fa45eb0540e6aba0e2073aa; ledger documentation commit: d35ed6c84c952c7af91256d6840a406fde2cb44c.
 
 This is a storage foundation, not completed client integration: registration route/tags are still provisional, and no cosmetic, pet, weapon, Royale, pass or currency action is yet proven to mutate the store. The automated workflow status for these exact changes was not available through the connector at handoff; do not call tests passing. Read the latest LOCAL_MATCH_PROGRESS.md entry before continuing.
+
+
+## Latest continuation update — 2026-12-30
+
+Latest validated source change before this handoff: protocol regression repair commit b2a420391fda55234b106b3d04421a1abff5d8b7; protocol workflow 52611468378 passed. The incremental candidate build triggered by that commit (52611468250) was still running when checked. The detailed ledger records the result and limitations.
+
+Important current state distinction: srv_139.py has a versioned, atomically-written per-install JSON state scaffold for identity, profile, equipment, inventory, progression and preferences. It migrates legacy nickname/avatar data and preserves those sections when identity changes. This does not yet make in-game customization or progression functional: /GetBackpack, /ChooseLoadout and /SelectProfile still use captured/static responses, and no confirmed client request route mutates the expanded state. Next work should map exact protobuf tags and request routes, then connect validated local mutations and dynamic response encoders. Do not claim account registration is verified: /PlatformRegister remains a provisional route pending device trace.
