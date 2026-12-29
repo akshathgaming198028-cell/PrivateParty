@@ -1553,3 +1553,20 @@ The active reply table has:
 The retained HAR's `GET /GetGachaInfo` response is 60 bytes with five repeated records. Its nested records include field 5 (`not_got_num`) and one record also includes field 8 (`first_draw_reward_num`); the static 50-byte table omits those fields. The 1.39 `GachaInfo` type defines `chest_id`, `lottery_count_weekly`, `exchanged_reward_list`, `next_free_time`, `not_got_num`, one-/ten-draw purchase limits and `first_draw_reward_num`. The static response is a sparse but parseable snapshot, not proof that free-draw timers, purchase limits or results update dynamically.
 
 The Frida probe now records the gacha purchase and exchange arguments, callback error/result presence, result-cache lookup and HTTP command string, without logging request bodies or tokens. The type-layout extractor now includes GachaResultInfo, GachaShowItem, ExchangedAward and special-exchange message models. Incubator/turntable rendering and actual prize-result persistence remain unverified.
+
+
+## 2026-12-30 — Incubator/turntable path identified in the 1.39 client
+
+The exact client metadata contains a dedicated `UIGachaTurntableContent` implementation. Its methods include:
+
+- `OnHatchingDoorClick` at `0x00C32D88`.
+- `OnRareProbabilityClick` at `0x00C32FA0` and `ShowRareProbabilityTips` at `0x00C330A8`.
+- `OnSingleBuy` / `OnMultiBuy` at `0x00C30CE0` / `0x00C30F08`.
+- `OnPurchaseResult` at `0x00C31130`.
+- `ShowDrawResult` at `0x00C315F8`, `Circle(GachaResultInfo)` at `0x00C31340`, and `ShowResultView` at `0x00C32C54`.
+
+The parent `UIGachaController` maps chest IDs to tabs (`ChestID2TabIdx`, `TabIdx2ChestID`), selects tabs (`OnGachaTabClick`) and chooses the content implementation through `GetGachaContent(ELottery.Type)`. This is strong evidence that the incubator/turntable is a first-class local UI flow, not an entirely absent feature.
+
+The Frida probe now logs chest-ID/tab mapping, lottery type, incubator hatching-door clicks, one-/ten-draw button actions, purchase success, draw-result display, turntable result data presence and rare-probability UI. The type-layout workflow also includes `ClientChestType`, `ELottery.Type`, `GachaResultInfo`, `GachaShowItem`, `ExtraRewardDesc` and related special-exchange messages.
+
+Still unknown: which captured `GachaDesc.chest_type` maps to the incubator, whether its tab is hidden by opening/config data, and whether the static `GetGachaDesc`/purchase replies return compatible current prize data. The next trace should correlate the selected chest ID with the HTTP command and purchase result. No actual spin or incubator animation has been device-tested.
