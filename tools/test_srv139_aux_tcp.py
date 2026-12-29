@@ -217,17 +217,24 @@ class AuxiliaryTcpTests(unittest.TestCase):
         )
         self.assertEqual(set(session["pending"]), {4})
 
-    def test_udp_stage_alternates_only_within_pvp_modes(self):
-        self.srv.UDP_HELLO_COUNTS_BY_IP.clear()
+    def test_pvp_stage_waits_for_replay_completion_not_hello_count(self):
+        tracker_type = self.srv.PVP_STAGE_TRACKER.__class__
+        self.srv.PVP_STAGE_TRACKER = tracker_type()
         mode_data = {"flow_type": "pvp_waiting_island"}
+        generation = self.srv.PVP_STAGE_TRACKER.begin_match("127.0.0.1")
         stages = [
             self.srv.next_udp_stage(mode_data, "127.0.0.1")
             for _ in range(6)
         ]
-        self.assertEqual(stages, [
-            "waiting", "battle", "battle", "battle", "battle", "battle"
-        ])
-        self.srv.UDP_HELLO_COUNTS_BY_IP.clear()
+        self.assertEqual(stages, ["waiting"] * 6)
+        self.assertTrue(
+            self.srv.PVP_STAGE_TRACKER.mark_stream_complete(
+                "127.0.0.1", generation, "waiting"
+            )
+        )
+        self.assertEqual(
+            self.srv.next_udp_stage(mode_data, "127.0.0.1"), "battle"
+        )
 
     def test_observed_10702_hello_notify_and_keepalive(self):
         hello = b"\x01\x01" + (553).to_bytes(4, "big") + b"A" * 553
@@ -291,21 +298,31 @@ class AuxiliaryTcpTests(unittest.TestCase):
                 'battle_stream': [(0, b'battle-packet')],
             }
         }
-        self.srv.UDP_HELLO_COUNTS_BY_IP.clear()
+        tracker_type = self.srv.PVP_STAGE_TRACKER.__class__
+        original_tracker = self.srv.PVP_STAGE_TRACKER
+        self.srv.PVP_STAGE_TRACKER = tracker_type()
+        generation = self.srv.PVP_STAGE_TRACKER.begin_match("127.0.0.1")
         try:
             first = self.srv.make_udp_session(('127.0.0.1', 20001), 15)
-            second = self.srv.make_udp_session(('127.0.0.1', 20002), 15)
+            second_before_completion = self.srv.make_udp_session(('127.0.0.1', 20002), 15)
             self.assertEqual(first['stage'], 'waiting')
             self.assertEqual(first['welcome'], b'wait-welcome')
             self.assertEqual(first['stream'], [(0, b'wait-packet')])
             self.assertEqual(first['expected_cmd100_bytes'], 780)
+            self.assertEqual(second_before_completion['stage'], 'waiting')
+            self.assertTrue(
+                self.srv.PVP_STAGE_TRACKER.mark_stream_complete(
+                    "127.0.0.1", generation, "waiting"
+                )
+            )
+            second = self.srv.make_udp_session(('127.0.0.1', 20003), 15)
             self.assertEqual(second['stage'], 'battle')
             self.assertEqual(second['welcome'], b'battle-welcome')
             self.assertEqual(second['stream'], [(0, b'battle-packet')])
             self.assertEqual(second['expected_cmd100_bytes'], 868)
         finally:
             self.srv.MODE_UDP_STREAMS_BY_GAME_MODE = original
-            self.srv.UDP_HELLO_COUNTS_BY_IP.clear()
+            self.srv.PVP_STAGE_TRACKER = original_tracker
 
     def test_mode_udp_sessions_route_zombie_direct_pve_without_waiting_island(self):
         original = self.srv.MODE_UDP_STREAMS_BY_GAME_MODE
