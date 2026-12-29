@@ -104,7 +104,7 @@ def udp_requests(pcap):
 def numeric_tree(data,depth=0):
     if depth>5:return []
     try: fs=fields(data)
-    except Exception as exc:return [{"parse_error":str(exc),"length":len(data),"prefix_hex":data[:16].hex()}]
+    except Exception as exc:return [{"parse_error":str(exc),"length":len(data),"prefix_hex":data[:48].hex()}]
     out=[]
     for num,wire,value in fs:
         if wire==0: out.append({"field":num,"wire":0,"value":value})
