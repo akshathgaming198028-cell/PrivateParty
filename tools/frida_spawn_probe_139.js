@@ -578,6 +578,92 @@ function install() {
         }, function(retval) {
             emit('UILobbyNewController.CheckMapMode.result', 'available=' + retval.toInt32());
         });
+    attach(mod.base, 'UIModelMapOpeningInfo.RequestMapOpeningInfo', 0x00F7A3D0,
+        function(args) {
+            emit('UIModelMapOpeningInfo.RequestMapOpeningInfo', 'requested');
+        });
+    attach(mod.base, 'UIModelMapOpeningInfo.UpdateMapOpeningInfo', 0x00F7A620,
+        function(args) {
+            emit('UIModelMapOpeningInfo.UpdateMapOpeningInfo',
+                'response_is_null=' + args[1].isNull());
+        });
+    attach(mod.base, 'UIModelMapOpeningInfo.IsMapOpening', 0x00F7B82C,
+        function(args) {
+            emit('UIModelMapOpeningInfo.IsMapOpening',
+                'map_id=' + args[1].toUInt32() +
+                ' game_mode=' + args[2].toUInt32() +
+                ' match_mode=' + args[3].toUInt32());
+        }, function(retval) {
+            emit('UIModelMapOpeningInfo.IsMapOpening.result',
+                'open=' + retval.toInt32());
+        });
+    attach(mod.base, 'UIModelMapOpeningInfo.GetMapModeData', 0x00F7CFC8,
+        function(args) {
+            emit('UIModelMapOpeningInfo.GetMapModeData',
+                'match_mode=' + args[1].toUInt32() +
+                ' game_mode=' + args[2].toUInt32() +
+                ' map_mode=' + args[3].toUInt32());
+        }, function(retval) {
+            emit('UIModelMapOpeningInfo.GetMapModeData.result',
+                'data_is_null=' + retval.isNull());
+        });
+    attach(mod.base, 'UIModelMapOpeningInfo.GetOpeningInfo', 0x00F7CE88,
+        function(args) {
+            emit('UIModelMapOpeningInfo.GetOpeningInfo',
+                'map_data_is_null=' + args[1].isNull());
+        }, function(retval) {
+            emit('UIModelMapOpeningInfo.GetOpeningInfo.result',
+                'opening_info_is_null=' + retval.isNull());
+        });
+    attach(mod.base, 'UIModelMapOpeningInfo.IsMapLimitedOpen', 0x00F7CCA8,
+        function(args) {
+            emit('UIModelMapOpeningInfo.IsMapLimitedOpen',
+                'map_data_is_null=' + args[1].isNull());
+        }, function(retval) {
+            emit('UIModelMapOpeningInfo.IsMapLimitedOpen.result',
+                'limited_open=' + retval.toInt32());
+        });
+    attach(mod.base, 'UIModelMapOpeningInfo.IsMapDataAvailable', 0x00F7DB2C,
+        function(args) {
+            emit('UIModelMapOpeningInfo.IsMapDataAvailable',
+                'retry=' + args[1].toInt32());
+        }, function(retval) {
+            emit('UIModelMapOpeningInfo.IsMapDataAvailable.result',
+                'available=' + retval.toInt32());
+        });
+    attach(mod.base, 'UIModelMapOpeningInfo.GetPVEMapModeDataByConfigID', 0x00F7D110,
+        function(args) {
+            emit('UIModelMapOpeningInfo.GetPVEMapModeDataByConfigID',
+                'config_id=' + args[1].toUInt32());
+        }, function(retval) {
+            emit('UIModelMapOpeningInfo.GetPVEMapModeDataByConfigID.result',
+                'data_is_null=' + retval.isNull());
+        });
+    attach(mod.base, 'UIModelMapOpeningInfo.GetPVEMapDifficultyByConfigID', 0x00F7D474,
+        function(args) {
+            emit('UIModelMapOpeningInfo.GetPVEMapDifficultyByConfigID',
+                'config_id=' + args[1].toUInt32());
+        }, function(retval) {
+            emit('UIModelMapOpeningInfo.GetPVEMapDifficultyByConfigID.result',
+                'difficulty=' + retval.toInt32());
+        });
+    attach(mod.base, 'UIModelMapOpeningInfo.CanChangePVEMap', 0x00F7D858,
+        null, function(retval) {
+            emit('UIModelMapOpeningInfo.CanChangePVEMap',
+                'allowed=' + retval.toInt32());
+        });
+    attach(mod.base, 'UIModelMapOpeningInfo.GetMapModeList', 0x00F7A004,
+        null, function(retval) {
+            let count = 'null';
+            try { if (!retval.isNull()) count = retval.add(0x0c).readU32(); } catch (e) {}
+            emit('UIModelMapOpeningInfo.GetMapModeList', 'count=' + count);
+        });
+    attach(mod.base, 'UIModelMapOpeningInfo.GetTotalOpeningInfoList', 0x00F79FFC,
+        null, function(retval) {
+            let count = 'null';
+            try { if (!retval.isNull()) count = retval.add(0x0c).readU32(); } catch (e) {}
+            emit('UIModelMapOpeningInfo.GetTotalOpeningInfoList', 'count=' + count);
+        });
     attach(mod.base, 'UIModelMapOpeningInfo.IsGameModeOpening', 0x00F7BCA8,
         function(args) {
             emit('UIModelMapOpeningInfo.IsGameModeOpening',
