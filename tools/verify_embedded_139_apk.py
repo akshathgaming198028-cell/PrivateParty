@@ -57,9 +57,12 @@ def verify(apk_path: Path) -> dict:
             "loose_assets_python_files": loose,
             "native_abis": native_abis,
             "local_config": {
-                key: config.get(key)
-                for key in ("serverUrl", "CDNAddr", "verAddr", "skipVersionCheck",
-                            "skipResourceDownload", "legacyGuest")
+                "all_keys": sorted(config.keys()),
+                "network_related_fields": {
+                    key: value for key, value in config.items()
+                    if any(token in key.lower() for token in
+                           ("server", "host", "url", "cdn", "addr", "port", "region"))
+                },
             },
         }
 
