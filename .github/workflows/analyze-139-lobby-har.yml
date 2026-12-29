@@ -1,0 +1,40 @@
+name: Inspect retained 1.39 lobby HAR schemas
+
+on:
+  push:
+    branches:
+      - feature/legendary-139-aux-tcp
+    paths:
+      - ".github/workflows/analyze-139-lobby-har.yml"
+      - "tools/analyze_139_lobby_har.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download retained lobby HAR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir -p input build
+          gh release download Research --pattern "Barbosa.Lobby.har" --dir input --repo "$GH_REPO"
+      - name: Summarize request and response schemas safely
+        run: |
+          set -euo pipefail
+          python3 -m py_compile tools/analyze_139_lobby_har.py
+          python3 tools/analyze_139_lobby_har.py --har input/Barbosa.Lobby.har --output build/lobby-har-schema.json
+          cat build/lobby-har-schema.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 139-lobby-har-schema
+          path: build/lobby-har-schema.json
+          if-no-files-found: error
+          retention-days: 30
