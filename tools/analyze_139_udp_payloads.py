@@ -17,9 +17,17 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "docs" / "server"))
 from matchmaking_protocol import parse_fields, parse_matchmaking_success
 
+# Every command observed in the retained 1.39 BR, Clash Squad, and PvE
+# streams is sampled structurally. Payload bytes and token contents are never emitted.
 TARGET_COMMANDS = {
-    101, 104, 105, 110, 111, 117, 118, 130, 135, 170, 278,
-    500, 501, 1000, 1001, 1009, 1010, 1011,
+    2, 3, 100, 101, 102, 103, 104, 105, 106, 107, 108, 110, 111, 112,
+    114, 115, 116, 117, 118, 121, 124, 125, 128, 129, 130, 133, 134,
+    135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 146, 148, 150,
+    152, 155, 156, 157, 158, 162, 163, 164, 165, 168, 170, 180, 189,
+    192, 195, 198, 207, 212, 215, 219, 220, 221, 222, 227, 232, 234,
+    237, 241, 246, 247, 278, 327, 417, 419, 420, 422, 424, 431, 432,
+    435, 448, 449, 455, 456, 457, 500, 501, 533, 583, 658, 1000, 1001,
+    1002, 1003, 1005, 1009, 1010, 1011,
 }
 
 
