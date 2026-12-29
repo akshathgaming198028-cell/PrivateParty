@@ -17,7 +17,7 @@ TARGETS = (
     "CSGetBackpackReq", "CSGetBackpackRes", "BackPackBaseInfo", "BackPackData",
     "CSGetGachaInfoRes", "GachaInfo", "CSGetGachaDescRes", "GachaDesc",
     "GachaResultInfo", "GachaShowItem", "ExchangedAward", "ExtraRewardDesc",
-    "ClientChestType", "ELottery_Type__Enum", "ELottery_ConsumeType__Enum",
+    "ClientChestType", "ELottery", "ELottery_Type__Enum", "ELottery_ConsumeType__Enum",
     "UIModelGacha_GachaDrawType__Enum", "UIModelGacha_ConsumeType__Enum",
     "CSDoGachaSpecialExchangeReq", "CSDoGachaSpecialExchangeRes",
     "CSLotteryExtraRewardReq", "CSExchangeGachaExtraRewardRes",
