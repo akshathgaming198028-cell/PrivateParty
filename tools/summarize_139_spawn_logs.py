@@ -8,7 +8,7 @@ from pathlib import Path
 TERMS = [
     "SetIsInWaitingRoom", "SyncStateWithServer", "UpdateKinematics",
     "ReviveInitMotionState", "WaitingResponseHandler", "PlayerRoundSpawnPoints",
-    "PlayerNetwork", "Spawn", "Revive", "Camera", "camera", "Join",
+    "PlayerNetwork", "PlayerSpawnRegion", "PlayerSpawnPoint", "Spawn", "Revive", "Camera", "camera", "Join",
     "Entity", "cmd=101", "cmd=118", "cmd=130", "cmd=500", "cmd=501",
     "MajorLogin", "GetLoginData", "GuestLogin", "token/inspect",
 ]
@@ -44,6 +44,15 @@ def main():
         report += [f"- {term}: {count}" for term,count in counts.items() if count]
         report += ["","### Matched trace lines"]
         report += [f"- L{n}: {clean(line)}" for n,line in hits[:180]]
+        if path.name in ("SpawnTraceDone.txt", "frida_spawnTrace.txt", "barbosa_out3.txt"):
+            report += ["","### Context windows (up to 8 lines around each hit)"]
+            seen=set()
+            for n,_ in hits[:80]:
+                for index in range(max(1,n-8), min(len(lines),n+8)+1):
+                    if index not in seen:
+                        report.append(f"L{index}: {clean(lines[index-1])}")
+                        seen.add(index)
+                report.append("---")
         if len(hits)>180:
             report.append(f"- ... {len(hits)-180} additional matching lines omitted")
         report.append("")
