@@ -30,6 +30,10 @@ def verify(apk_path: Path) -> dict:
         if missing:
             raise ValueError("APK missing required entries: " + ", ".join(missing))
         config = json.loads(apk.read(CONFIG).decode("utf-8"))
+        if config.get("debugInfoOverride") is not True:
+            raise ValueError("localConfig debugInfoOverride is not enabled")
+        if config.get("debugInfoDisplay") is not True:
+            raise ValueError("localConfig debugInfoDisplay is not enabled")
         with zipfile.ZipFile(io.BytesIO(apk.read(APP_IMY))) as app:
             app_names = set(app.namelist())
             missing_modules = [name for name in REQUIRED if name not in app_names]
@@ -57,6 +61,8 @@ def verify(apk_path: Path) -> dict:
             "loose_assets_python_files": loose,
             "native_abis": native_abis,
             "local_config": {
+                "debugInfoOverride": config.get("debugInfoOverride"),
+                "debugInfoDisplay": config.get("debugInfoDisplay"),
                 "all_keys": sorted(config.keys()),
                 "network_related_fields": {
                     key: value for key, value in config.items()
