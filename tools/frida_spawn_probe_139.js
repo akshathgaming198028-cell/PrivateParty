@@ -621,6 +621,16 @@ function install() {
         }, function(retval) {
             emit('UILobbyNewController.CheckMapMode.result', 'available=' + retval.toInt32());
         });
+    attach(mod.base, 'GameModeSettingManager.GetModeSetting', 0x015FC360,
+        function(args) {
+            emit('GameModeSettingManager.GetModeSetting',
+                'map_id=' + args[1].toUInt32() +
+                ' mode_id=' + args[2].toUInt32() +
+                ' waiting_room=' + args[3].toInt32());
+        }, function(retval) {
+            emit('GameModeSettingManager.GetModeSetting.result',
+                'setting_is_null=' + retval.isNull());
+        });
     attach(mod.base, 'UIModelMapOpeningInfo.RequestMapOpeningInfo', 0x00F7A3D0,
         function(args) {
             emit('UIModelMapOpeningInfo.RequestMapOpeningInfo', 'requested');
