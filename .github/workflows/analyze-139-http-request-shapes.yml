@@ -1,0 +1,45 @@
+name: Analyze 1.39 HTTP login request shapes
+
+on:
+  push:
+    branches:
+      - feature/legendary-139-aux-tcp
+    paths:
+      - ".github/workflows/analyze-139-http-request-shapes.yml"
+      - "tools/analyze_139_http_request_shapes.py"
+      - "tools/analyze_139_http_login.py"
+      - "tools/correlate_139_matchmaking.py"
+      - "docs/server/matchmaking_protocol.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download retained 1.39 captures
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir -p input/research build
+          gh release download Research --pattern "PCAPdroid.zip" --dir input/research --repo "$GH_REPO"
+      - name: Analyze request schemas without exposing values
+        run: |
+          set -euo pipefail
+          python3 -m py_compile tools/analyze_139_http_request_shapes.py
+          python3 tools/analyze_139_http_request_shapes.py \
+            --pcap-zip input/research/PCAPdroid.zip \
+            --output build/http-request-shapes.json
+          cat build/http-request-shapes.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 139-http-request-shapes
+          path: build/http-request-shapes.json
+          if-no-files-found: error
+          retention-days: 30
