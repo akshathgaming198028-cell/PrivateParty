@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import base64
+import json
 import builtins
 import io
 import sys
@@ -157,6 +158,17 @@ class AuxiliaryTcpTests(unittest.TestCase):
             "/sdcard/Android/data/com.dts.freefireth/files/srv139.log",
             self.srv.LOG_PATHS,
         )
+
+    def test_manual_collect_info_reply_is_valid_empty_1_39_message(self):
+        replies = json.loads(
+            (ROOT / "docs/server/replies.json").read_text(encoding="utf-8")
+        )
+        entry = replies["GET /GetManualCollectInfo"]
+        body = base64.b64decode(entry["b64"])
+        self.assertEqual(entry["len"], len(body))
+        # CSGetManualCollectInfoRes contains only repeated uint32 manual_event_ids.
+        # An empty protobuf instance is valid; the former field-15 varint was not.
+        self.assertEqual(body, b"")
 
     def test_version_response_sets_local_version_and_requested_billboard(self):
         import json
