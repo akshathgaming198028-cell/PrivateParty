@@ -283,7 +283,7 @@ function install() {
     attach(mod.base, 'LoginRes.get_region', 0x024CAEB0,
         null, function(retval) {
             let length = 'null';
-            try { if (!retval.isNull()) length = retval.add(0x0c).readU32(); } catch (e) {}
+            try { if (!retval.isNull()) length = retval.add(0x08).readU32(); } catch (e) {}
             emit('LoginRes.get_region', 'string_length=' + length);
         });
     attach(mod.base, 'LoginRes.get_level', 0x024CAED8,
