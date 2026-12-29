@@ -30,6 +30,7 @@ let initPropertiesCalls = 0;
 let waitingRoomStateCalls = 0;
 let kinematicsUpdateCalls = 0;
 let playerCameraFieldState = 'unknown';
+let lastPlayerObject = ptr(0);
 let followCameraGetterCalls = 0;
 
 function emit(name, details) {
@@ -254,9 +255,23 @@ function install() {
                 waitingRoomStateCalls = 0;
                 kinematicsUpdateCalls = 0;
                 playerCameraFieldState = 'unknown';
+                lastPlayerObject = ptr(0);
                 emit('WAITING_ISLAND_SPAWN_WINDOW',
                     'opened_after_match_found duration_ms=50000');
                 setTimeout(function() {
+                    if (!lastPlayerObject.isNull()) {
+                        try {
+                            const mainCamera = lastPlayerObject.add(0x30).readPointer();
+                            const characterController = lastPlayerObject.add(0x68).readPointer();
+                            const followCamera = lastPlayerObject.add(0xD8).readPointer();
+                            playerCameraFieldState =
+                                'main_camera_null=' + mainCamera.isNull() +
+                                ',character_controller_null=' + characterController.isNull() +
+                                ',follow_camera_null=' + followCamera.isNull();
+                        } catch (e) {
+                            playerCameraFieldState = 'read_error_at_verdict';
+                        }
+                    }
                     let result = 'NOT_CALLED';
                     if (playerCreateNonNullReturns > 0) result = 'CREATED';
                     else if (playerCreateCalls > 0) result = 'RETURNED_NULL';
@@ -556,6 +571,7 @@ function install() {
                 playerCreateNullReturns++;
             } else {
                 playerCreateNonNullReturns++;
+                lastPlayerObject = retval;
                 try {
                     const mainCamera = retval.add(0x30).readPointer();
                     const characterController = retval.add(0x68).readPointer();
