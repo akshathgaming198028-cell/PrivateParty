@@ -236,3 +236,20 @@ The previous debug disassembly artifact was invalid for code interpretation beca
 Login handoff review: the current server rewrites /GetLoginData field 32 to 127.0.0.1:10702; captured field 14 is documented as the local 10701 lobby endpoint. But the reported device log stops after /MajorLogin and never reaches /GetLoginData, so the present rewrite is downstream of the observed failure and cannot fix it by itself. Next priority: verify the exact MajorLogin response bytes and trace why the 1.39 client does not issue the next request. The guest-to-lobby flow remains unverified.
 
 Visible debug menu is not enabled yet. No new installable APK or device-verified fix exists. See LOCAL_MATCH_PROGRESS.md → “Follow-up: corrected native disassembly and login handoff review”.
+
+## New login endpoint finding — 2026-12-30
+
+Decoded the captured 1.39 HTTP replies and found that the old server rewrite missed two endpoints:
+- `MajorLoginRes.server_url` (field 10) still pointed to `https://client.barbosasmobile.com`.
+- `GetLoginData` field 14 still pointed to `129.121.41.138:10701`; only field 32 had been rewritten.
+
+Committed a correction:
+- MajorLogin field 10 → `http://127.0.0.1:8088/`
+- GetLoginData field 14 → `127.0.0.1:10701`
+- GetLoginData field 32 → `127.0.0.1:10702`
+
+Commits: server fix `704c435c`; regression test `3ddc558b`. CI run `52634333463` passed all protocol tests. This is a strong candidate explanation for the old no-`/GetLoginData` stall, but not a proven device fix yet.
+
+Candidate build run `52634333476` is underway, currently in the incremental APK patch stage. Do not install until the build completes and nested Chaquopy payload verification succeeds.
+
+Debug menu is still **not enabled**. Corrected analysis artifact `18192336897` resolved method names but standalone disassembly remains unreliable; no debug patch is authorized from those RVAs. Continue by validating native code address mapping / runtime hooks, then trace the actual debug resource and visibility path.
