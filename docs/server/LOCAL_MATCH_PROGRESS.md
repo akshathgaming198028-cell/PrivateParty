@@ -586,3 +586,60 @@ Previously identified 1.39 client-side names remain investigation leads, not con
 - Runtime TCP still replays `CONV[idx]` by per-connection index. Runtime UDP still assigns stage using per-IP HELLO alternation and guesses missing sessions from packet length. These heuristics must be replaced by a session state keyed to the decoded matchmaking result before claiming correct multi-mode behavior.
 - The current embedded APK remains the earlier BR capture-replay candidate. No new APK was built from this correlation work.
 - The mode-routing helper now rejects a 780-byte PvP waiting packet for Zombie; only the observed 868-byte direct-PvE start is accepted.
+
+
+## TCP replay inventory and client-side spawn trace evidence — 2026-12-29
+
+### Existing TCP replay is confirmed BR-only at the match-start slot
+
+The CI inventory of `docs/server/tcp_conv.b64` confirms conversation entry `CONV[16]` contains the exact 105-byte cmd=3 Classic request (nested mode value 1). Its recorded replies include:
+- a short cmd=3 acknowledgement;
+- captured keepalive/heartbeat reply frames;
+- one 777-byte `MatchmakingSussNtf` with mode metadata 1 / 1 / 1;
+- subsequent repeated heartbeat acknowledgements.
+
+The current `srv_139.py::tcp_conn` does not inspect the request body or selected mode. It sends every reply in `CONV[idx]` immediately and increments the fixed conversation index. Therefore a Clash Squad or Zombie request reaching this same slot still receives the BR-only notification replay. It also does not preserve the captured spacing between notification and later heartbeat replies. This is a concrete runtime blocker, not a hypothesis.
+
+The next TCP implementation must select a notification from the decoded request mode (1, 15, or 101), preserve the required reply sequence/timing, and then register the selected mode for the following UDP session. The UDP stage must not be selected by packet size or a global per-IP HELLO toggle.
+
+### Retained Frida traces — what is actually observed
+
+The prior feedback file records that the app reached the main screen after login, showed a match-found response, then returned to the main screen when the waiting lobby was expected. A later attempt showed the matchmaking countdown/cancel UI but no match arrival. The same report records the local TCP responder sending `match-found sent`; the UDP responder output was unchanged. This narrows that historical failure to the post-match-found transition; it does not establish a Guest-login failure.
+
+The retained original-client and Barbosa traces show:
+- `WaitingResponseHandler` constructor and `Init` each execute twice;
+- `PlayerSpawnRegion` constructor executes once;
+- `PlayerSpawnPoint` was hooked but no constructor call was recorded in those traces;
+- the Barbosa trace then records thousands of 1,420-byte decrypted-state sequence updates, including state buffers after `PlayerSpawnRegion` construction.
+
+This suggests the client receives and processes repeated decrypted state data, but the trace does not prove that a local player entity was created, that a spawn point was selected, or that the camera attached. The absence of a `PlayerSpawnPoint` constructor call is a lead only: it could be data-driven or the hook may not cover the actual construction path.
+
+### 1.39 native method addresses resolved
+
+Il2CppInspector successfully processed the Research release's `libil2cpp.v7a.so` and `global-metadata.dat`. It resolves the relevant methods, including:
+- `WaitingResponseHandler::.ctor` — 0x01D875E4; `Init` — 0x01D87690
+- `PlayerSpawnRegion::.ctor` — 0x01EE2014; `OnDrawGizmos` — 0x01EE2070
+- `PlayerSpawnPoint::.ctor` — 0x01EE200C
+- `PlayerRoundSpawnPoints::.ctor` — 0x01EE1F60
+- `PlayerNetwork.SetIsInWaitingRoom` — 0x0094D248
+- `PlayerNetwork.SyncStateWithServer` — 0x0094B954
+- `PlayerNetwork.UpdateKinematics` — 0x00948490
+- `PlayerNetwork.ReviveInitMotionState` — 0x0094AA68
+- `Player.ReviveInitMotionState` — 0x0092B290
+- `Player.CreatePlayer[PlayerNetwork]` — 0x01002B6C
+- `RoomStateNtf::.ctor` — 0x0232DAEC; `RoomPlayerInfo::.ctor` — 0x0232D6F4
+- `TCPClientMessageUtil.UnSerialize[RoomStateNtf]` — 0x00BBEAB0
+
+These are resolved method addresses from the 1.39 metadata, not yet proof that each method ran in the Barbosa session. A follow-up CI mapper is comparing the original Frida stack offsets against all resolved IL2CPP method starts. After that, the next useful runtime trace should hook the methods above in the Barbosa process and record call counts/order plus safe scalar arguments, without dumping account or token data.
+
+### Guest/login interpretation from retained feedback
+
+The old feedback confirms at least one prior run successfully reached the main screen after login. The current capture-based Guest OAuth response advertises 15 days for the access-token expiry and a 30-day refresh window; the embedded responder rolls the returned expiry timestamps forward but replays static token material. This does not yet prove that the current standalone build completes login or that Guest remains valid indefinitely. Login should be judged from the full OAuth → MajorLogin → GetLoginData sequence and the actual UI state, not a single HTTP status.
+
+### Verification status
+
+- Matchmaking decoder + mode-routing regression suite: CI passed on commit `b5ab6864a559823e2b955a281036622cd98331de`.
+- TCP-to-UDP correlation workflow: CI passed on commit `b5ab6864a559823e2b955a281036622cd98331de`; the next run is adding token fingerprints only (no token contents).
+- Spawn trace indexing: CI passed on commit `e347a24256247fd9ad8a09b05035f4ee10274aaf`.
+- IL2CPP method-address inspection: first run completed successfully; the stack-offset mapping extension is still running.
+- No runtime routing change or new APK has been made from these research findings.
