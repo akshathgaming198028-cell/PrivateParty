@@ -38,6 +38,7 @@ TARGETS = (
     "GameOpeningInfoReq", "GameOpeningInfoRes", "GameOpeningInfoDesc", "GameOpeningInfoDescList", "GameModeNameList",
     "MapConfigData", "EMapDifficulty", "MapOpeningInfo", "MapModeData",
     "COWGameBase_GameMode__Enum", "UIModelMapOpeningInfo",
+    "LobbyServiceConnectionHandler", "TCPClientMessageUtil", "GameOpeningInfoReq",
     "UILobbyNewController", "UIModelGroup",
     "CSGetEPInfoRes", "CSGetManualCollectInfoRes", "ManualCollectInfo",
     "InventoryChangeMessage", "Item", "AwardData",
