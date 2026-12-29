@@ -541,6 +541,19 @@ function install() {
             emit('UIModelLogin.RequestServerStatus',
                 'region_is_null=' + args[1].isNull());
         });
+    attach(mod.base, 'UIModelLogin.RequestRegionChoose', 0x00F563BC,
+        function(args) {
+            let regionLength = 'null';
+            try {
+                if (!args[1].isNull()) regionLength = args[1].add(0x08).readU32();
+            } catch (e) {}
+            emit('UIModelLogin.RequestRegionChoose',
+                'region_length=' + regionLength);
+        });
+    attach(mod.base, 'UIModelLogin.RequestGetPlatformProfile', 0x00F56660,
+        function(args) {
+            emit('UIModelLogin.RequestGetPlatformProfile', 'started');
+        });
     attach(mod.base, 'UIModelLogin.RequestLogin', 0x00F54744,
         function(args) {
             emit('UIModelLogin.RequestLogin', 'started');
