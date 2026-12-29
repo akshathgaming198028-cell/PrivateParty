@@ -375,8 +375,7 @@ def main():
                 continue
             reports.append(inspect_capture(wanted, archive.read(member)))
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(reports, indent=2) + "
-")
+    args.output.write_text(json.dumps(reports, indent=2) + "\\n")
     print(json.dumps(reports, indent=2))
 
 
