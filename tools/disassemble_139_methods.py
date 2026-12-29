@@ -101,7 +101,7 @@ def main(lib_path, metadata_path, output_path, xor_key=0x4B):
         offset = address - text_addr
         later = [candidate for candidate in method_addresses if candidate > address]
         end_address = min(later) if later else min(text_end, address + 0x1000)
-        end_address = min(end_address, address + 0x1800)
+        end_address = min(end_address, address + 0x4000)
         chunk = code[offset:offset + max(4, end_address - address)]
         lines.append(f"## {name} @ 0x{address:08X} (next method boundary 0x{end_address:08X})")
         lines.append(f"bytes: {chunk[:64].hex()}")
