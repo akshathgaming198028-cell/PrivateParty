@@ -44,7 +44,10 @@ def main():
                    "### Keyword counts"]
         report += [f"- {term}: {count}" for term,count in counts.items() if count]
         report += ["","### Matched trace lines"]
-        report += [f"- L{n}: {clean(line)}" for n,line in hits[:180]]\n        if path.name == "Feedback.txt":\n            report += ["", "### Full feedback text"]\n            report += [f"L{n}: {clean(line)}" for n,line in enumerate(lines,1)]
+        report += [f"- L{n}: {clean(line)}" for n,line in hits[:180]]
+        if path.name == "Feedback.txt":
+            report += ["", "### Full feedback text"]
+            report += [f"L{n}: {clean(line)}" for n,line in enumerate(lines,1)]
         if path.name in ("SpawnTraceDone.txt", "frida_spawnTrace.txt", "barbosa_out3.txt"):
             report += ["","### Context windows (up to 8 lines around each hit)"]
             seen=set()
