@@ -262,3 +262,8 @@ Debug menu is still **not enabled**. Corrected analysis artifact `18192336897` r
 - Native disassembly is ARM-state, not Thumb. Dual-decode artifact `18192549317` confirmed coherent ARM prologues. Updated method-boundary/ARM-only analysis is being run from commit `d81a748d3d7dbdf1e47631443e5f3bc3651c9fb5`.
 - Debug UI methods are real native functions. `GetResourceID` returns a value through a global object at offset 0xAE4; actual resource ID remains unresolved. `OnUIInit`, `OnDebugInfoClick`, and `UILoginController.InitLoginButtons` need full ARM body and resource/reference analysis before any patch.
 - Do not claim guest login fixed or debug menu enabled. The immediate next evidence gate is a fresh test of the newly built candidate and inspection of the full ARM-state debug methods. No debug patch has been applied.
+
+
+### Debug menu lead: GameConfig gates
+
+New 1.39 metadata evidence identifies `GameConfig.get_ShowDebugInfo` (0x0255C898), `set_ShowDebugInfo` (0x0255C7E4), `get_DisplayDebugInfo` (0x0255CA14, Nullable<bool>), `get_DebugSkipRoomCheck` (0x0255CBF4), and `get_TestChangeClothIngame` (0x025652F8). The 1.39 string table also contains `DebugInfoOn/Off`, `DebugInfoTab`, and `DegbugInfoButton`. These are likely visibility/configuration gates, but their semantics are not yet confirmed. ARM-state analysis and type extraction now target GameConfig and its local-config reader. Do not patch `debugSkipRoomCheck` as if it controls debug-button visibility.
