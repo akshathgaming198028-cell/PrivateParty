@@ -153,6 +153,17 @@ def safe_field_shape(data, depth=0):
         return []
 
 
+def normalized_client_request_shape(frame):
+    """Return request fields while masking the per-session opaque identifier."""
+    parsed = parse_client_match_start(frame)
+    normalized = []
+    for number, wire, value in parsed["nested_fields"]:
+        if number == 6 and wire == 2:
+            value = ("<opaque-session-id>", len(value))
+        normalized.append((number, wire, value))
+    return parsed["mode_value"], tuple(normalized)
+
+
 def notification_static_fingerprint(frame):
     """Hash invariant notification fields while excluding match ID, token and mode tuple."""
     outer = parse_fields(frame[5:])
@@ -275,6 +286,11 @@ def inspect_capture(name, data):
                         "fixture_length_bytes": len(expected_fixture) if expected_fixture is not None else None,
                         "fixture_mismatch_count": len(mismatch_offsets) if expected_fixture is not None and len(frame) == len(expected_fixture) else None,
                         "fixture_mismatch_offsets": mismatch_offsets[:32],
+                        "fixture_match_ignoring_opaque_field6": (
+                            normalized_client_request_shape(frame) ==
+                            normalized_client_request_shape(expected_fixture)
+                            if expected_fixture is not None else None
+                        ),
                     })
                 except ValueError:
                     continue
