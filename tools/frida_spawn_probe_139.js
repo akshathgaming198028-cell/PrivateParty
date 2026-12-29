@@ -62,6 +62,33 @@ function install() {
     console.log('[SPAWN139] module=' + MODULE_NAME +
         ' base=' + mod.base + ' arch=' + Process.arch);
 
+    // Periodic matchmaking status message handler (server cmd=8).
+    attach(mod.base, 'LobbyServiceConnectionHandler.OnMsgMatchMaking',
+        0x01CF7B68, function(args) {
+            emit('OnMsgMatchMaking.status', 'message_ptr=' + args[1]);
+        });
+
+    // Matchmaking UI lifecycle: selection, waiting screen, and end transition.
+    attach(mod.base, 'UIModelMatch.RequestStartMatchMaking', 0x00F84684,
+        function(args) {
+            emit('UIModelMatch.RequestStartMatchMaking',
+                'map=' + args[1].toInt32() +
+                ' game=' + args[2].toInt32() +
+                ' match=' + args[3].toInt32() +
+                ' difficulty=' + args[4].toInt32());
+        });
+    attach(mod.base, 'UIModelMatch.RequestCancelMatchMaking', 0x00F84CE8);
+    attach(mod.base, 'UIFrontEndScene.OnStartMatchMaking', 0x00BEFC48);
+    attach(mod.base, 'UIFrontEndScene.OnEndMatchMaking', 0x00BF0430);
+    attach(mod.base, 'UIMatchMakingWatingController.OnUIInit', 0x014F8A68);
+    attach(mod.base, 'UIMatchMakingWatingController.Update', 0x014F8C68);
+    attach(mod.base, 'UIMatchMakingWatingController.OnBtnCancel', 0x014F8E30);
+    attach(mod.base, 'UIFrontEndScene.IsMatchMakingLoading', 0x00BF21E4,
+        null, function(retval) {
+            emit('UIFrontEndScene.IsMatchMakingLoading',
+                'value=' + retval.toInt32());
+        });
+
     // Match-found notification handler and decoded protobuf accessors.
     attach(mod.base, 'LobbyServiceConnectionHandler.OnMsgMatchMakingSussNtf',
         0x01CF86EC, function(args) {
