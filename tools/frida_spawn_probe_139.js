@@ -907,6 +907,18 @@ function install() {
             emit('PlatformRegisterRes.get_reason', 'string_length=' + length);
         });
     // Gacha tabs and incubator/turntable result flow.
+    attach(mod.base, 'ClientChestType.get_chest_id', 0x025749B4,
+        null, function(retval) {
+            emit('ClientChestType.get_chest_id', 'chest_id=' + retval.toUInt32());
+        });
+    attach(mod.base, 'ClientChestType.get_type', 0x02574C8C,
+        null, function(retval) {
+            emit('ClientChestType.get_type', 'lottery_type=' + retval.toInt32());
+        });
+    attach(mod.base, 'ClientChestType.get_forge_tab_id', 0x02574C9C,
+        null, function(retval) {
+            emit('ClientChestType.get_forge_tab_id', 'tab_id=' + retval.toUInt32());
+        });
     attach(mod.base, 'UIGachaController.ChestID2TabIdx', 0x00C019E8,
         function(args) {
             emit('UIGachaController.ChestID2TabIdx', 'chest_id=' + args[1].toInt32());
