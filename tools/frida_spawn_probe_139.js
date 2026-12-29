@@ -330,14 +330,6 @@ function install() {
                     let remotePlayerObjects = 0;
                     let localityUnknownObjects = 0;
                     let localPlayerCameraReadyObjects = 0;
-                    if (localPlayerAccessorPointer &&
-                            Object.prototype.hasOwnProperty.call(createdPlayerObjects, localPlayerAccessorPointer)) {
-                        localPlayerObjects = Math.max(localPlayerObjects, 1);
-                        const followCameraPointer = followCameraPointerByPlayer[localPlayerAccessorPointer];
-                        if (followCameraPointer && cameraByController[followCameraPointer]) {
-                            localPlayerCameraReadyObjects = Math.max(localPlayerCameraReadyObjects, 1);
-                        }
-                    }
                     Object.keys(createdPlayerObjects).forEach(function(key) {
                         try {
                             const player = createdPlayerObjects[key];
@@ -366,10 +358,21 @@ function install() {
                             }
                         } catch (e) {}
                     });
+                    const localAccessorMatchesFactoryAtVerdict = !!localPlayerAccessorPointer &&
+                        Object.prototype.hasOwnProperty.call(
+                            createdPlayerObjects, localPlayerAccessorPointer
+                        );
+                    if (localAccessorMatchesFactoryAtVerdict) {
+                        localPlayerObjects = Math.max(localPlayerObjects, 1);
+                        const localFollowCamera = followCameraPointerByPlayer[localPlayerAccessorPointer];
+                        if (localFollowCamera && cameraByController[localFollowCamera]) {
+                            localPlayerCameraReadyObjects = Math.max(localPlayerCameraReadyObjects, 1);
+                        }
+                    }
                     let result = 'NO_CREATE_CALL';
                     if (playerCreateCalls > 0 && playerCreateNonNullReturns === 0) {
                         result = 'ONLY_NULL_RETURNS';
-                    } else if (localPlayerObjects > 0) {
+                    } else if (localAccessorMatchesFactoryAtVerdict || localPlayerObjects > 0) {
                         result = 'LOCAL_PLAYER_CREATED';
                     } else if (playerCreateNonNullReturns > 0 &&
                             remotePlayerObjects === Object.keys(createdPlayerObjects).length) {
@@ -411,7 +414,7 @@ function install() {
                         ' static_local_check_false=' + staticLocalPlayerFalseChecks +
                         ' local_accessor_calls=' + localPlayerAccessorCalls +
                         ' local_accessor_nonnull=' + localPlayerAccessorNonNullCalls +
-                        ' local_accessor_matches_factory=' + localPlayerAccessorMatchesFactory +
+                        ' local_accessor_matches_factory=' + localAccessorMatchesFactoryAtVerdict +
                         ' follow_camera_getter_calls=' + followCameraGetterCalls +
                         ' camera_controller_getter_calls=' + cameraControllerGetterCalls +
                         ' camera_controller_setter_calls=' + cameraControllerSetterCalls +
