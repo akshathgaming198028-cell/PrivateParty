@@ -355,6 +355,20 @@ function install() {
         null, function(retval) {
             emit('LoginRes.get_voice_server', 'value=' + retval.toInt32());
         });
+    attach(mod.base, 'LoginRes.get_region_id_mapping', 0x024CAF48,
+        null, function(retval) {
+            let count = 'unknown';
+            try { if (!retval.isNull()) count = retval.add(0x0c).readU32(); } catch (e) {}
+            emit('LoginRes.get_region_id_mapping',
+                'is_null=' + retval.isNull() + ' count=' + count);
+        });
+    attach(mod.base, 'LoginRes.get_ping_addr_list', 0x024CB060,
+        null, function(retval) {
+            let count = 'unknown';
+            try { if (!retval.isNull()) count = retval.add(0x0c).readU32(); } catch (e) {}
+            emit('LoginRes.get_ping_addr_list',
+                'is_null=' + retval.isNull() + ' count=' + count);
+        });
     attach(mod.base, 'LoginRes.get_game_server_node_manager', 0x024CB08C,
         null, function(retval) {
             let count = 'unknown';
