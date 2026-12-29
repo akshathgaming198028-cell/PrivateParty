@@ -181,6 +181,40 @@ class AuxiliaryTcpTests(unittest.TestCase):
             finally:
                 self.srv.PROFILE_PATHS = old_paths
 
+    def test_platform_register_http_route_persists_name_into_next_login_reply(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            old_paths = self.srv.PROFILE_PATHS
+            self.srv.PROFILE_PATHS = [str(Path(tmp) / "profile.json")]
+            try:
+                request = b"\x0a\x08Guest_42" + b"\x28\x07"
+
+                def make_handler(path, body=b""):
+                    handler = object.__new__(self.srv.H)
+                    handler.path = path
+                    handler.command = "POST"
+                    handler.headers = {"Content-Length": str(len(body))}
+                    handler.rfile = io.BytesIO(body)
+                    handler.wfile = io.BytesIO()
+                    handler.send_response = lambda code: setattr(handler, "status", code)
+                    handler.send_header = lambda _key, _value: None
+                    handler.end_headers = lambda: None
+                    handler._reply = types.MethodType(self.srv.H._reply, handler)
+                    return handler
+
+                register = make_handler("/PlatformRegister", request)
+                self.srv.H._handle(register)
+                self.assertEqual(register.status, 200)
+                self.assertEqual(register.wfile.getvalue(), b"\x08\x01")
+
+                login = make_handler("/GetLoginData")
+                self.srv.H._handle(login)
+                expected = self.srv.rewrite_protobuf_string_field(
+                    self.srv.BY_PATH["/GetLoginData"], 4, "Guest_42"
+                )
+                self.assertEqual(login.wfile.getvalue(), expected)
+            finally:
+                self.srv.PROFILE_PATHS = old_paths
+
     def test_login_data_nickname_rewrite_preserves_other_fields(self):
         captured = b"\x08\x01\x22\x03Old"
         rewritten = self.srv.rewrite_protobuf_string_field(
