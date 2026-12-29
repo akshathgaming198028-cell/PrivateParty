@@ -42,7 +42,7 @@ TARGETS = (
     "UILobbyNewController", "UIModelGroup",
     "UIDebugInfoController", "UIDebugLoginController", "UIDebugSettingView",
     "UILoginController", "UILoginViewExt", "DebugInfoUI",
-    "UIDebugSetting", "GameConfig", "GameConfig_LocalConfig",
+    "UIDebugSetting", "GameConfig", "GameConfig_LocalConfig", "LocalConfig",
     "CSGetEPInfoRes", "CSGetManualCollectInfoRes", "ManualCollectInfo",
     "InventoryChangeMessage", "Item", "AwardData",
     "UIModelLogin", "UIModelInventory", "UIModelGacha",
