@@ -54,7 +54,13 @@ def main():
         for k in ("request","request_hex","data","frame"):
             if k in e and isinstance(e[k],str):
                 try:
-                    b=bytes.fromhex(e[k]);row["request"]={"key":k,"bytes":len(b),"prefix_hex":b[:8].hex()}
+                    b=bytes.fromhex(e[k])
+                    info={"key":k,"bytes":len(b),"prefix_hex":b[:8].hex()}
+                    if len(b)>=6:
+                        n=int.from_bytes(b[2:6],"big")
+                        info.update({"cmd":b[0],"region":b[1],"payload_len":n,"complete":len(b)==6+n})
+                        if len(b)==6+n: info["protobuf_shape"]=proto_shape(b[6:])
+                    row["request"]=info
                 except Exception:pass
         rows.append(row)
     a.output.parent.mkdir(parents=True,exist_ok=True);a.output.write_text(json.dumps(rows,indent=2)+"\n");print(json.dumps(rows,indent=2))
