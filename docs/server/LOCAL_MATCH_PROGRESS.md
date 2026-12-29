@@ -2340,3 +2340,6 @@ No spawn code or protocol has been patched yet. Next analysis run adds the exact
 
 
 Correction to the inline-pool fix: enabling Capstone skip-data alone did not resume the long `UISettingController.OnUIInit` method after its embedded literal pool; the report still stopped at 0x019741A8. The next correction is control-flow-aware ARM disassembly: follow direct conditional/unconditional branch targets as separate basic blocks, stop at unconditional branches/returns, and avoid decoding unreachable literal-pool bytes. The new helper is committed at `a25d0b6bd27cc32c11eb8b7490eb796daf78879c`; fresh run 108 will validate it. Do not treat the previous skip-data artifact as complete.
+
+
+Additional narrowing from the first complete `UISettingController.OnTopTabClick` method: it handles the standard settings tab button offsets (including 0x140, 0x144, 0x148, 0x14C, 0x154, and 0x164) but does not read the debug button at 0x15C or DebugInfoTab object at 0x158. Therefore the debug entry is not handled by this generic top-tab method; its open/visibility path must be in `OnUIInit` or a separate event/child-controller binding.
