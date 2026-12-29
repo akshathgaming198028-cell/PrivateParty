@@ -63,8 +63,8 @@ jobs:
           python3 tools/extract_139_udp_stream.py \
             --pcap-zip input/research/PCAPdroid.zip \
             --output build/udp_capture_data.py
-          python3 tools/extract_139_mode_streams.py \\
-            --pcap-zip input/research/PCAPdroid.zip \\
+          python3 tools/extract_139_mode_streams.py \
+            --pcap-zip input/research/PCAPdroid.zip \
             --output build/mode_streams_data.py
           ls -lh build/udp_capture_data.py build/mode_streams_data.py
 
