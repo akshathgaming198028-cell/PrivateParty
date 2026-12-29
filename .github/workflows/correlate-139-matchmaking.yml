@@ -31,7 +31,7 @@ jobs:
       - name: Correlate TCP notification and UDP client tuples
         run: |
           set -euo pipefail
-          python3 -m py_compile tools/extract_139_udp_stream.py tools/correlate_139_matchmaking.py
+          python3 -m py_compile tools/extract_139_udp_stream.py tools/correlate_139_matchmaking.py tools/inventory_139_tcp_replay.py
           python3 tools/correlate_139_matchmaking.py \
             --pcap-zip input/research/PCAPdroid.zip \
             --capture "SENT 1.39 waitin island and modes fix.pcap" \
@@ -39,9 +39,14 @@ jobs:
             --capture "clash squad.pcap" \
             --capture "zbi.pcap" \
             --output build/matchmaking_udp_correlation.json
+          python3 tools/inventory_139_tcp_replay.py \\
+            --input docs/server/tcp_conv.b64 \\
+            --output build/tcp_replay_inventory.json
       - uses: actions/upload-artifact@v4
         with:
           name: 139-matchmaking-udp-correlation
-          path: build/matchmaking_udp_correlation.json
+          path: |
+            build/matchmaking_udp_correlation.json
+            build/tcp_replay_inventory.json
           if-no-files-found: error
           retention-days: 30
