@@ -127,6 +127,7 @@ def rewrite_protobuf_string_field(message, field_number, replacement):
 BY_PATH['/GetLoginData'] = rewrite_protobuf_string_field(
     base64.b64decode(LOGIN_DATA_B64), 32, '127.0.0.1:10702'
 )
+BY_METHOD_PATH[('POST', '/GetLoginData')] = BY_PATH['/GetLoginData']
 
 def rewrite_nested_proto_string(data, old_value, new_value, depth=0):
     """Rewrite an exact nested protobuf string without touching opaque token bytes."""
