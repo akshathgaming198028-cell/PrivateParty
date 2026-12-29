@@ -5,7 +5,7 @@
 # UDP 127.0.0.1:10112: local match hello/heartbeat; encrypted match commands are logged for protocol work.
 # Logging: written to the game's own external folder (no permission needed) and to Download (if allowed).
 # Data comes from replies_data.py, generated at build time.
-import base64, http.server, os, socket, struct, threading, time, traceback, zlib, json
+import base64, builtins, http.server, os, socket, struct, threading, time, traceback, zlib, json
 
 from replies_data import DATA as REPLIES, LOGIN_DATA_B64, TCP_CONV_B64
 
@@ -1034,27 +1034,36 @@ def aux_tcp_serve():
         log('AUX TCP server failed: ' + traceback.format_exc())
 
 
-_START_LOCK = threading.Lock()
-_START_ATTEMPTED = False
-_HTTP_SERVER = None
+_START_REGISTRY_KEY = '_privateparty_srv139_start_registry'
+_START_REGISTRY = getattr(builtins, _START_REGISTRY_KEY, None)
+if not isinstance(_START_REGISTRY, dict) or 'lock' not in _START_REGISTRY:
+    _START_REGISTRY = {
+        'lock': threading.Lock(),
+        'attempted': False,
+        'http_server': None,
+    }
+    setattr(builtins, _START_REGISTRY_KEY, _START_REGISTRY)
+_HTTP_SERVER = _START_REGISTRY.get('http_server')
 
 
 def start(*args, **kwargs):
-    """Start the embedded listeners once per imported module instance."""
-    global _START_ATTEMPTED, _HTTP_SERVER
-    with _START_LOCK:
-        if _START_ATTEMPTED:
-            log('start() ignored: local services already started in this module')
-            return _HTTP_SERVER
-        _START_ATTEMPTED = True
+    """Start listeners once per Python process, even if this module is imported under aliases."""
+    global _HTTP_SERVER
+    with _START_REGISTRY['lock']:
+        if _START_REGISTRY['attempted']:
+            log('start() ignored: process-wide local services already started')
+            return _START_REGISTRY.get('http_server')
+        _START_REGISTRY['attempted'] = True
         log('start() called, args=%d' % len(args))
         try:
             _HTTP_SERVER = http.server.ThreadingHTTPServer(('127.0.0.1', 8088), H)
+            _START_REGISTRY['http_server'] = _HTTP_SERVER
             threading.Thread(target=_HTTP_SERVER.serve_forever, daemon=True).start()
             log('HTTP listening 127.0.0.1:8088')
         except Exception:
             log('HTTP server failed: ' + traceback.format_exc())
             _HTTP_SERVER = None
+            _START_REGISTRY['http_server'] = None
         threading.Thread(target=tcp_serve, daemon=True).start()
         threading.Thread(target=aux_tcp_serve, daemon=True).start()
         threading.Thread(target=udp_serve, daemon=True).start()
