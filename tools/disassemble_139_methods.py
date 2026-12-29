@@ -16,6 +16,8 @@ TARGETS = [
     "MatchmakingSussNtf_get_game_mode",
     "MatchmakingSussNtf_get_match_mode",
     "Player_CreatePlayer_1",
+    "Player_IsLocalPlayer",
+    "Player_IsLocalPlayer_1",
     "PlayerNetwork_SetIsInWaitingRoom",
     "PlayerNetwork_SyncStateWithServer",
     "PlayerNetwork_UpdateKinematics",
