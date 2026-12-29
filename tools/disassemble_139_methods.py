@@ -93,6 +93,12 @@ def main(lib_path, metadata_path, output_path, xor_key=0x4B):
     arm = Cs(CS_ARCH_ARM, CS_MODE_ARM | CS_MODE_LITTLE_ENDIAN)
     thumb.detail = True
     arm.detail = True
+    # ARM code contains inline literal/data pools. Skip invalid 32-bit words
+    # without losing instruction alignment or truncating later basic blocks.
+    def skip_arm_word(_code, _offset, _userdata):
+        return 4
+    arm.skipdata_setup = ("data", skip_arm_word, None)
+    arm.skipdata = True
     lines = [
         "# 1.39 ARM32 ARM-state disassembly and direct-call xrefs",
         f".text: 0x{text_addr:08X}–0x{text_end:08X} ({len(code)} bytes)",
@@ -121,7 +127,7 @@ def main(lib_path, metadata_path, output_path, xor_key=0x4B):
         if ins.mnemonic not in ("bl", "blx") or not ins.operands:
             continue
         operand = ins.operands[0]
-        if operand.type == 2:
+        if ins.id != 0 and operand.type == 2:
             dest = operand.imm & ~1
             if dest in target_by_addr:
                 xrefs[target_by_addr[dest]].append((ins.address, ins.mnemonic, ins.op_str))
