@@ -1312,3 +1312,19 @@ An active-branch Ghidra workflow was added for the exact 1.39 native library and
 ### Pending correction
 
 The invalid `GetManualCollectInfo` response is now fully explained by the 1.39 message definition. The next server change should replace its current field-15 response with a valid field-1 repeated-`uint32` message (or a valid empty instance), with a regression test. The exact captured manual event IDs can be extracted from the retained HAR if a populated initial collection state is preferred.
+
+
+## 2026-12-30 — Critical candidate startup and embedded reply-data fixes
+
+A further build-pipeline audit found two issues that earlier CI did not catch:
+
+1. `srv_139.py` built `BY_PATH` before defining `rewrite_version_response()` and `BILLBOARD_MESSAGE`. The old unit-test fixture supplied an empty `DATA` dictionary, so the response loop never called the missing function and the import-order bug was hidden. The billboard helper is now defined before the response table is constructed. The server regression test now loads the real active-branch `docs/server/replies.json`, so startup exercises the real 41-route table.
+2. The incremental APK updater preserved the base APK's old `replies_data.py` instead of embedding the active branch's `docs/server/replies.json`, `login_data_local.b64` and `tcp_conv.b64`. Changes to the active reply table therefore would not have reached the candidate. Added `--replies-data` to `tools/update_embedded_server.py`; the active candidate workflow now generates the module from current branch files, embeds it, verifies it after repacking and includes it in the workflow artifact. The updater regression test now verifies that the reply-data module is replaced, not merely preserved.
+
+The `GET /GetManualCollectInfo` entry was also corrected from the invalid two-byte field-15 varint to a valid empty protobuf instance. Exact 1.39 metadata shows `CSGetManualCollectInfoRes` contains only repeated `uint32 manual_event_ids` on field 1. An empty instance is schema-valid and represents no manual event IDs yet; it does not grant collection unlocks. The regression test checks this shape.
+
+Validation:
+- Protocol/regression workflow run `52602077994` completed successfully, including real HTTP reply-table import, server tests, updater tests and Frida syntax.
+- New candidate workflow run `52602078058` is building from commit `8a4ca88d178b302d1f9289dd75e238fe44c393b3`; the active replies-data embedding step and final APK artifact are not yet complete at the time of this note.
+
+These fixes improve the reliability of the next candidate but do not validate guest registration, persistent nickname state, profile/inventory mutations or device gameplay.
