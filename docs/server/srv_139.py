@@ -659,7 +659,6 @@ def udp_serve():
         sock.bind(('127.0.0.1', 10112))
         log('UDP match service listening 127.0.0.1:10112')
         sessions = {}
-        hello_counts = {}
         while True:
             data = None
             addr = None
@@ -675,27 +674,34 @@ def udp_serve():
                     packet = parse_udp_packet(data)
                     cmd = packet['cmd']
                     payload = packet['payload']
+                    with PENDING_MATCH_MODE_LOCK:
+                        pending_mode = PENDING_MATCH_MODE_BY_IP.get(addr[0])
+
                     if cmd == 1 and packet['send_option'] == 1:
                         session = sessions.get(addr)
-                        if session is None:
-                            stage = next_udp_stage(hello_counts, addr[0])
-                            welcome = UDP_WAIT_WELCOME if stage == 0 else UDP_BATTLE_WELCOME
-                            session = {
-                                'addr': addr,
-                                'stage': stage,
-                                'welcome': welcome,
-                                'started': False,
-                                'stream_done': False,
-                                'stop': False,
-                                'pending': {},
-                                'lock': threading.Lock(),
-                            }
+                        if session is None or (
+                            pending_mode is not None and
+                            session.get('mode_value') != pending_mode
+                        ) or (session is not None and session.get('stream_done')):
+                            if session is not None:
+                                session['stop'] = True
+                            if pending_mode is None:
+                                log('UDP HELLO from %s:%d without a pending TCP match mode' %
+                                    (addr[0], addr[1]))
+                                continue
+                            session = make_udp_session(addr, pending_mode)
+                            if session is None:
+                                log('UDP HELLO ignored: no embedded streams for mode %s' %
+                                    pending_mode)
+                                continue
                             sessions[addr] = session
                         sock.sendto(UDP_ACK, addr)
                         sock.sendto(session['welcome'], addr)
-                        log('UDP HELLO from %s:%d -> session stage %d' % (
-                            addr[0], addr[1], session['stage']
+                        log('UDP HELLO from %s:%d -> mode=%d flow=%s stage=%s' % (
+                            addr[0], addr[1], session['mode_value'],
+                            session['flow_type'], session['stage']
                         ))
+
                     elif cmd == 2:
                         session = sessions.get(addr)
                         if len(payload) == 6:
@@ -704,34 +710,37 @@ def udp_serve():
                                 log('UDP ACK cleared %d reliable packet(s)' % removed)
                         elif len(payload) == 4:
                             sock.sendto(data, addr)
+
                     elif cmd == 100:
                         session = sessions.get(addr)
-                        if session is None:
-                            stage = 0 if len(data) == 780 else 1
-                            session = {
-                                'addr': addr,
-                                'stage': stage,
-                                'welcome': UDP_WAIT_WELCOME if stage == 0 else UDP_BATTLE_WELCOME,
-                                'started': False,
-                                'stream_done': False,
-                                'stop': False,
-                                'pending': {},
-                                'lock': threading.Lock(),
-                            }
+                        if session is None or (
+                            pending_mode is not None and
+                            session.get('mode_value') != pending_mode
+                        ):
+                            if session is not None:
+                                session['stop'] = True
+                            if pending_mode is None:
+                                log('UDP cmd=100 ignored without a pending TCP match mode')
+                                continue
+                            session = make_udp_session(addr, pending_mode)
+                            if session is None:
+                                log('UDP cmd=100 ignored: no embedded streams for mode %s' %
+                                    pending_mode)
+                                continue
                             sessions[addr] = session
-                        # Never inspect or log authentication material from captured payloads.
-                        log('UDP cmd=100 decrypted_len=%d packet_len=%d' % (
+
+                        log('UDP cmd=100 mode=%d flow=%s stage=%s decrypted_len=%d packet_len=%d' % (
+                            session['mode_value'], session['flow_type'], session['stage'],
                             len(payload), len(data)
                         ))
+                        if len(data) != session['expected_cmd100_bytes']:
+                            log('UDP mode=%d stage=%s packet length differs from capture: expected=%d actual=%d' % (
+                                session['mode_value'], session['stage'],
+                                session['expected_cmd100_bytes'], len(data)
+                            ))
                         if not session['started']:
-                            if len(data) == 780:
-                                stream, label = UDP_WAIT_STREAM, 'waiting-island'
-                            elif len(data) == 868:
-                                stream, label = UDP_BATTLE_STREAM, 'battle'
-                            elif session['stage'] == 0:
-                                stream, label = UDP_WAIT_STREAM, 'waiting-island'
-                            else:
-                                stream, label = UDP_BATTLE_STREAM, 'battle'
+                            stream = session['stream']
+                            label = session['label']
                             if stream:
                                 session['started'] = True
                                 threading.Thread(
@@ -739,9 +748,13 @@ def udp_serve():
                                     args=(sock, addr, session, stream, label),
                                     daemon=True,
                                 ).start()
-                                log('UDP started %s replay: %d packets' % (label, len(stream)))
+                                log('UDP started mode=%d %s replay: %d packets' % (
+                                    session['mode_value'], label, len(stream)
+                                ))
                             else:
-                                log('UDP %s replay data is not embedded' % label)
+                                log('UDP mode=%d %s replay data is not embedded' % (
+                                    session['mode_value'], label
+                                ))
                     else:
                         log('UDP client cmd=%d plaintext_len=%d' % (
                             cmd, len(payload)
