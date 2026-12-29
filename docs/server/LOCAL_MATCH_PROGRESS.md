@@ -953,3 +953,8 @@ A new capture extraction check is being added to compare PvP WAIT_WELCOME_HEX an
 ### Other captured network dependencies classified
 
 The 18080 HTTP traffic is plain GET downloads of promotional UI images (for example pass/news/banner JPG/PNG assets), not the player model or match-state stream. The local config already sets `skipResourceDownload=true` and points CDN URLs at localhost, so these image requests should not be treated as a blocker for spawning. The capture also contains TLS sessions with SNI names including `client.barbosasmobile.com`, `connect.barbosasmobile.com`, `versionscommon.barbosasmobile.com`, `cdn.bsmobile.fun` and an AppsFlyer endpoint; their payloads are encrypted and their gameplay necessity is unproven. A separate older Android logcat records a 30-second timeout to `android.bugly.qq.com:80`, which is consistent with telemetry/reporting and is not evidence of a core login failure.
+
+
+### HTTP MajorLogin versus TCP LoginRes are distinct protocol layers
+
+The exact type metadata confirms two separate protobuf models: `MajorLoginRes` (HTTP `/MajorLogin`, containing account/region/token/TTL/server_url fields) and `LoginReq`/`LoginRes` (the separate login request/profile response types, including device/network fields and a game-server-node-manager list). Do not treat the HTTP guest grant or `MajorLoginRes` as interchangeable with the 8012 `LoginRes` exchange. The Frida probe now records constructor hits for `LoginReq`, `LoginRes`, `MajorLoginRes`, the HTTP `MajorLoginRes.server_url` length/TTL, and sanitized `LoginRes` fields. This will show whether legacy guest login bypasses the 8012 path or still constructs these types.
