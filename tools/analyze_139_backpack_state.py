@@ -51,6 +51,10 @@ def summarize_backpack(body):
         clothes_packed = first_bytes(sf, 3)
         clothes_repeated = values(sf, 3)
         loadouts = [v for f, w, v in sf if f == 4 and w == 2]
+        slots_packed = first_bytes(sf, 7)
+        shows_packed = first_bytes(sf, 9)
+        ranking_packed = first_bytes(sf, 11)
+        emotes = first_bytes(sf, 8)
         selected_summary = {
             "field_numbers": sorted({f for f, _, _ in sf}),
             "clothes_count": len(clothes_repeated) + count_packed_varints(clothes_packed),
@@ -58,6 +62,13 @@ def summarize_backpack(body):
             "loadout_field_numbers": (
                 sorted({f for f, _, _ in parse_fields(loadouts[0])})
                 if loadouts else []
+            ),
+            "slots_count": len(values(sf, 7)) + count_packed_varints(slots_packed),
+            "shows_count": len(values(sf, 9)) + count_packed_varints(shows_packed),
+            "ranking_cards_count": len(values(sf, 11)) + count_packed_varints(ranking_packed),
+            "emotes_field_numbers": (
+                sorted({f for f, _, _ in parse_fields(emotes)})
+                if emotes else []
             ),
         }
     item_types = Counter()
@@ -88,10 +99,21 @@ def summarize_reply(entry):
     body = base64.b64decode(entry.get("b64", ""))
     try:
         fields = parse_fields(body) if body else []
+        nested = {}
+        for number, wire, value in fields:
+            if wire == 2 and isinstance(value, bytes) and value:
+                try:
+                    nested[str(number)] = {
+                        "field_numbers": sorted({f for f, _, _ in parse_fields(value)}),
+                        "wire_types": sorted({w for _, w, _ in parse_fields(value)}),
+                    }
+                except Exception:
+                    nested[str(number)] = {"parse": "failed"}
         return {
             "bytes": len(body),
             "field_numbers": sorted({f for f, _, _ in fields}),
             "wire_types": sorted({w for _, w, _ in fields}),
+            "nested": nested,
         }
     except Exception:
         return {"bytes": len(body), "parse": "failed"}
