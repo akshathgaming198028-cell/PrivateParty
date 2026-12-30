@@ -37,13 +37,17 @@ pyghidra.start()
 
 from ghidra.app.decompiler import DecompInterface
 from ghidra.util.task import ConsoleTaskMonitor
-from java.math import BigInteger
+from java.math import BigInteger\nfrom ghidra.program.model.address import AddressSet
 
 targets = []
 for line in open(targets_path):
     parts = line.split()
-    if len(parts) == 3 and not parts[0].startswith('#') and parts[0] != 'name':
-        targets.append((parts[0], parts[1], int(parts[2], 16)))
+    if not parts or parts[0].startswith('#') or parts[0] == 'name':
+        continue
+    if len(parts) == 4:
+        targets.append((parts[0], parts[1], int(parts[2], 16), int(parts[3], 16)))
+    elif len(parts) == 3:
+        targets.append((parts[0], parts[1], int(parts[2], 16), None))
 
 out = []
 with pyghidra.open_program(str(decrypted_path), project_location=proj_dir,
@@ -53,7 +57,7 @@ with pyghidra.open_program(str(decrypted_path), project_location=proj_dir,
     dec = DecompInterface()
     dec.openProgram(program)
     tmode = program.getProgramContext().getRegister("TMode")
-    for label, name, addr_int in targets:
+    for label, name, addr_int, end_int in targets:
         addr = flat.toAddr(addr_int & ~1)
         out.append("")
         out.append("== %s %s at %s" % (label, name, addr))
@@ -61,18 +65,42 @@ with pyghidra.open_program(str(decrypted_path), project_location=proj_dir,
             # These 1.39 method RVAs are 4-byte aligned ARM-state entries.
             # The native-code disassembler used for this build also decodes ARM mode.
             # Clear stale/conflicting mode context before forcing the known ARM state.
+            range_end = flat.toAddr(end_int) if end_int is not None else addr.add(0x1000)
             try:
-                program.getProgramContext().remove(addr, addr.add(0x1000), tmode)
-                program.getProgramContext().setValue(tmode, addr, addr.add(0x1000), BigInteger.ZERO)
+                program.getProgramContext().remove(addr, range_end, tmode)
+                program.getProgramContext().setValue(tmode, addr, range_end, BigInteger.ZERO)
             except Exception as mode_error:
                 out.append("mode-context reset skipped: %s" % mode_error)
-            flat.disassemble(addr)
+            if end_int is not None:
+                # Force decoding of the requested contiguous ARM method body.
+                for raw_addr in range(addr_int & ~1, end_int, 4):
+                    try:
+                        flat.disassemble(flat.toAddr(raw_addr))
+                    except Exception:
+                        pass
+                # These two Key methods tail-branch to a shared code block at 0x021E8718.
+                if name in ("Key_get_Keys_forced", "Key_cctor_forced"):
+                    for raw_addr in range(0x021E8718, 0x021E87D0, 4):
+                        try:
+                            flat.disassemble(flat.toAddr(raw_addr))
+                        except Exception:
+                            pass
+            else:
+                flat.disassemble(addr)
             f = flat.getFunctionAt(addr)
             if f is None:
                 f = flat.createFunction(addr, name)
             if f is None:
                 out.append("no function at this address")
                 continue
+            if end_int is not None:
+                forced_body = AddressSet(addr, flat.toAddr(end_int - 1))
+                if name in ("Key_get_Keys_forced", "Key_cctor_forced"):
+                    forced_body.add(flat.toAddr(0x021E8718), flat.toAddr(0x021E87D0))
+                try:
+                    f.setBody(forced_body)
+                except Exception as body_error:
+                    out.append("forced body set failed: %s" % body_error)
             body = f.getBody()
             out.append("function body: %s .. %s (%s addresses)" % (body.getMinAddress(), body.getMaxAddress(), body.getNumAddresses()))
             r = dec.decompileFunction(f, 60, mon)
