@@ -914,3 +914,25 @@ No install or on-device test is needed yet. No APK patch, device spoof, PlayerPr
 
 - The separate `Extract 1.39 captured config bundle TextAssets` run #1, ID `52793281712`, has now **FAILED**. No extracted artifact was available or inspected. Do not rerun it; it is outside the safe graphics-gate path.
 - Feature-analysis runs #48 (`52793267934`) and #49 (`52793276841`) are both active in the Il2CppInspector build step; spawn/waiting-room run #183 (`52793276973`) is also active. Poll existing runs; do not start duplicates.
+
+
+## V8.9 encrypted config bundle extracted; Key getter path corrected (2026-12-30)
+
+- Captured config bundle CAB was successfully parsed far enough to extract the raw Unity TextAsset object for asset name `Bundle`. UnityPy's TextAsset type-tree decoding has a Python shutdown/segfault issue on this Unity 5.6.3 capture, but `ObjectReader.get_raw_data()` preserves the serialized bytes and the workflow now validates/uploads them despite the shutdown error.
+- Extracted TextAsset object size: 80,684 bytes. Its serialized name is `Bundle`; the m_Script array length is 80,664 bytes. The 8-byte script header is two little-endian integers: plaintext length `80,653` and ciphertext length `80,656`. Ciphertext length is divisible by DES block size (8). The 80,656-byte ciphertext SHA-256 is `1c3ee42cce0074a8f0ec97dca2d687cbf66d4e3a9917a93f9867cca9942f9e4e1`; complete 80,664-byte script SHA-256 is `08ba1d9a1eb24f6bd35c42130ff36d1254222a2e7ddf61d1abd08d31613c0d4d`. This is now a concrete decryption target, likely the packed config payload containing the CSVs.
+- The outer decryption method reads the two 32-bit header values and decrypts the remaining bytes using `DESCryptoServiceProvider`, `Key.get_Keys`, and `Key.get_InitVectorKeys`. The 80,653/80,656 values are consistent with plaintext length plus 3 bytes of block padding, but that padding interpretation still needs to be verified against successful decryption.
+- Important correction: the earlier raw Capstone range `Key.get_Keys 0x021F2330–0x021F2B50` was too broad and mixed adjacent functions. The real metadata method at `0x021F2330` is a thunk/shared wrapper to code around `0x021F2154`; that short helper calls `0x01D16D7C`. The real `Key.get_InitVectorKeys` getter is `0x021F2280`; `Key..cctor` is `0x021F2B50`. Updated the raw disassembly method boundaries and added `0x01D16D7C` as the shared Key implementation target.
+- The 176-character Base64 string literal (metadata literal index 7284) and the 32-character hash literal (index 16166) are present in metadata, but neither is yet proven to be the DES key or IV. Do not use them as such without tracing the getter/helper.
+- Key cctor GOT indirections are now mapped: `GOT + 0x3BF84 = 0x02D48BF8` and `GOT + 0xA35C = 0x02D16FD0`; these slots point to runtime metadata indirection cells `0x02E1DCEC` and `0x02E1DCF0`, which are dereferenced before use. The inferred file-offset view of those runtime cells is not sufficient to claim their runtime string contents; continue tracing metadata usage/runtime indirection rather than treating nearby printable strings as confirmed key material.
+- Ghidra's previous TMode reset attempt used a non-existent API. Corrected `run_map.py` to use the documented `ProgramContext.remove(start,end,register)` API. The fresh focused resource workflow run #15, ID `52796660212`, is currently decompiling; main graphics workflow run #52, ID `52796660196`, is also in progress.
+- Latest focused raw method workflow run #21, ID `52796042241`, completed successfully. Latest TextAsset extraction workflow run #6, ID `52795811518`, completed successfully; artifact ID `18259832241`.
+
+### Next actions
+
+1. Inspect run #15's Ghidra output for `Key.get_Keys`, `Key.get_Keys_impl`, `0x01D16D7C`, and the Encoding.GetBytes call to establish the exact key/IV construction.
+2. Resolve the runtime metadata indirection cells to their actual string literals/objects; recover the DES key and 8-byte IV from the code, not guesses.
+3. Decrypt the extracted 80,656-byte config ciphertext, verify the 80,653-byte plaintext length/padding, and inventory the packed CSV records.
+4. Find the `CONFIG_DEVICE_SPEC_WHITELIST` row, confirm resource ID/bundle mapping, and match Pad 6's exact device/build identifiers to the row.
+5. Continue the separate graphics capability/UI callback trace from run #52; do not change APK/device settings until the evidence identifies a safe configuration and a test build is ready.
+
+No install or on-device test is needed yet. No APK patch, device spoof, PlayerPrefs edit, or device setting change has been performed.
