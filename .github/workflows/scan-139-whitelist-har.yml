@@ -88,21 +88,39 @@ jobs:
                                "file_names":[str(k) for k in list(files.keys())[:20]] if hasattr(files,"keys") else [],
                                "env_object_count":len(env.objects) if hasattr(env.objects,"__len__") else None,
                                "env_attributes":[k for k in dir(env) if not k.startswith("_")][:60]})
-                  for obj in env.objects:
-                      try:
-                          data=obj.read()
-                          row={"file":p.name,"type":obj.type.name,"path_id":obj.path_id}
-                          if obj.type.name == "TextAsset":
-                              name=str(getattr(data,"m_Name","unnamed"))
-                              script=getattr(data,"m_Script",b"")
-                              if isinstance(script,str): raw=script.encode()
-                              else: raw=bytes(script)
-                              dest=out/(p.stem+"-"+name.replace("/","_")+".txt")
-                              dest.write_bytes(raw)
-                              row.update({"name":name,"size":len(raw),"output":str(dest)})
+                  # Inspect the bundle's immediate directory entries as well as parsed objects.
+                  for outer_name, outer in getattr(env,"files",{}).items():
+                      inner_files=getattr(outer,"files",{})
+                      for inner_name, inner in inner_files.items():
+                          row={"file":p.name,"inner_name":str(inner_name),"inner_type":type(inner).__name__}
+                          if hasattr(inner,"bytes"):
+                              raw_inner=bytes(inner.bytes)
+                              row["inner_size"]=len(raw_inner)
+                              dest=out/(p.stem+"-"+str(inner_name).replace("/","_")+".inner.bin")
+                              dest.write_bytes(raw_inner)
+                              row["inner_output"]=str(dest)
+                              for needle in [b"DeviceSpecWhitelist",b"CONFIG_DEVICE_SPEC_WHITELIST",b"ASUS_Z01QD"]:
+                                  if needle.lower() in raw_inner.lower():
+                                      row.setdefault("string_hits",[]).append(needle.decode())
+                          objects=getattr(inner,"objects",{})
+                          object_iter=objects.values() if hasattr(objects,"values") else objects
+                          for obj in object_iter:
+                              try:
+                                  data=obj.read()
+                                  objrow={"file":p.name,"inner_name":str(inner_name),
+                                          "type":obj.type.name,"path_id":obj.path_id}
+                                  if obj.type.name == "TextAsset":
+                                      name=str(getattr(data,"m_Name","unnamed"))
+                                      script=getattr(data,"m_Script",b"")
+                                      raw=script.encode() if isinstance(script,str) else bytes(script)
+                                      dest=out/(p.stem+"-"+name.replace("/","_")+".txt")
+                                      dest.write_bytes(raw)
+                                      objrow.update({"name":name,"size":len(raw),"output":str(dest)})
+                                  rows.append(objrow)
+                              except Exception as e:
+                                  rows.append({"file":p.name,"inner_name":str(inner_name),
+                                               "path_id":obj.path_id,"read_error":str(e)})
                           rows.append(row)
-                      except Exception as e:
-                          rows.append({"file":p.name,"path_id":obj.path_id,"read_error":str(e)})
               except Exception as e:
                   rows.append({"file":p.name,"bundle_error":str(e)})
           (out/"unity-bundle-objects.json").write_text(json.dumps(rows,indent=2))
@@ -134,6 +152,7 @@ jobs:
             build/server-zip-config-inventory.json
             build/*-body.bin
             build/*-body-*.txt
+            build/*.inner.bin
             build/unity-bundle-objects.json
           if-no-files-found: error
           retention-days: 30
