@@ -1,5 +1,3 @@
-//go:build ignore
-
 // Recover Go function names from a stripped ELF using the current Go runtime's
 // pclntab reader. This avoids relying on the removed ELF .symtab section.
 package main
