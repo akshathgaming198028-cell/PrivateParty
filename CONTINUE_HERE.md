@@ -1024,3 +1024,7 @@ Updated answer status:
 - The `UISettingController_OnQualityChange` Off=1 path is a quality-change handler, not a startup default path.
 
 The tracer now counts B and BL branches and includes UI toggle methods. No APK modification or device test. Next: inspect the actual UI prefab serialized `startsActive` values and callback registration, if the relevant unprotected asset is available; otherwise retain the conditional conclusion.
+
+
+- The focused tracer `tools/trace_139_fps_callers.py` now counts ARM B and BL immediate branches; indirect/Thumb calls remain outside scope.
+- Research release inventory has no standalone Unity prefab/scene/asset-bundle file, so serialized `UIToggle.startsActive` values are not yet available. Preserve the conditional conclusion about whether UI init emits a callback.
