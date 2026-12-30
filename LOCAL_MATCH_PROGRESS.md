@@ -881,3 +881,14 @@ Run #42 artifact metadata confirms exact boundaries:
 3. If not present, locate the matching CDN/local-server resource for the exact APK version and verify its version/hash before parsing rows.
 4. Resolve the second static byte at GameFacade offset `0x79` and the ASUS comparison helper semantics.
 5. Only after recovering the Pad 6 row, determine its UI/default-high-FPS flags and supported graphics tier. Keep stable 60 FPS as the goal; do not infer 90 FPS from the ROG branch.
+
+
+## V8.5 ROG model predicate and bundle extraction status (2026-12-30)
+
+- Resolved the startup helper at `0x01C611A0` from exact 1.39 metadata: it is `System.String.Contains(String)`. The receiver is the return from `SystemInfo.get_deviceModel` at `0x02314950`; the argument is the literal `ASUS_Z01QD`. Therefore the traced startup branch is explicitly `SystemInfo.deviceModel.Contains("ASUS_Z01QD")`, not a generic ASUS check.
+- When that predicate returns true, `COWGameEntry.Awake` writes `GameFacade.IsROGPhone = true` (static offset `0x78`) and `GameFacade.EnableDTS = true` (offset `0x79`). The second field is now identified; it is not another FPS flag.
+- `GameFacade.SetFrameRate(60)` checks `IsROGPhone`: false preserves 60; true upgrades to 90. The traced Pad 6 path does not satisfy the ASUS_Z01QD model predicate, so this particular 90-FPS upgrade branch is not available to it. This does not yet establish the Pad 6 whitelist row or all possible frame-rate paths.
+- Captured HAR `fileinfo` manifest lists `config/bundle` (82,721 bytes unpacked) as a separate UnityFS bundle alongside `config/resconf`. The exact APK's `resconf` maps `CONFIG_DEVICE_SPEC_WHITELIST` to `Config/DeviceSpecWhitelist`; the generic `config/bundle` is now the main candidate for containing the serialized config table.
+- UnityPy's top-level bundle parsing crashed the Actions runner (exit code 139), so the current workflow removes that parser path and manually unpacks UnityFS block/directory metadata, extracts the CAB member, and scans printable strings. New run #17, ID `52785131432`, is queued; do not duplicate it.
+- Earlier runs #14 and #15 failed during the UnityPy inspection step; these were tool/parser crashes, not APK or source-build failures. Run #17 uses the manual extraction path.
+- No install or on-device test is needed yet. Continue static analysis; ask for testing only when a concrete test build and precise procedure are ready.
