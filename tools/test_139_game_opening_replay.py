@@ -20,7 +20,7 @@ class GameOpeningModeLabelTests(unittest.TestCase):
         for entry in conversations:
             for reply_hex in entry.get("replies", []):
                 frame = bytes.fromhex(reply_hex)
-                if len(frame) < 5 or frame[:2] != b"\\x03\\x00":
+                if len(frame) < 5 or frame[:2] != b"\x03\x00":
                     continue
                 body_size = int.from_bytes(frame[2:5], "big")
                 if body_size != len(frame) - 5:
