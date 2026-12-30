@@ -312,3 +312,40 @@ Do not implement a registration handler/alias until the exact request path and r
 - No registration handler, route alias, response, or graphics code was changed.
 - Purchase/account/economy work remains deferred.
 - Task status: first-login 404 path is device-confirmed; registration is still broken and under investigation; request/response field numbers are now code-confirmed.
+
+
+## Latest checkpoint — High FPS investigation (2026-12-30)
+
+Branch HEAD before this checkpoint: `98adee9cdeb802c5275f1c17703ab615733ef2da`.
+
+The user requested continued analysis to expose and enable High FPS on the Xiaomi Pad 6. Do not start an APK build, apply a native patch, alter device identity, or change graphics settings without explicit approval. Research-only commits and analysis workflows are permitted.
+
+Verified current repository state:
+- Previous APK candidate workflow run #178, ID `52742823121`, completed successfully from source commit `39c4662166262f12e355a2364dd79c24f81654c5`.
+- Its artifact is `legendary-barbosa-139-match-replay-candidate`, artifact ID `18236768340`, archive SHA-256 `ae4278519027ddefd8d1d6ba285bd9cc360cb658b4d7319d7fb8cdf3dd1e141e`. This is not a graphics-patched build.
+- Analysis workflow run #22, ID `52763900320`, completed successfully from commit `0adc85dd4cd3906184d0a3a2f90a971a962d2b22`; artifact ID `18246941170`, archive SHA-256 `71be5217b10b2a66ec8c3e4102a6bd2a7af60ca779ab7d74b5803390b484b106`.
+- Analysis workflow run #23, ID `52764670161`, is running from commit `98adee9cdeb802c5275f1c17703ab615733ef2da`. It expands ARM disassembly targets to include High FPS preference setter, quality setters/getters, UI toggle wiring, and frame-rate application. Check its final status and artifact before continuing.
+- No graphics APK build or patch has been started by this investigation.
+
+Confirmed High FPS logic from the exact 1.39 ARM disassembly:
+- `GameSettingData.ShowHighFrameOption()` at RVA `0x0126F3F8` controls whether the High FPS row is visible. It returns false if the DevSpec whitelist manager/matching row is absent, or if the selected row's `bShowHighFramerateUI` at offset `0x28` is false. It does not consult the HighFPS PlayerPrefs key.
+- `GameSettingData.HasHighFPSSetting()` at `0x0126F268` calls `PlayerPrefsUtil.HasKey("HighFPS", global=false)`; it checks preference existence, not device capability.
+- `GameSettingData.GetHighFPSSetting()` at `0x0126F328` calls `PlayerPrefsUtil.GetInt("HighFPS", defaultValue=1, global=false)`. Enum values are `EHighFPS.On=0`, `Off=1`; missing key defaults Off.
+- `GameSettingData.IsHighFramerate()` at `0x0126F0AC` has two branches:
+  1. If HighFPS key exists, `GetQuality(true)` must equal `3` (enum `Ultra=3`) and `GetHighFPSSetting()` must equal `On=0`.
+  2. If the key does not exist, it returns the matched whitelist row's `bEnableHighFramerateDefault` at offset `0x29`.
+- User-observed Graphics UI on Pad 6 shows Ultra selected but High FPS row absent. Therefore UI visibility is blocked by the whitelist row/match, not by a missing HighFPS preference key. The selected Ultra label is consistent with the required internal quality enum 3, but a runtime enum read has not been captured.
+- A forced-true return from ShowHighFrameOption would expose the row only; it does not itself create/set the HighFPS preference or prove the actual frame-rate application path.
+- Whitelist row fields: model, OS, CPU, GPU, RAM range, quality/graphic level, `bShowHighFramerateUI`, `bEnableHighFramerateDefault`, `bEnableRTShadow`, `bEnableHDGraphics`. OnInit loads rows through ConfigDataManager.LoadCSVNoCache and selects a scored row using device model, processor type, graphics device name and system memory. The actual table rows are not present in repository source/artifacts currently inspected.
+- Candidate 2019 flagship model strings `ASUS_I001D` and `SM-G975F` are not present in the available metadata/disassembly. Neither is confirmed whitelisted; do not recommend spoofing either until the actual table rows or live match result are known.
+
+Run #22 added exact analysis targets for:
+`GameSettingData_SetHighFPSSetting`, `GetQuality`, `SetQuality`, `GetGraphicQuality`, `GameFacade.SetFrameRate`, `UISettingController.OnUIInit`, `UISettingToggleGroup` callbacks, and `GraphicQualityConfigData` loading. Ghidra's pseudocode for several of these was unreliable (bad-instruction/context warnings), so prefer the exact Capstone ARM instruction listing in the next analysis artifact over those pseudocode fragments.
+
+Next action:
+1. Finish and inspect run #23's `139-login-graphics-disassembly.txt` for SetHighFPSSetting, SetQuality/GetQuality, GameFacade.SetFrameRate, and UISettingController/toggle callback instructions.
+2. Establish the caller path that applies the frame rate and determine the actual FPS value for HighFPS=On.
+3. Determine the whitelist CSV ResourceID and obtain the actual data rows if possible. Only then assess Pad 6 match and 2019 flagship spoof candidates.
+4. If whitelist data cannot be recovered, prepare a minimal, isolated ShowHighFrameOption visibility patch plus a separate preference-setting strategy for user review. Do not apply or build until the user explicitly authorizes it.
+
+Continuity: read this file and `LOCAL_MATCH_PROGRESS.md` from the latest branch HEAD on every new chat, then verify latest commits and Actions runs. This repository checkpoint can recover recorded state, but not unrecorded runtime/device observations.
