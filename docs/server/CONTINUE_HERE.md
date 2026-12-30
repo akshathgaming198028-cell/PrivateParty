@@ -695,3 +695,18 @@ Important: this is not yet device-verified. OAuth grant/inspect are absent from 
 ## V18 continuation pointer — current next checks (2026-12-30)
 
 Current branch HEAD at this checkpoint: `b4544c35dab29cf0a8f80b71117f173765ecab78`. Latest complete sanitized APK is still run #169 / artifact 18209691818. Protocol CI #526 passed on the previous docs-only checkpoint; run #528 is queued for the added mismatched-open_id PlatformRegister rejection test. Native metadata/string scan workflow #147 is in progress and should clarify login/account class names and whether `/PlatformRegister` appears as a literal. Continue from these runs; do not rebuild unless runtime source changes. Do not use candidate #155; it predates fixture sanitization.
+
+
+### HighFPS three-key SharedPreferences test candidate (2026-12-31)
+
+User approved the pragmatic three-key test instead of waiting for the static UserKey source mapping. In `docs/server/srv_139.py`, added a narrowly scoped probe that writes Int32 `0` under:
+
+- `HighFPS`
+- `<uid>HighFPS` (UID from the local guest account used by MajorLogin)
+- `<open_id>HighFPS`
+
+The probe uses the Unity Android PlayerPrefs SharedPreferences file: `<package>.v2.playerprefs` (for this app, `com.dts.freefireth.v2.playerprefs`), mode PRIVATE, and logs stage, file, exact key, write value, readback, and commit result. This storage path is supported by Unity's official PlayerPrefs documentation: Android uses `/data/data/pkg-name/shared_prefs/pkg-name.v2.playerprefs.xml` and SharedPreferences API. At boot, if the persisted guest account already exists, all three candidates are written; on a first-ever boot before guest identity exists, only bare `HighFPS` can be written then, and UID/OpenID candidates are written on each successful HTTP MajorLogin. A 404 first-login/name-creation response is not treated as successful MajorLogin.
+
+Added a fake-SharedPreferences regression test in `tools/test_srv139_aux_tcp.py`; it verifies the exact three keys, Int32 value 0, Unity preference filename, and readback logs. The existing protocol test workflow run #543 (ID 52859235212) passed; its AuxiliaryTcpTests suite ran 44 tests including the new HighFPS probe test. The build workflow was triggered by the server change as run #32 (ID 52859202594), source commit `b3697b401db2e08541df51fb5c1136323c1aa179`; at checkpoint time it was still in progress at manifest rebuild. No artifact SHA-256 is available until the signed APK artifact is uploaded and downloaded for hashing.
+
+No FPS overlay was added. No unrelated server, login, mode, or graphics logic was intentionally changed. The static UserKey UID/OpenID question remains unresolved; this build is a controlled black-box preference-key experiment, not a claim that any candidate is the true key. Next: wait for run #32, verify artifact upload/signature, download the APK artifact, compute SHA-256, and report it. Then the user tests feel on device and identifies which candidate works, if any.
