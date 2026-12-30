@@ -958,3 +958,27 @@ No install or on-device test is needed yet. No APK patch, device spoof, PlayerPr
 4. Verify the Pad 6 match and graphics gate only after the actual CSV and device/build fields are known. Continue the separate 1.39 graphics capability analysis; stable 60 FPS remains the target.
 
 No install or on-device test is needed yet. No APK patch, device spoof, PlayerPrefs edit, or device setting change has been performed.
+
+
+## V9.2 IsROGPhone reader cross-check and bundle extraction status — 2026-12-31
+
+### IsROGPhone read references (disassembly cross-check)
+
+- The method-aware GameFacade type-info xref analysis identifies two managed methods that read GameFacade.IsROGPhone from the same GameFacade static-fields block at offset 0x78:
+  - GameFacade.SetFrameRate(int) at RVA 0x015FA1AC: reads the flag to decide whether a requested 60 is preserved as 60 or upgraded to 90, then calls Unity Application.set_targetFrameRate.
+  - VibrateManager.isAsusRogPhone() at RVA 0x01A58034: reads and returns the same static boolean. This is a getter; no evidence connects its return value to High-FPS UI visibility, shadow visibility, or the whitelist default field.
+- No evidence from these references shows IsROGPhone feeding GameSettingData.ShowHighFrameOption (0x0126F3F8), ShowShadowOption (0x0126F4EC), or IsHighFramerate (0x0126F0AC). Those methods use the selected whitelist row and/or their own PlayerPrefs/quality logic as recorded above. The ROG flag is a separate frame-rate upgrade gate.
+- The only model literal in this build's string table relevant to the ASUS branch is ASUS_Z01QD. ASUS_I001D and SM-G975F are absent. The traced startup predicate is SystemInfo.get_deviceModel().Contains("ASUS_Z01QD"); when true, COWGameEntry.Awake sets GameFacade.IsROGPhone=1 at 0x01E3D790 and GameFacade.EnableDTS=1 at static offset 0x79 (0x01E3D7A0).
+- Keep this as a static disassembly result. It does not establish a Pad 6 whitelist match or runtime FPS result.
+
+### Latest focused workflow checks
+
+- Key metadata workflow run #9: ID 52794034437, success; artifact ID 18259177543, SHA-256 c20071edffdd4486033093fc14fc56d181affad16ea5550b562b447db792d0e8. The job downloaded exact global-metadata.dat (SHA-256 2ebe1be70c2fdd452001dc189197eb896d4c23696062b6bc11e63de8e0153385) and emitted its report artifact. The report has not been independently inspected; do not treat it as new confirmed key/IV evidence.
+- Captured config TextAsset workflow run #3: ID 52794191398, failed with exit 139 / segmentation fault inside UnityPy after it resolved the container key assets/resources/config/bundle.bytes. This is a parser/runtime crash, not evidence that the bundle lacks TextAssets. No artifact was uploaded. Do not repeat the broad UnityPy TextAsset conversion path; use a narrowly scoped raw-object inspection only if it remains necessary and within the non-sensitive structural-analysis scope.
+- The V9 scope restriction remains in force: do not recover the DES key/IV, decrypt protected config payloads, or dump proprietary whitelist rows. Continue with non-sensitive structure and ordinary application behavior only.
+
+### Next actions
+
+1. Continue tracing the safe graphics path: callers of GameFacade.SetFrameRate, UI callbacks, and the separate ShowHighFrameOption, ShowShadowOption, and IsHighFramerate gates.
+2. Do not infer any of those three settings from IsROGPhone; the disassembly separates them.
+3. Keep stable 60 FPS/frame pacing as the target; do not spoof model identifiers or patch static flags. No APK modification or device test has been performed.
