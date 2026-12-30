@@ -433,3 +433,16 @@ Next targeted step: extract the native match-server from the Smokey APK and use 
 ## Cross-version cmd=101 bot-spawn lead — hypothesis only — 2026-12-30
 
 The Smokey native match-server string scan surfaced `cmd=101 BOT ...` and `MATCH_BOT` entity-spawn/fallback messages. Separately, the 1.39 decrypted BR waiting capture contains 50 cmd=101 records (and the Clash Squad waiting capture contains 6), with large payloads around 560–586 bytes. This is an interesting possible cross-version match: cmd 101 may carry player/bot entity records in both clients. It is **not confirmed** that the 1.39 cmd=101 handler has the same schema or semantics as Smokey 1.70. The next comparison will use Smokey's `cmd_map.json`/`udp_cmds.txt`, the 1.39 runtime `NetworkMessageDispatcher` registration trace, and the exact 1.39 payload handler. No command payload is copied between versions until the schema is proven.
+
+
+## 1.39 OwnerMessage wire schema decoded — 2026-12-30
+
+The new disassembly artifact `18199259683` resolves the Owner message body exactly at the field level:
+
+- `OwnerMessage.Deserialize` (`0x00F3616C`) reads two `NetworkReader.ReadPackedUInt32` values in order.
+- The first is stored as `netId` at message-object offset `0x08` (`NetworkInstanceId`).
+- The second is stored as a 16-bit `playerControllerId` at message-object offset `0x0C`.
+- `OwnerMessage.Serialize` (`0x00F361AC`) writes those same two values in the same order through `NetworkWriter.WritePackedUInt32`.
+- The system message ID is `4` (`Owner`), registered by `ClientScene.RegisterSystemHandlers`.
+
+Therefore the logical Owner(4) payload is **packedUInt32(netId) followed by packedUInt32(playerControllerId)**. The exact packed integer byte encoding is the next tiny disassembly target (`ReadPackedUInt32` / `WritePackedUInt32`), and the runtime Frida probe now logs the parsed netId/controller pair without exposing raw buffers. `ObjectSpawnMessage.Deserialize` also confirms its first field is a packed netId at object offset `0x08`; the remaining spawn fields are still being mapped. This is a real protocol milestone, but no match reply bytes are invented without the actual runtime netId/controller values and packed encoding.
