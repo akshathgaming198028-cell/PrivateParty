@@ -103,3 +103,25 @@ Raw srv139.log was described in the user's feedback but was not present as an ac
 6. Capture Pad 6 graphics-gate return values before deciding whether only UI visibility or device capability needs adjustment.
 
 Run #174 remains the latest successful APK build. This device feedback is the first successful Guest → main-screen result, but it does not pass first-install name creation, fully offline, persistent progression, local-player spawn, or playable-mode acceptance.
+
+
+## Login/graphics static-analysis investigation — in progress (2026-12-30)
+
+The user approved the investigation order: (1) identify the exact login-result field/value/bytes for PropID_LoginRetNewUser without patching; (2) test only the RequestServerStatus stub and report offline behavior/native connection evidence; (3) report HasHighFPSSetting, ShowShadowOption and IsHighFramerate return values and their device-check dependencies. Purchase/account changes are explicitly deferred until these three gates are answered. Do not produce a normal feature APK or combine unrelated changes before then.
+
+Added exact 1.39 method targets in docs/ghidra/139_feature_targets.txt for UIModelLogin_RequestServerStatus and GameSettingData_ShowHighFrameOption, HasHighFPSSetting, ShowShadowOption, IsHighFramerate, IsHDGraphics, GetGraphicQuality, SetQuality and GameFacade_SetFrameRate. Existing login targets include RequestLogin, CreateLoginReqInfoData, ProcessSuccessfulLogin, RequestPlatformRegister, RequestPlatformRegister_callback and both after-register callbacks.
+
+Ghidra analysis exposed two tooling issues and fixes:
+- The Research ARMv7 libil2cpp .text is XOR-encoded with 0x4B. docs/ghidra/run_map.py now creates a decrypted temporary ELF copy before Ghidra loads it; original input is not modified.
+- The exact method RVAs are ARM-state entries, not Thumb. run_map.py now sets TMode=0 for these 4-byte-aligned targets.
+- The analysis workflow previously tried to read build/metadata.json and build/types.cs without generating them. The workflow now downloads global-metadata.dat and runs Il2CppInspector first, then publishes the login method/type inventory with the Ghidra output.
+
+Current Ghidra workflow run #9: ID 52718488751, branch feature/legendary-139-aux-tcp, head commit 0ff09a958a8efbd0aedafe869fc87f3e6cedbb33; in progress at last check. Runs #7/#8 failed because metadata generation was absent; #6 completed but its pseudocode was not reliable (wrong execution mode). Do not use #4/#6 pseudocode to assert a wire field or return values. Re-evaluate from run #9 only after checking generated metadata and decomp output.
+
+Step 1 remains unresolved: PropID_LoginRetNewUser=4 is a client property/result enum candidate, not yet a confirmed protobuf field number/tag or response byte. needs_nickname is only server-side logging. Do not guess a field or patch. Need correlate generated login response type/ProtoMember metadata with the exact login callback branch.
+
+Step 2 remains untested on device. tools/patches/barbosa_skip_serverstatus.json contains only a void stub at RVA 0xF53BE4, but its current source_asset is OG.Reference.apk, not the integrated run #174 candidate. A valid one-variable test must apply only this stub to the run #174 integrated base, preserving the localhost redirect and embedded server; testing the original OG.Reference.apk would not isolate the #174 offline error. No test APK has been built or proposed. User/device report and native logcat/Frida trace are still required to say whether the error remains or a connection attempt occurs.
+
+Step 3 return values cannot be inferred from static source alone. Exact per-device results for HasHighFPSSetting, ShowShadowOption and IsHighFramerate require a runtime trace on the Xiaomi Pad 6. Static analysis may identify their call chain and device-capability predicates once run #9 output is valid. Mark any unavailable value as requiring device trace; do not invent true/false results.
+
+Run #174 remains the latest successful APK build. No APK build was started by this investigation. Purchase, wallet, attendance, gacha and other account-state implementation remains deferred.
