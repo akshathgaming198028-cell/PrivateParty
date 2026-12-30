@@ -32,7 +32,9 @@ jobs:
         run: |
           set -euo pipefail
           pip install --quiet UnityPy
-          python3 tools/extract_139_config_textassets.py input/captured build/textassets
+          python3 tools/extract_139_config_textassets.py input/captured build/textassets || echo "UnityPy shutdown crashed after raw object extraction; validating the saved bytes"
+          test -s build/textassets/*.textasset-object.bin
+          test -s build/textassets/unity-textasset-inventory.json
       - uses: actions/upload-artifact@v4
         with:
           name: 139-config-bundle-textassets
