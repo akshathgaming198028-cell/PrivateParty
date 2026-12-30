@@ -32,7 +32,7 @@ APP_IMY = "assets/chaquopy/app.imy"
 LOCAL_CONFIG = "assets/localConfig.json"
 
 
-def main(base_path, hybrid_path, srv_path, config_path, out_path, replies_path):
+def main(base_path, hybrid_path, srv_path, config_path, out_path, replies_path, *runtime_module_paths):
     base = zipfile.ZipFile(base_path)
     hyb = zipfile.ZipFile(hybrid_path)
     names = set(base.namelist())
@@ -48,6 +48,23 @@ def main(base_path, hybrid_path, srv_path, config_path, out_path, replies_path):
         z.write(srv_path, "alpha_srv.py")
         z.write(replies_path, "replies_data.py")
         z.write("docs/server/guest_accounts.py", "guest_accounts.py")
+        allowed_modules = {
+            "mode_streams_data.py",
+            "udp_capture_data.py",
+            "mode_tcp_schedule_data.py",
+        }
+        included = set()
+        for module_path in runtime_module_paths:
+            module_name = module_path.rsplit("/", 1)[-1]
+            if module_name not in allowed_modules:
+                raise ValueError("unexpected runtime module: " + module_name)
+            if module_name in included:
+                raise ValueError("duplicate runtime module: " + module_name)
+            z.write(module_path, module_name)
+            included.add(module_name)
+        if runtime_module_paths and included != allowed_modules:
+            raise ValueError("runtime data module set incomplete: " +
+                             ", ".join(sorted(allowed_modules - included)))
 
     out = zipfile.ZipFile(out_path, "w", zipfile.ZIP_DEFLATED)
     for info in base.infolist():
@@ -79,4 +96,4 @@ def main(base_path, hybrid_path, srv_path, config_path, out_path, replies_path):
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:7])
+    main(*sys.argv[1:])
