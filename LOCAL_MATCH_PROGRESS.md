@@ -1258,3 +1258,15 @@ UIModelLogin_ProcessSuccessfulLogin (0x00F5AB64) is a large login handler and ca
 Per latest user instruction, drop the FPS overlay from the planned test. The test candidate is now only: at server start write integer 0 under the verified effective HighFPS key, log exact key and written/read-back values, and change nothing else. Do not build until UserKey source and runtime key value are confirmed.
 
 Current branch HEAD: 7cc45a2884cd0f28d90b47329a819afae38ae7fe. Run #13 is analysis-only and will attempt to resolve the static source field address; no APK modifications or build.
+
+### Run #13 outcome and recovery
+
+Run #13 (ID 52857831874; source commit 7cc45a2884cd0f28d90b47329a819afae38ae7fe) completed with failure before artifact upload. The disassembly itself reached the new GOT/data-slot resolution code, but Python raised `ValueError: seek of closed file` because the ELF segment iterator was accessed after the ELF file handle had closed. No artifact was produced; this is an analysis-script lifetime bug, not a finding about the game binary.
+
+Fixed `tools/trace_139_fps_callers.py` in commit 41b6895908bc0e468c60b0c6676a7a1f22424711 (blob 40aaaea1c6afacfd65d169e46a825cdbb20c5db1): PT_LOAD segment bytes are now cached while the ELF file is open, and GOT-slot reads use that cached data. The fix is confirmed present on the branch. A successful rerun is still required before trusting any GOT-slot word or resolving the source class.
+
+### High FPS toggle visibility
+
+The whitelist row contains distinct bytes: `ShowHighFrameOption` at offset `0x28` controls whether the High FPS option is exposed; `IsHighFramerate` default is a separate byte at offset `0x29`. Therefore visibility is independently whitelist-gated and is not established by writing the HighFPS preference. This does not yet prove that the Pad 6 account's row has the visibility byte enabled; that row/runtime value still needs checking. The ROG-phone flag is not the visibility gate.
+
+Do not build. UserKey's source object/field/runtime value and whether it equals MajorLogin UID or OpenID remain unresolved pending a successful rerun and source tracing. FPS overlay remains out of scope.
