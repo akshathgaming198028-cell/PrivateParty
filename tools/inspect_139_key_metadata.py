@@ -40,6 +40,18 @@ def main(path, out):
     litdata_off, litdata_bytes = header_pairs[1]
     string_off, string_bytes = header_pairs[2]
     lines.append(f"magic=0x{magic:08X} version={version}")
+    # Resolve the exact StringLiteral lengths at the addresses recovered from Key..cctor.
+    inferred_base = KNOWN_KEY_VA - (data.find(KEY) if data.find(KEY) >= 0 else 0)
+    for va in [0x02E1D930,0x02E1DCEC,0x02E1DCF0]:
+        file_off = va - inferred_base
+        data_index = file_off - litdata_off
+        matches=[]
+        for pos in range(lit_off,lit_off+lit_bytes,8):
+            length, index = struct.unpack_from("<II",data,pos)
+            if index == data_index:
+                raw=data[litdata_off+index:litdata_off+index+length]
+                matches.append(((pos-lit_off)//8,length,raw[:96].decode("utf-8","replace")))
+        lines.append(f"literal at VA 0x{va:08X}: fileoff=0x{file_off:X} dataIndex=0x{data_index:X} entries={matches}")
     lines.append(f"stringLiteralTable=0x{lit_off:X}+0x{lit_bytes:X}; literalData=0x{litdata_off:X}+0x{litdata_bytes:X}; stringData=0x{string_off:X}+0x{string_bytes:X}")
     # Resolve each matching string literal table entry, not merely a raw file offset.
     for label, needle in (("KEY", KEY), ("KNOWN_HASH", KNOWN_HASH)):
