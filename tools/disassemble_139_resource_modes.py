@@ -65,7 +65,7 @@ def main(path, out):
     arm.skipdata = True
     thumb.skipdata = True
     lines = [f".text 0x{text_addr:08X}–0x{text_addr+len(code):08X}; XOR=0x4B"]
-    for addr in [0x02D1C400,0x02D171C8,0x02DFAE50,0x02DFADDC,0x02DF4BC0,0x02DF4AEC]:
+    for addr in [0x02D25E1C,0x02D488F8,0x2202DD00,0x02DFAE50,0x02DFADDC,0x02DF4BC0,0x02DF4AEC]:
         blob = read_va(addr, 16)
         if blob is None:
             lines.append(f"VA 0x{addr:08X}: not file-backed")
