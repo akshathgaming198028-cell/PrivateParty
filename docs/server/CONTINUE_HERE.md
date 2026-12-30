@@ -659,3 +659,8 @@ Important gap: this HAR contains no /oauth/guest/token/grant or /oauth/token/ins
 Protocol CI #493 passed the expanded HTTP suite. The first-install test now posts a protobuf-shaped PlatformRegisterReq (nickname field 1, avatar ID field 5) to the candidate /PlatformRegister route, checks the success response, then confirms the next 762-byte GetLoginData response contains the saved nickname. This tests the actual local HTTP handler and shared account file, not just a direct persistence helper.
 
 Caveat: the HAR did not capture PlatformRegister, so the path itself is still a candidate pending device/native call-path confirmation. First-install client acceptance of the local JWT and OAuth grant/inspect order also remain device/trace gates.
+
+
+## V13 handoff — MajorLogin JWT schema matched to target APK
+
+Compared captured field-8 JWT claim keys/types. The observed set includes head_pic and client_version, but no open_id (open_id remains in local account and OAuth grant/inspect JSON). Added head_pic to the local token and aligned client_version from 1.39.5 to the actual rebuilt APK's 1.39.0. Smoke test CI #497 passed. This is structural alignment only; client signature/claim acceptance is still unproven until device trace.
