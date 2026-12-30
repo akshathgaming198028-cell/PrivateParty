@@ -1385,7 +1385,7 @@ class H(http.server.BaseHTTPRequestHandler):
 
         # The client metadata identifies RequestPlatformRegister(String nickname, UInt32 avatar_id)
         # and PlatformRegisterReq/Res. The exact command path remains device-trace pending.
-        if self.command.upper() == 'POST' and path == '/PlatformRegister':
+        if self.command.upper() == 'POST' and path in ('/MajorRegister', '/PlatformRegister'):
             try:
                 registration = parse_platform_register_request(request_body)
                 account = ACCOUNT_STORE.inspect(registration["access_token"])
@@ -1398,12 +1398,12 @@ class H(http.server.BaseHTTPRequestHandler):
                     saved,
                     "" if saved else "local profile storage unavailable",
                 )
-                log("HTTP PlatformRegister nickname_length=%d saved=%s" % (
+                log("HTTP %s nickname_length=%d saved=%s" % (path,
                     len(registration["nickname"]), saved
                 ))
             except Exception as exc:
                 response = build_platform_register_response(False, "invalid registration request")
-                log("HTTP PlatformRegister rejected request (%s)" % type(exc).__name__)
+                log("HTTP %s rejected request (%s)" % (path, type(exc).__name__))
             self._reply(response)
             return
 
