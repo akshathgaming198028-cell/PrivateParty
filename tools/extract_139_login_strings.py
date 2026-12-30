@@ -23,7 +23,7 @@ def scan(path: Path, label: str):
                     found.add((match.start(), value[:300]))
         else:
             # Extract printable UTF-16LE runs without interpreting arbitrary binary as text.
-            matches = re.finditer(rb"(?:[ -~]\\x00){4,}", raw)
+            matches = re.finditer(rb"(?:[ -~]\x00){4,}", raw)
             for match in matches:
                 value = match.group().decode("utf-16le", errors="ignore")
                 if PATTERNS.search(value):
@@ -41,7 +41,7 @@ def main():
     rows.sort(key=lambda row: (row[0], row[1]))
     lines = ["%s +0x%X: %s" % row for row in rows]
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text("\\n".join(lines) + "\\n", encoding="utf-8")
+    args.output.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("Relevant login/API string candidates:", len(rows))
     for line in lines:
         print(line)
