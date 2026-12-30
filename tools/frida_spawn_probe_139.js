@@ -316,13 +316,18 @@ function install() {
         function(args) {
             this.command = args[1].toUInt32();
         }, function(retval) {
-            emit('NetworkMessageDispatcher.GetCmdType',
-                'cmd=' + this.command + ' type=' + retval);
+            if (trackedUdpCommands[this.command]) {
+                emit('NetworkMessageDispatcher.GetCmdType',
+                    'cmd=' + this.command + ' type=' + retval);
+            }
         });
     attach(mod.base, 'NetworkMessageDispatcher.Invoke', 0x021FA324,
         function(args) {
-            emit('NetworkMessageDispatcher.Invoke',
-                'cmd=' + args[1].toUInt32() + ' message=' + args[2]);
+            const command = args[1].toUInt32();
+            if (trackedUdpCommands[command]) {
+                emit('NetworkMessageDispatcher.Invoke',
+                    'cmd=' + command + ' message=' + args[2]);
+            }
         });
 
     attach(mod.base, 'NetworkMessageDispatcher.RegisterHandler', 0x01BACD10,
