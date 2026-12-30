@@ -27,6 +27,18 @@ jobs:
           gh release download Research --pattern "il2cpp.Studio.Export.1.39.zip" --dir input --repo "$GH_REPO"
           sha256sum input/il2cpp.Studio.Export.1.39.zip > build/export.sha256
           python3 tools/inspect_139_studio_export.py input/il2cpp.Studio.Export.1.39.zip build/studio-export
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: Decompile managed assemblies if CIL bodies are present
+        run: |
+          set -euo pipefail
+          dotnet tool install ilspycmd --tool-path build/tools
+          mkdir -p build/studio-export/managed-src
+          if [ -s build/studio-export/managed/Assembly-CSharp.dll ]; then
+            build/tools/ilspycmd -p -o build/studio-export/managed-src build/studio-export/managed/Assembly-CSharp.dll || true
+          fi
+          grep -R -n -E "m_InitVectorKeys|m_Keys|class Key|Key.get_Keys" build/studio-export/managed-src > build/studio-export/managed-source-hits.txt || true
       - uses: actions/upload-artifact@v4
         with:
           name: 139-studio-export-key-inspection
@@ -34,5 +46,8 @@ jobs:
             build/export.sha256
             build/studio-export/archive-inventory.txt
             build/studio-export/key-related-hits.txt
+            build/studio-export/managed/**
+            build/studio-export/managed-src/**
+            build/studio-export/managed-source-hits.txt
           if-no-files-found: error
           retention-days: 30
