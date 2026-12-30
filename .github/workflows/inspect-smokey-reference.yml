@@ -22,6 +22,9 @@ jobs:
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q aapt apktool
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.x'
       - name: Download Smokey 2022 reference APKs
         env:
           GH_TOKEN: ${{ github.token }}
@@ -46,6 +49,15 @@ jobs:
             aapt dump badging "$apk" | grep -E "^(package:|sdkVersion:|targetSdkVersion:|native-code:)" || true
             unzip -Z1 "$apk" | grep -Ei 'debug|server|chaquopy|python|assets/|\.so$' | head -n 400 || true
           done
+      - name: Inspect embedded Go match-server bot and training symbols
+        run: |
+          set -euo pipefail
+          python3 -m py_compile tools/inspect_smokey_matchserver.py
+          python3 tools/inspect_smokey_matchserver.py \
+            --apk reference/Smokey.2022.arm64.v8a.apk \
+            --apk reference/Smokey.2022.v7a.apk \
+            --workdir build/reference/native-matchserver \
+            --output build/reference/matchserver_go_symbols.json
       - name: Upload analysis reports only (not the large reference APKs)
         uses: actions/upload-artifact@v4
         with:
