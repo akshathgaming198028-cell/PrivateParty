@@ -2566,3 +2566,19 @@ This is the correct route to prove the cmd=101 PlayerJoin mapping: trace the cus
 The 1.39 message class `i_u0080u0080tuP` is confirmed as the parameter type of `RobotClient_GameBase.OnMsgPlayerJoin`. It derives from `UDPClientMessageBase` and contains three top-level fields: `x_ya_u0080F` at offset `0x08`, a UInt32 at `0x0C`, and `NaLeUvx` at `0x10`. The nested `x_ya_u0080F` contains a 64-bit player identifier, UInt32, string name, a three-int `My_x_u0081o` structure, another nested structure, lists, flags and additional metadata. `NaLeUvx` contains multiple UInt32s, lists of UInt32s, and strings—likely player equipment/appearance state. This is the actual 1.39 RUDP PlayerJoin object, not the Unity UNet ObjectSpawn message.
 
 The exact serializer/deserializer entry points are now added to the native disassembly pass: `i_u0080u0080tuP.Serialize/UnSerialize`, `x_ya_u0080F.Serialize/UnSerialize`, `NaLeUvx.Serialize/UnSerialize`, and `My_x_u0081o.Serialize/UnSerialize`. Their field order and primitive encoding will let us compare 1.39's cmd=101 payload with Smokey's 1.70 `RUDP_PLAYER_JOIN` and adapt bot player records without importing 1.70 bytes. The production dispatcher mapping still needs confirmation through the call-site xrefs/runtime hook; the RobotClient registration candidate is stress-test-only.
+
+
+## 1.39 PlayerJoin nested field layout cross-checked against native serializers — 2026-12-30
+
+The spawn-method inspection workflow produced artifact `18202925144` (workflow `52657445654`, source commit `8ca2be5894b94d4672213e9163592f67473d8d61`). Its exact 1.39 Il2CppInspector type declarations and ARM32 disassembly independently confirm the nested PlayerJoin structure:
+
+- `i_u0080u0080tuP`: `x_ya_u0080F` at +0x08, UInt32 at +0x0C, `NaLeUvx` at +0x10.
+- `x_ya_u0080F`: UInt64 player identifier (+0x08), UInt32 (+0x10), string (+0x14), `My_x_u0081o` (+0x18), `klifV_T` (+0x1C), bool/byte flags (+0x20..0x22), list (+0x24), then additional byte/UInt32/UInt16/bool/string metadata through +0x58.
+- `My_x_u0081o` is exactly three Int32 fields at +0x08, +0x0C and +0x10. Its native Serialize/UnSerialize routines read/write those three values in that order.
+- `NaLeUvx` contains two leading UInt32s, two UInt32 lists, further UInt32/string fields, a bool, another UInt32 list and trailing fields through +0x54. Its full serializer/deserializer is present in the artifact; semantic meanings and every wire field's exact order still need a dedicated extraction pass.
+
+The top-level serializer/deserializer and nested serializers call the 1.39 `UDPClientMessageBase` primitive readers/writers (ReadInt32, ReadUInt32, ReadUInt64, ReadString, ReadBoolean, and corresponding writer virtuals). This is now a concrete type-and-method map, but not yet a complete byte-for-byte PlayerJoin encoder: virtual dispatch slots and the exact field sequence for the larger nested records still need to be resolved. Do not synthesize a cmd=101 payload from field offsets alone.
+
+The production-vs-stress-test distinction remains: `RobotClient_GameBase.OnMsgPlayerJoin` consumes this message type but routes to optional `StressTestMatch.AddPlayer`; it is not accepted as the live gameplay spawn callback. The latest current branch HEAD at this checkpoint is `bb5fa157f117833fffa9f55a1991f0cd0d70a1a6`; protocol regression workflow `52657475339` (run 439) completed successfully on that exact HEAD. Spawn-inspection artifact `18202925144` was produced from its immediately preceding inspection commit, not the latest HEAD. No device-side spawn result is claimed.
+
+Next: resolve the serializer virtual slots against `UDPClientMessageBase`'s method table, produce an ordered field/type wire schema for all four nested classes, then correlate the custom RUDP dispatcher registration and live handler before implementing any bot/player record. Keep Unity HLAPI ObjectSpawn(3)/Owner(4) and game-specific RUDP cmd=101 as separate protocol layers.
