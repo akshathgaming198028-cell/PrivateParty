@@ -484,3 +484,17 @@ The packed-UInt32 disassembly exposed one more analysis-tool issue: Capstone nam
 The extracted Smokey 1.70 `protocol/udp_cmds.txt` identifies the opening game commands explicitly: `100 = RUDP_JOIN_MATCH`, `101 = RUDP_PLAYER_JOIN`, `102 = RUDP_PLAYER_QUIT`, `103 = RUDP_MATCH_END`. It also names `150 = RUDP_NOTIFY_AI_INFO`, `238 = RUDP_SYNC_AI_SKILL`, and `239 = RUDP_SYNC_AI_DEATHEXPLOSION`. The native Go match-server logs `cmd=101 BOT ...` when creating/filling a bot entity, so bot creation is carried through the normal PlayerJoin command path, not a separate bot-only command.
 
 This strengthens the 1.39 correlation: its captured BR waiting stream contains exactly 50 cmd=101 records; CS waiting contains 6. BR battle contains 50, CS battle 10. Both modes also have cmd=100 match-join records, and BR battle includes cmd=102 player-quit records. The 1.39 captures show no 238/239, while cmd=150 appears only twice in BR battle. This is compelling evidence that 1.39 cmd=101 is likely the same PlayerJoin family, but its payload schema and bot flag still need verification against the 1.39 client handler. The next analysis correlates the `NetworkMessageDispatcher.RegisterHandler` call sites and cmd=101 runtime delegate to the 1.39 PlayerJoin message type. We can then use Smokey's bot roster/fill behavior as a logic reference while encoding the actual 1.39 message.
+
+
+## Smokey Go bot engine functions recovered from stripped .gopclntab — 2026-12-30
+
+The initial GoReSym attempt failed because this Smokey binary reports Go 1.27.0 and the external parser returned `no valid pclntab found`. This was not a loss of metadata: both ARM64 and ARMv7 ELF files retain a `.gopclntab` section. A direct test using Go's own `debug/elf` + `debug/gosym` standard-library parser recovered 17,129 function entries from the ARM64 binary, including source file paths and line numbers. The CI helper `tools/go_pclntab_dump.go` now automates that route.
+
+The recovered native match-server inventory confirms full bot simulation modules, not just bot placeholders:
+
+- BR: `spawnBRBots`, `sendBRBotJoinsTo`, `sendBRBotEquipsTo`, `stepBRBots`, `relayBRBots`, `brBotLootTarget`, `findBRBotTarget`, pathing/locomotion, combat movement, vehicles, gloo, skills, drops and retirement (`br_bots.go`, `br_bot_loot.go`, `br_bot_styles.go`, `br_bot_drop.go`, `br_world_nav.go`).
+- Clash Squad: `spawnCSBots`, `sendCSBotJoinsTo`, `sendCSBotEquipsTo`, `stepCSBots`, `relayCSBots`, round reset, equipment, death loot, route assignment, locomotion, combat and gloo (`cs_bots.go`).
+- Training: `initTrainingBots`, `sendTrainingBotJoinsTo`, `stepTrainingBots`, training pathing/aiming/combat (`training_bots.go`).
+- Match lifecycle/results: `PlayerJoin` serializer (`message/playerjoin.go`), `JoinMatchFinished`, `computeMatchRankPoints`, `publishResult`, `writeLocalResult` (`results.go`).
+
+This confirms Smokey 2022 contains reusable BR, CS and training bot behavior. The fastest viable conversion is now clearer: reuse its roster/fill, bot state machine, navigation/combat and result/progression logic as references; reimplement the network output through 1.39's actual `PlayerJoin`/entity messages and captured command schemas. Do not drop the 1.70 native binary or command map directly into the 1.39 build. The 1.39 `cmd=101` PlayerJoin-family correlation remains strong but still requires 1.39 handler/schema confirmation.
