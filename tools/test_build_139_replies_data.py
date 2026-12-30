@@ -26,6 +26,29 @@ def string_field(number, value):
     return varint((number << 3) | 2) + varint(len(data)) + data
 
 
+def length_field_values(message, wanted_field):
+    values = []
+    pos = 0
+    while pos < len(message):
+        tag, pos = read_varint(message, pos)
+        field, wire = tag >> 3, tag & 7
+        if wire == 0:
+            _, pos = read_varint(message, pos)
+        elif wire == 1:
+            pos += 8
+        elif wire == 2:
+            size, pos = read_varint(message, pos)
+            payload = message[pos:pos + size]
+            pos += size
+            if field == wanted_field:
+                values.append(payload)
+        elif wire == 5:
+            pos += 4
+        else:
+            raise ValueError("unsupported wire type")
+    return values
+
+
 def field_numbers(message):
     numbers = []
     pos = 0
@@ -89,7 +112,8 @@ class RuntimeReplyBuilderTests(unittest.TestCase):
             self.assertEqual(module.LOGIN_DATA_B64, "LOGIN_FIXTURE")
             self.assertEqual(module.TCP_CONV_B64, "TCP_FIXTURE")
             cleaned_major = base64.b64decode(module.DATA["POST /MajorLogin"]["b64"])
-            self.assertNotIn((8, 2), field_numbers(cleaned_major))
+            self.assertIn((8, 2), field_numbers(cleaned_major))
+            self.assertEqual(length_field_values(cleaned_major, 8), [b""])
             self.assertIn((10, 2), field_numbers(cleaned_major))
             generated = output.read_text(encoding="utf-8")
             self.assertNotIn(captured_access, generated)
