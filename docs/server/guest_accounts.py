@@ -1,4 +1,7 @@
 """Durable local guest accounts for the offline 1.39 service."""
+import base64
+import hashlib
+import hmac
 import json
 import os
 import secrets
@@ -39,6 +42,7 @@ class GuestAccountStore:
                     "open_id": secrets.token_hex(16),
                     "access_token": secrets.token_hex(32),
                     "refresh_token": secrets.token_hex(32),
+                    "session_secret": secrets.token_hex(32),
                     "create_time": current,
                     "expiry_time": current + 15 * 24 * 60 * 60,
                     "refresh_expiry_time": current + 30 * 24 * 60 * 60,
@@ -94,10 +98,39 @@ class GuestAccountStore:
                 return None
             profile = data.get("profile") if isinstance(data.get("profile"), dict) else {}
             nickname = data.get("nickname", profile.get("nickname", ""))
+            equipment = data.get("equipment") if isinstance(data.get("equipment"), dict) else {}
+            identity = {
+                "apk_signature": "a562cd3b55fcdc550f7acd862f8a21bc",
+                "avatar_id": int(data.get("avatar_id", 102000004) or 102000004),
+                "banner_id": int(profile.get("banner_id", 901000009) or 901000009),
+                "client_version": "1.39.5",
+                "clothes": equipment.get("clothes_ids", [203000001, 204000001, 205000001, 211000000]),
+                "exp": int(account.get("expiry_time", int(time.time()) + 900)),
+                "iat": int(time.time()),
+                "jti": secrets.token_hex(16),
+                "lms": int(time.time() * 1000),
+                "nickname": nickname,
+                "pp": True,
+                "skin_color": 5,
+                "uid": account["uid"],
+            }
+            header = {"alg": "HS256", "typ": "JWT"}
+            encode = lambda value: base64.urlsafe_b64encode(
+                json.dumps(value, separators=(",", ":")).encode("utf-8")
+            ).rstrip(b"=").decode("ascii")
+            unsigned = encode(header) + "." + encode(identity)
+            signature = hmac.new(
+                bytes.fromhex(account["session_secret"]), unsigned.encode("ascii"), hashlib.sha256
+            ).digest()
+            session_token = unsigned + "." + base64.urlsafe_b64encode(signature).rstrip(b"=").decode("ascii")
+            account["session_token"] = session_token
+            data["account"] = account
+            self._write(data)
             return {
                 "uid": account["uid"],
                 "open_id": account["open_id"],
                 "access_token": account["access_token"],
+                "session_token": session_token,
                 "nickname": nickname,
                 "needs_nickname": not bool(nickname),
             }
