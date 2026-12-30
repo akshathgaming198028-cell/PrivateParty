@@ -160,7 +160,7 @@ def main(elf_path, metadata_path, output_path):
 
     lines.append("")
     lines.append("## Direct caller inventory")
-    for target_name in ("GameFacade_SetFrameRate", "GameSettingData_SetHighFPSSetting"):
+    for target_name in ("GameFacade_SetFrameRate", "GameSettingData_SetHighFPSSetting", "PlayerPrefsUtil_SetInt", "PlayerPrefsUtil_GetInt", "PlayerPrefsUtil_HasKey"):
         target = targets.get(target_name)
         refs = calls.get(target_name, [])
         lines.append(f"### {target_name} @ 0x{target:08X}: {len(refs)} direct branch caller(s)" if target else f"### {target_name}: target missing")
