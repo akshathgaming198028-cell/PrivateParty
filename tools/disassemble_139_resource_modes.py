@@ -63,6 +63,7 @@ def main(path, out):
         return None
     arm = Cs(CS_ARCH_ARM, CS_MODE_ARM | CS_MODE_LITTLE_ENDIAN)
     thumb = Cs(CS_ARCH_ARM, CS_MODE_THUMB | CS_MODE_LITTLE_ENDIAN)
+    arm.detail = True
     arm.skipdata = True
     thumb.skipdata = True
     lines = [f".text 0x{text_addr:08X}–0x{text_addr+len(code):08X}; XOR=0x4B"]
