@@ -93,5 +93,6 @@ jobs:
             build/login-method-report.txt
             build/login-type-candidates.txt
             build/types.cs
+            build/metadata.json
           if-no-files-found: error
           retention-days: 30
