@@ -58,8 +58,9 @@ with pyghidra.open_program(str(decrypted_path), project_location=proj_dir,
         out.append("")
         out.append("== %s %s at %s" % (label, name, addr))
         try:
-            # Thumb mode: the pointer table's low address bit marks Thumb code
-            program.getProgramContext().setValue(tmode, addr, addr, BigInteger.ONE)
+            # These 1.39 method RVAs are 4-byte aligned ARM-state entries.
+            # The native-code disassembler used for this build also decodes ARM mode.
+            program.getProgramContext().setValue(tmode, addr, addr, BigInteger.ZERO)
             flat.disassemble(addr)
             f = flat.getFunctionAt(addr)
             if f is None:
