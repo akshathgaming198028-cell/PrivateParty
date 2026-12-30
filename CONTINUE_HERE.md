@@ -724,3 +724,12 @@ Run #42 artifact metadata confirms exact boundaries:
 - The whitelist resource ID is now resolved from the same run #44 `types.cs` metadata: `ResourceIDDef.CONFIG_DEVICE_SPEC_WHITELIST` is the static ResourceID field at offset `0x1000`.
 - This matches the `DevSpecWhitelistDataManager.OnInit` instruction sequence at `0x01E4C234–0x01E4C244`, which reads the ResourceIDDef static field at `+0x1000` and passes it to the resource-loading call at `0x0107F7AC`.
 - Therefore the remaining data-recovery task is no longer “identify the resource ID”; it is “locate and extract the packaged payload addressed by CONFIG_DEVICE_SPEC_WHITELIST”. Search the existing 1.39 APK/OBB/resource bundles and the Research release artifact for this resource's serialized config data. Do not treat the resource ID name as proof of any Pad 6 row.
+
+
+## V8.2 whitelist payload inventory queued (2026-12-30)
+
+- Added research-only workflow `.github/workflows/scan-139-whitelist-resource.yml` in commit `bd1ba43b4caeafacbb3b2ba46535aaa7be3201e5`.
+- Workflow run #1, ID `52780530191`, “Locate 1.39 device whitelist resource payload”, is currently `in_progress`. Setup/checkout passed; the exact 1.39 APK release asset download is running. Inventory and artifact upload are pending. Do not start a duplicate scan.
+- It downloads `Barbosa139-srv.apk` from release tag `build139`, records its SHA-256, inventories APK ZIP entries, and searches reasonably sized entries for whitelist identifiers and ASUS_Z01QD. Artifact target: `139-device-whitelist-resource-inventory`.
+- Last verified branch HEAD at workflow creation: `bd1ba43b4caeafacbb3b2ba46535aaa7be3201e5`.
+- Next action: poll run #1, inspect the inventory artifact, identify the resource container(s), then add a focused extraction pass if the payload is nested/compressed. No APK modifications are made.
