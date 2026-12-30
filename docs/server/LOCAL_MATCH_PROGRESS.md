@@ -2918,3 +2918,11 @@ No FPS overlay was added. No unrelated server, login, mode, or graphics logic wa
 - Earlier implementation commits: `d92e83bb7ce92933259bd0520c6aa094f8986cb6`, `213acbdfc7d5d30b11639a774599324719d61619`, `7cab52a6aa5fdb238866693dccfe45c2e48bafc3`, `a89e3683635386818adb399a239b500c196ee3f2`.
 - No install candidate is approved yet. Wait for the build run and require the APK-inspection/import verification step to pass before asking the user to install.
 - Exact next action: inspect the build triggered by commit `08591655350e956c9d0fec7bacf51d39d8a3df89`; review its prep, transplant verification, signing, and artifact steps. If successful, report the run number, artifact name, exact embedded Python file list, and runtime import assertions. If failed, inspect logs and fix only the concrete packaging failure.
+
+
+### Latest build poll — run #39 (2026-12-31)
+- Run ID: `52865056962`; source commit: `5bfe738d5124d49c6ebeb59b6836225b1602a2ef`.
+- Status at checkpoint: in progress. Tool install and download of the Barbosa base + Chaquopy hybrid completed; manifest rebuild is still running. Data extraction, APK transplant verification, signing and artifact upload have not yet run.
+- Follow-up correction: the Research PCAPdroid release download in the prep step now receives `GH_TOKEN: ${{ github.token }}`. The workflow path filter also includes the APK verifier and the two static mode-routing dependencies.
+- Artifact name expected from the workflow naming rule is `Barbosa139-srv-39`, but it does not exist yet and must not be represented as available until the run uploads it.
+- Do not install run #33 or any candidate until run #39 passes the `Verify` step and the output confirms the embedded file list plus successful import of `alpha_srv`.
