@@ -612,3 +612,12 @@ Gate 1 now has HTTP-level regression coverage for the observed 1.39 client shape
 The test also verifies MajorLogin account/session response and GetLoginData's top-level + nested UID rewrite, blank nickname on first install, and saved nickname after name creation. Latest protocol CI run #472 passed 43 server tests, 5 UNet tests, 2 analyzer tests, compile checks and the guest-login relaunch smoke test.
 
 Training does not exist in original 1.39; it is excluded from this restoration and mode-list scope. The next step is finish candidate APK CI, then validate the actual first-install request order and local session JWT acceptance on-device. After first menu, identify the actual 1.39 mode list and mode-selection routes from the original client/captures. Keep Smokey Training as reference-only, not a 1.39 feature.
+
+
+## V8 handoff — captured 1.39 mode list identified (2026-12-30)
+
+The captured GameOpeningInfoRes mode-name list contains exactly three entries, repeated identically in two notifications: ID 1 `MODO CLASSICO` (Classic BR), ID 15 `Contra Squad` (Clash Squad), ID 101 `Revolta Mortal` (Zombie PvE). These IDs align with independently decoded request/notification tuples. The field mapping remains a candidate until the 1.39 ValueMember/runtime probe confirms the exact property tags. No separate Training or Ranked row was observed; do not add Training. Ranked may be a Classic sub-selection but is not established as a separate menu entry.
+
+Analyzer/test: `tools/analyze_139_game_opening_replay.py` and `tools/test_139_game_opening_replay.py`. Workflow #186 uploaded artifact `139-mode-capture-data` (ID 18208212924) containing `game_opening_mode_candidates.json` and mode stream data. The regression test now runs in protocol CI and the mode-stream workflow.
+
+Continue first-install Gate 1 validation and make the client accept the local session. In parallel, use the mode list above to trace each of the three actual 1.39 buttons to its matching local route; Classic BR and Clash Squad use PvP waiting-island flow, while Revolta Mortal uses direct PvE flow.
