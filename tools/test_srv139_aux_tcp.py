@@ -287,7 +287,7 @@ class AuxiliaryTcpTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             self.srv.ACCOUNT_STORE = self.srv.GuestAccountStore(Path(tmp) / "account.json")
             self.srv.ACCOUNT_STORE.grant(now=1800000000)
-            self.srv.BY_METHOD_PATH[key] = b"\\x08\\x01"
+            self.srv.BY_METHOD_PATH[key] = b"\x08\x01"
             replies = []
             handler = object.__new__(self.srv.H)
             handler.path = "/MajorLogin"
