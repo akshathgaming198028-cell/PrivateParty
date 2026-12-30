@@ -1092,3 +1092,15 @@ PlayerPrefsUtil.SetInt at 0x01A9BF48 uses the same GenKeyWithUserPrefix helper b
 Added direct caller inventory for PlayerPrefsUtil_SetInt/GetInt/HasKey to tools/trace_139_fps_callers.py. Focused workflow run #10, ID 52851119471, was queued at last check. It is analysis-only. Current branch HEAD: 78e6b3118cfc9e9cc45c8e8e0cdc0f04f9645d24.
 
 No APK changes or build. Remaining blockers: identify the exact HighFPS write callsite and its global flag/user context; verify how the app's Android SharedPreferences backing maps to Unity PlayerPrefs; establish that debugInfoDisplay's panel includes the HUDFPS measured-FPS label. Only then implement the agreed minimal test APK.
+
+## 2026-12-31 — HighFPS preference writer callsite found
+
+Focused run #10 completed successfully: ID 52851119471, job 163607797409; artifact 139-fps-caller-disassembly ID 18282411082, SHA-256 bd97ec42d0592861d5fce4a03582c83e3a50fecffff53acb34face3fcfe90a56.
+
+Direct ARM caller inventory found one settings UI writer path: UISettingToggleGroup.OnValueChange at method entry 0x01CAA424 calls PlayerPrefsUtil.SetInt at 0x01CAA9A0. Generated type metadata confirms UISettingToggleGroup.m_SettingKey is a serialized string field at object offset 0x14, and m_Contents is the int values array at offset 0x10. At the callsite, r1 carries the setting key, r2 carries the selected int value, and r3=0 selects the non-global/user-prefixed preference namespace. Thus the generic toggle-group event is the preference persistence path; GameSettingData.SetHighFPSSetting itself is only the frame-rate application path and does not save the preference.
+
+The HighFPS key's runtime setting group is expected to supply m_SettingKey from its UI prefab/asset. The IL2CPP disassembly alone does not prove the serialized string on that unavailable prefab, but the getter's logical key string literal is HighFPS. The same user-prefix helper means an Android SharedPreferences writer must reproduce the generated effective key or invoke the same game-side PlayerPrefsUtil path. Do not write a raw HighFPS key until the current-user prefix is resolved.
+
+Run #10 did not resolve the debug-info prefab binding: debugInfoOverride+debugInfoDisplay enables the GameConfig debug-info panel, while HUDFPS.Update is a measured-FPS text component, but no evidence yet connects that component to the panel resource. No APK changes or build.
+
+Current branch HEAD at checkpoint: 9208f9d826697c94b9a68bcb9af166653faf2e30. Exact next tasks: resolve the user-prefix construction (including its separator and current-user identity source); identify the HighFPS m_SettingKey in an ordinary UI asset if available; trace whether the debug-info resource contains HUDFPS or another measured-FPS text binding; only then create the agreed single-change test build.
