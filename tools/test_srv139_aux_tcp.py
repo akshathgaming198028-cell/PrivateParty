@@ -162,7 +162,13 @@ class AuxiliaryTcpTests(unittest.TestCase):
                 self.assertEqual(
                     next(v for f, w, v in fields if f == 4 and w == 2), b"")
 
-                self.assertTrue(self.srv.save_local_profile("OfflineGuest", 7))
+                register_body = b"\\x0a\\x0cOfflineGuest\\x28\\x07"
+                registered = self._invoke_http(
+                    "/PlatformRegister", method="POST", body=register_body,
+                    headers={"Content-Type": "application/octet-stream",
+                             "Authorization": "Bearer local-test-session"})
+                self.assertEqual(registered.status, 200)
+                self.assertEqual(registered.wfile.getvalue(), b"\\x08\\x01")
                 after_name = self._invoke_http(
                     "/GetLoginData", method="POST", body=bytes(762),
                     headers={"Content-Type": "application/octet-stream",
