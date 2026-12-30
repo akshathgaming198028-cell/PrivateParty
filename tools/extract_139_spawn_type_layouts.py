@@ -12,6 +12,7 @@ TARGETS = (
     "NetworkMessageDispatcher", "NetworkClient_1", "NetworkMessageHandler",
     "FollowCamera", "CameraControllerBase", "QWiJtu0081D",
     "WaitingResponseHandler", "PlayerNetwork", "Player",
+    "GameConfig", "GameSettingData", "DevSpecWhitelistData",
     "PlayerSetup", "MenuScript", "ArenaPlayerManager", "ArenaNPCPlayer", "EPPlayerInfo",
     "UMAAvatarBase", "UMADynamicAvatar", "UMADynamicCharacterAvatar",
     "UMADynamicCharacterAvatarRecipe", "UMATextRecipe", "UMAContext", "UMAData",
