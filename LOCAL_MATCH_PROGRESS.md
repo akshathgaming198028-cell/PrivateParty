@@ -1194,3 +1194,21 @@ No APK patch, PlayerPrefs mutation, whitelist change, or device test has been pe
 ## 2026-12-31 — Follow-up FPS/UI disassembly queued
 
 Added PlayerPrefsUtil_GetInt/SetInt/HasKey, GameSettingData_GetQuality/SetQuality, GameConfig debug-info getters, UIDebugInfoController_OnUIInit, HUDFPS_Start/Update, and FPSCounter_Awake/Start/Update/GetCurrentFPS to the focused ARM disassembly target set. The change is commit 2fa2d7d887260142cb1bc64e0db7b78e48f0ceff. The triggered focused workflow is run #8, ID 52850570575, queued at last check (job 163606878949). It reuses the exact metadata artifact and Research ARMv7 library; it is analysis-only and does not build or modify an APK. Next: inspect its completed disassembly for the measured FPS display and PlayerPrefs setter path, then resolve the Unity Android preference backing-store/write path before any test APK change.
+
+
+## 2026-12-31 — Measured FPS component confirmed; preference write path needs prefix trace
+
+Focused disassembly run #8 completed successfully: ID 52850570575, job 163606878949; artifact 139-fps-caller-disassembly ID 18281983695, SHA-256 b4f39da49c1c617a88898f1c9e1127a357402b366583d644040594a947b2e370.
+
+### New direct findings
+
+- HUDFPS.Update at 0x01B60160 is a genuine measured-FPS display component: it accumulates frame count and elapsed time, calculates frames/elapsed interval, and writes formatted output to its fpsTextOutput Unity UI Text field. The generated type metadata confirms updateInterval, fpsTextOutput, accum, frames and timeleft. It is not simply reading Application.targetFrameRate.
+- GCommon.FPSCounter.Update at 0x021E5E78 separately maintains a measured m_CurrentFps value, exposed by GetCurrentFPS at 0x021E5EDC.
+- The GameConfig debug-info config path is confirmed: debugInfoOverride (LocalConfig offset 0x27) must be true for debugInfoDisplay (offset 0x28) to be consulted. UIDebugInfoController.OnUIInit calls GameConfig.get_ShowDebugInfo and activates/deactivates the debug-info UI. However, the disassembly does not yet establish that this debug-info UI contains the HUDFPS component or that enabling debugInfoDisplay alone makes the measured FPS label visible. Do not claim the overlay linkage until the UI resource/prefab binding is established.
+- Important preference-write refinement: PlayerPrefsUtil.GetInt/SetInt/HasKey do not necessarily use the raw key directly. GetInt at 0x01A9B8B8 and SetInt at 0x01A9BF48 both pass the supplied key through PlayerPrefsUtil.GenKeyWithUserPrefix at 0x01A9B5CC before calling Unity PlayerPrefs.GetInt/SetInt. The HighFPS logical key and Int32 type are confirmed, but the effective stored key may be user-prefixed. Therefore a raw Android SharedPreferences entry named HighFPS is not yet proven to be read by the game.
+
+### Next focused run
+
+Run #9, ID 52850842697, is in progress (job 163607797409). Added PlayerPrefsUtil.GenKeyWithUserPrefix, Unity PlayerPrefs SetInt/GetInt/HasKey, and related methods to the focused disassembly targets. Inspect its output to determine the exact key transformation and whether a user-independent/global route exists. Current branch HEAD at time of this checkpoint: 711aab5f1bcd9cc0c3934c9c03e56eccd88ef7c4.
+
+No APK changes or build have been made. Next build remains blocked until the effective preference key/write path and the debug-info-to-measured-FPS UI binding are confirmed.
