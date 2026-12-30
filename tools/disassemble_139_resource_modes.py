@@ -28,6 +28,7 @@ METHODS = [
     ("ResDecryption..cctor", 0x01AA314C, 0x01AA31EC),
     ("ResourceManager.GetResFieldInfoByName", 0x01ABDA68, 0x01ABDB48),
     ("Key.get_InitVectorKeys", 0x021F2280, 0x021F2330),
+    ("Key.get_Keys_impl", 0x021F2154, 0x021F2280),
     ("Key.get_Keys", 0x021F2330, 0x021F2B50),
     ("Key..cctor", 0x021F2B50, 0x021F2C64),
     ("ResEncryption.Encryption", 0x01AA5368, 0x01AA598C),
