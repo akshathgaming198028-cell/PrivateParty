@@ -473,7 +473,11 @@ class AuxiliaryTcpTests(unittest.TestCase):
                 self.assertEqual(claims["uid"], grant["uid"])
                 self.assertEqual(claims["nickname"], "")
                 self.assertEqual(claims["client_version"], "1.39.0")
-                self.assertIn("head_pic", claims)
+                self.assertEqual(set(claims), {
+                    "apk_signature", "avatar_id", "banner_id", "client_version",
+                    "clothes", "exp", "head_pic", "iat", "jti", "lms",
+                    "nickname", "pp", "skin_color", "uid"})
+                self.assertGreater(claims["exp"], claims["iat"])
                 self.assertNotEqual(claims["jti"], "43a40ef5a7cdde831be8e38da214b84a")
                 self.assertEqual(next(value for field, wire, value in fields if field == 10 and wire == 2), self.srv.LOCAL_HTTP_SERVER_URL.encode("utf-8"))
             finally:
