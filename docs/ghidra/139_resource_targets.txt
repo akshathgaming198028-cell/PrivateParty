@@ -25,3 +25,4 @@ W Key_get_InitVectorKeys 0x021F2280
 X Key_get_Keys 0x021F2330
 Y Key_cctor 0x021F2B50
 Z ResEncryption_Encryption 0x01AA5368
+AA Key_get_Keys_impl 0x021F2154
