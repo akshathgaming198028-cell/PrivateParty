@@ -2762,3 +2762,15 @@ Compared the captured POST /oauth/guest/token/grant and GET /oauth/token/inspect
 The current runtime source (full captured OAuth grant/inspect fields, 1.39.0 MajorLogin JWT claim set including head_pic, 762-byte MajorLogin/GetLoginData requests, local account store, and mode replay modules) was built successfully in incremental candidate run #155, commit cb81b9f279abb12cd1718dea897fbb2a884da396. Artifact ID 18209366490, artifact ZIP SHA-256 fa1ed231b03b6de22fd0839b009d31554d618ce6c3f4694c828db39c2f8bc0c0. APK SHA-256 ddabe0ead0604970c0fb7438d7d6ca7bb4c45ce1f6af4951a5ba01ce401d691b; APK size 788M. Signing verified v1, v2 and v3. Embedded manifest confirms guest_accounts.py (7,522 bytes; SHA-256 b2dd612d412bf4f2ee19aefd498f8e260099918c01659a3f7ba889cc029c89ef).
 
 Run #157 subsequently failed before patching because the build139 release asset was absent. This was a base-source acquisition failure, not a source/test failure. The incremental workflow now prefers the latest successful build-139 workflow artifact and falls back to the release asset; run #159 validates that recovery path. Candidate #155 remains the latest complete artifact with all current runtime code changes.
+
+
+## Runtime fixture token sanitization (2026-12-30)
+
+A further audit found that although the server removed captured OAuth routes from its runtime maps, the raw generated `replies_data.py` still embedded their captured JSON and the captured MajorLogin field-8 JWT template. Fixed this at build time with `tools/build_139_replies_data.py`:
+
+- Filters every `/oauth/*` route from the generated runtime DATA module (raw `docs/server/replies.json` remains unchanged as research evidence).
+- Clears the captured JWT payload in `POST /MajorLogin` field 8 while preserving the empty protobuf field, so the runtime handler replaces it with the per-account local HS256 token.
+- Fails closed if any JWT-like `eyJ` string remains in the runtime HTTP fixture payloads.
+- Both base and incremental APK workflows now use this generator; protocol CI tests the filtering and field clearing.
+
+Protocol CI #521 passed 43 server tests, 2 APK updater tests, 1 runtime reply-builder sanitization test, 1 GameOpeningInfo mode-label test, 5 UNet wire tests, 2 analyzer tests, compilation and guest-login smoke test. This is the first CI proof that captured OAuth access/refresh tokens and the captured MajorLogin JWT are absent from the generated runtime HTTP reply module. Candidate #155 is superseded for distribution; use the next successful incremental artifact containing this sanitizer.
