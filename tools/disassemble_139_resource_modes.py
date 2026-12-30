@@ -89,7 +89,7 @@ def main(path, out):
                 blob = read_va(lit, 4)
                 val = struct.unpack("<I", blob)[0] if blob else None
                 lines.append(f"{name}: insn=0x{ins.address:08X} {ins.op_str} literal=0x{lit:08X} value={('0x%08X'%val) if val is not None else 'not-file-backed'}")
-    for addr in [0x02D25E1C,0x02D488F8,0x2202DD00,0x02DFAE50,0x02DFADDC,0x02DF4BC0,0x02DF4AEC]:
+    for addr in [0x02D25E1C,0x02D488F8,0x0220C700,0x02D1C400,0x02D171C8,0x02DFAE50,0x02DFADDC,0x02DF4BC0,0x02DF4AEC]:
         blob = read_va(addr, 16)
         if blob is None:
             lines.append(f"VA 0x{addr:08X}: not file-backed")
