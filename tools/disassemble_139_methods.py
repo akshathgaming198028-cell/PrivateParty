@@ -24,6 +24,7 @@ TARGETS = [
     "OwnerMessage_Deserialize", "OwnerMessage_Serialize",
     "ObjectSpawnMessage_Deserialize", "ObjectSpawnMessage_Serialize",
     "NetworkReader_ReadNetworkId", "NetworkReader_ReadInt16",
+    "NetworkReader_ReadPackedUInt32", "NetworkWriter_WritePackedUInt32",
     "NetworkServer_SendSpawnMessage",
     "NetworkBehaviour_OnStartLocalPlayer", "PlayerSetup_OnStartLocalPlayer",
     "PlayerSetup_CmdCreateChar", "PlayerSetup_CallCmdCreateChar",
