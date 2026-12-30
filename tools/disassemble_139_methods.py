@@ -212,6 +212,30 @@ def main(lib_path, metadata_path, output_path, xor_key=0x4B):
         by_name[item[1]].append(item)
     targets = {name: by_name[name][0][0] for name in TARGETS if by_name.get(name)}
 
+    # A bool static field such as GameFacade.IsROGPhone may be written with
+    # STRB [static_fields_base, #0x78]. Scan every method for that field offset
+    # and print the containing methods plus the exact store instructions.
+    byte_store_methods = defaultdict(list)
+    word_store_methods = defaultdict(list)
+    for ins in arm.disasm(code, text_addr):
+        if ins.mnemonic not in ("strb", "str") or len(ins.operands) < 2:
+            continue
+        mem = ins.operands[1]
+        if mem.type != 3 or mem.mem.disp != 0x78:
+            continue
+        method_index = bisect.bisect_right(method_addresses, ins.address) - 1
+        method_start = method_addresses[method_index] if method_index >= 0 else text_addr
+        method = method_by_start.get(method_start, (method_start, "unknown", ""))
+        target_map = byte_store_methods if ins.mnemonic == "strb" else word_store_methods
+        target_map[(method_start, method[1], method[2])].append((ins.address, ins.op_str))
+
+    lines.append("## Global stores to candidate GameFacade.IsROGPhone field offset 0x78")
+    for label, groups in (("STRB", byte_store_methods), ("STR", word_store_methods)):
+        lines.append(f"### {label} stores: {sum(len(v) for v in groups.values())} instruction(s) across {len(groups)} method(s)")
+        for (method_start, method_name, signature), stores in sorted(groups.items()):
+            details = "; ".join(f"0x{address:08X} {operand}" for address, operand in stores)
+            lines.append(f"- {method_name} @ 0x{method_start:08X} ({signature}): {details}")
+
     # Il2CppInspector exposes ProtoMember custom-attribute generator addresses
     # in the generated types.cs comments. These generators embed the actual
     # protobuf field numbers in their constructor calls.
