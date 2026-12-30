@@ -52,3 +52,7 @@ AC StringBuilder_Append 0x01C4FBC4
 AD String_get_Length 0x01C56CFC
 AE Encoding_get_UTF8 0x01C6F0B4
 AF UTF8Encoding_GetBytes_String 0x01C6D760
+AG Key_get_Keys_impl 0x021F2154
+AH Key_get_Keys_core 0x021F21C8
+AI KeyHelper_EncodingGetBytes 0x02618BE4
+AJ KeyHelper_EncodingToString 0x02618C74
