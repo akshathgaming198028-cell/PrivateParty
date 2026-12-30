@@ -645,3 +645,10 @@ Mode-stream workflow #190 passed and uploaded safe schedule summary artifact 182
 Each schedule includes one ACK and the repeated status frames before the success notification. UDP stream routing is PvP waiting/battle for Classic and CS, direct PvE for Revolta Mortal.
 
 Caveat for quick matchmaking: the current implementation replays captured timing, so CS and Zombie may wait roughly 73 seconds before success. That is faithful to capture but not quick. Once Gate 1 is device-validated, inspect 1.39 status-message handling and compress the schedule only with evidence that the client accepts the faster cadence.
+
+
+## V11 handoff — captured post-auth HTTP order
+
+Retained lobby HAR analysis #7 (artifact 18208427991) contains 72 entries. The post-auth lobby sequence begins POST /MajorLogin (762-byte body, 629-byte protobuf response), POST /GetLoginData (762-byte body, 296-byte protobuf response), POST /LoginGetDesc, GET /LoginGetProfile, POST /LoginGetSplash, POST /LoginGetBroadcast. MajorLogin and GetLoginData handlers are now covered with the captured 762-byte request size and Authorization header in the HTTP tests.
+
+Important gap: this HAR contains no /oauth/guest/token/grant or /oauth/token/inspect entries, so it does not prove the guest OAuth request order or exact body/query. Those are covered against the handoff-supplied shape only. Also, HAR CDN paths show 1.39.5 while the rebuilt APK is 1.39.0, so treat this as protocol-shape evidence, not exact-build validation. Next: identify where the actual 1.39.0 client performs guest OAuth (likely outside this retained lobby HAR), then confirm first-install order and session acceptance on a compatible device.
