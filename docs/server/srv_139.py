@@ -1194,6 +1194,28 @@ def _json_bytes(payload):
     return json.dumps(payload, separators=(',', ':')).encode('utf-8')
 
 
+def parse_guest_grant_request(request_body):
+    """Validate the observed OAuth form shape without trusting a client-supplied UID."""
+    try:
+        form = urllib.parse.parse_qs(
+            request_body.decode('utf-8'), keep_blank_values=True, strict_parsing=False
+        )
+    except (UnicodeDecodeError, AttributeError):
+        raise ValueError('guest grant body must be URL-encoded form data')
+    response_type = (form.get('response_type') or [''])[0]
+    client_type = (form.get('client_type') or [''])[0]
+    if response_type != 'token':
+        raise ValueError('unsupported response_type')
+    if client_type != '2':
+        raise ValueError('unsupported client_type')
+    # uid/password are accepted as client-shape fields only. The supplied UID is
+    # deliberately ignored: each install receives a locally generated identity.
+    supplied_uid = (form.get('uid') or [''])[0]
+    if supplied_uid and (not supplied_uid.isdigit() or len(supplied_uid) > 20):
+        raise ValueError('invalid uid format')
+    return {'client_type': 2, 'response_type': 'token'}
+
+
 def _request_access_token(handler, request_body):
     authorization = handler.headers.get('Authorization', '')
     if authorization.lower().startswith('bearer '):
@@ -1321,9 +1343,14 @@ class H(http.server.BaseHTTPRequestHandler):
         # Local OAuth guest identity: no captured credentials are replayed.
         if path == '/oauth/guest/token/grant' and self.command.upper() == 'POST':
             try:
+                parse_guest_grant_request(request_body)
                 response = _json_bytes(ACCOUNT_STORE.grant())
                 self._reply(response, content_type='application/json; charset=utf-8')
                 log('HTTP OAuth guest grant created_or_reused_local_account')
+            except ValueError as exc:
+                self._reply(_json_bytes({'code': 400, 'message': str(exc)}),
+                            code=400, content_type='application/json; charset=utf-8')
+                log('HTTP OAuth guest grant rejected request (%s)' % type(exc).__name__)
             except Exception as exc:
                 log('HTTP OAuth guest grant failed (%s)' % type(exc).__name__)
                 self._reply(_json_bytes({'code': 1, 'message': 'account_storage_error'}),
