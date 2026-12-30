@@ -379,3 +379,48 @@ Do not implement a registration handler/alias until the exact request path and r
 - No registration handler, route alias, response, or graphics code was changed.
 - Purchase/account/economy work remains deferred.
 - Task status: first-login 404 path is device-confirmed; registration is still broken and under investigation; request/response field numbers are now code-confirmed.
+
+
+## 2026-12-30 — High FPS analysis checkpoint
+
+### Repository/build state
+- Active branch: `feature/legendary-139-aux-tcp`.
+- Branch HEAD before this checkpoint: `98adee9cdeb802c5275f1c17703ab615733ef2da`.
+- Latest successful APK candidate build: run #178, ID `52742823121`, source commit `39c4662166262f12e355a2364dd79c24f81654c5`; artifact ID `18236768340`, name `legendary-barbosa-139-match-replay-candidate`, archive SHA-256 `ae4278519027ddefd8d1d6ba285bd9cc360cb658b4d7319d7fb8cdf3dd1e141e`. No graphics patch is included.
+- Analysis run #22 succeeded: ID `52763900320`, source commit `0adc85dd4cd3906184d0a3a2f90a971a962d2b22`, artifact ID `18246941170`, archive SHA-256 `71be5217b10b2a66ec8c3e4102a6bd2a7af60ca779ab7d74b5803390b484b106`.
+- Analysis run #23 was started from commit `98adee9cdeb802c5275f1c17703ab615733ef2da`, run ID `52764670161`; at checkpoint time it was still in progress at the `Analyze login callbacks and graphics capability gates` step. It includes expanded ARM disassembly targets for the High FPS setter, quality methods, UI toggle callbacks, GraphicQualityConfigData and GameFacade.SetFrameRate. Check final status/artifact before using it.
+- This work has not started an APK build, applied a native patch, spoofed a device model, or changed game graphics settings. The user previously requested investigation first and no graphics build yet.
+
+### Exact High FPS gates confirmed from 1.39 ARM disassembly
+- `ShowHighFrameOption()` RVA `0x0126F3F8`: UI visibility depends on DevSpecWhitelistDataManager singleton + matching row + row flag `bShowHighFramerateUI` at offset `0x28`. It does not check PlayerPrefs.
+- `HasHighFPSSetting()` RVA `0x0126F268`: calls `PlayerPrefsUtil.HasKey("HighFPS", false)`; it answers whether the local preference exists.
+- `GetHighFPSSetting()` RVA `0x0126F328`: calls `PlayerPrefsUtil.GetInt("HighFPS", 1, false)`; enum `On=0`, `Off=1`, missing key defaults Off.
+- `IsHighFramerate()` RVA `0x0126F0AC`:
+  - If the HighFPS key exists: `GetQuality(true) == 3` (Ultra) AND `GetHighFPSSetting() == 0` (On).
+  - If the key does not exist: returns matched whitelist row `bEnableHighFramerateDefault` at offset `0x29`.
+- Pad 6 user observation: Ultra preset selected; High FPS row absent. This confirms the visibility gate is false. A missing HighFPS key cannot explain row invisibility.
+- Forcing ShowHighFrameOption true would only expose the control; it does not itself set HighFPS=On or prove frame-rate application.
+- The row data is loaded through ConfigDataManager.LoadCSVNoCache. OnInit gathers Unity device model, processor type, graphics device name and system memory, scores candidate rows and selects a matching row. Actual whitelist CSV rows have not been recovered.
+- Neither `ASUS_I001D` (ROG Phone II) nor `SM-G975F` (Galaxy S10+) appears in available metadata/disassembly. Their whitelist eligibility is unconfirmed; do not spoof either based on guesswork.
+
+### New analysis targets
+The target list now includes:
+- `GameSettingData_SetHighFPSSetting` 0x01270D98
+- `GameSettingData_GetQuality` 0x0126EA30
+- `GameSettingData_SetQuality` 0x0126E884
+- `GameSettingData_GetGraphicQuality` 0x0126EE40
+- `GameFacade_SetFrameRate` 0x015FA1AC
+- `UISettingController_OnUIInit` 0x01973FF4
+- `UISettingToggleGroup_OnEnable` 0x01CA9954
+- `UISettingToggleGroup_SetTogglesGroup` 0x01CA9FE8
+- `UISettingToggleGroup_OnValueChange` 0x01CAA424
+- `UISettingToggleGroup_SetToggleValue` 0x01CAAC30
+- `GraphicQualityConfigData_LoadDataFromConfig` 0x0127DE68
+- `GraphicQualityConfigData_GetCurrentConfig` 0x0127EED8
+Ghidra pseudocode for several targets is unreliable (bad-instruction/context warnings); use Capstone ARM disassembly for exact instruction-level conclusions.
+
+### Next exact operations
+1. Inspect run #23's artifact and the newly added ARM disassembly for the High FPS setter, quality methods, frame-rate application and UI toggle callback wiring.
+2. Trace callers of GameSettingData.IsHighFramerate and GameFacade.SetFrameRate to determine the frame-rate value applied when HighFPS=On.
+3. Recover the DevSpecWhitelistData CSV ResourceID/data rows if possible; determine whether Pad 6 has a matched row and whether 2019 flagship candidates are actually listed.
+4. Only after those facts are established, propose a minimal native visibility patch and separate preference-setting route. Do not patch/build without explicit user approval.
