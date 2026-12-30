@@ -14,3 +14,5 @@ L UIModelGacha_RequestGachaInfoRes 0x010ED2E4
 M UIModelGacha_RequestGachaDescRes 0x010EB764
 N UIModelGacha_Purchase 0x010EDC08
 O UIModelGacha_ExchangeGachaExtraReward 0x010ED908
+
+# 2026-12-30 rerun: inspect the native PlatformRegister request path and login callbacks.
