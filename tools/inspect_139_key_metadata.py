@@ -103,6 +103,16 @@ def main(path, out):
             lines.append(f"utf16le={blob.decode('utf-16le','ignore').split(chr(0),1)[0]!r}")
         except Exception:
             pass
+    short_lines=[]
+    for pos in range(lit_off,lit_off+lit_bytes,8):
+        length,data_index=struct.unpack_from("<II",data,pos)
+        if length not in (8,10,14,16,24,32,40,64,128,176) or data_index+length>litdata_bytes:
+            continue
+        raw=data[litdata_off+data_index:litdata_off+data_index+length]
+        try: value=raw.decode("utf-8")
+        except UnicodeDecodeError: continue
+        short_lines.append(f"literal_index={(pos-lit_off)//8} length={length} data_index=0x{data_index:X} value={value!r}")
+    Path(out).with_name("key-sized-literals.txt").write_text("\\n".join(short_lines)+"\\n",encoding="utf-8")
     for off in key_offsets:
         lines.append(f"key occurrence 0x{off:X} exact={data[off:off+len(KEY)]==KEY}")
     for off in hash_offsets:
