@@ -11,6 +11,30 @@ KNOWN_KEY_VA = 0x02E1D930
 def main(path, out):
     data = Path(path).read_bytes()
     lines = [f"metadata bytes={len(data)} header={data[:64].hex()}"]
+    magic, version = struct.unpack_from("<II", data, 0)
+    header_pairs = [struct.unpack_from("<ii", data, 8+i*8) for i in range(32)]
+    lit_off, lit_bytes = header_pairs[0]
+    litdata_off, litdata_bytes = header_pairs[1]
+    string_off, string_bytes = header_pairs[2]
+    lines.append(f"magic=0x{magic:08X} version={version}")
+    lines.append(f"stringLiteralTable=0x{lit_off:X}+0x{lit_bytes:X}; literalData=0x{litdata_off:X}+0x{litdata_bytes:X}; stringData=0x{string_off:X}+0x{string_bytes:X}")
+    # Resolve each matching string literal table entry, not merely a raw file offset.
+    for label, needle in (("KEY", KEY), ("KNOWN_HASH", KNOWN_HASH)):
+        matches=[]
+        for pos in range(lit_off, lit_off+lit_bytes, 8):
+            length, data_index = struct.unpack_from("<II", data, pos)
+            if length == len(needle) and data_index+length <= litdata_bytes:
+                if data[litdata_off+data_index:litdata_off+data_index+length] == needle:
+                    matches.append((pos, (pos-lit_off)//8, data_index))
+        lines.append(f"{label} literal_entries=" + repr([(hex(p),i,hex(di)) for p,i,di in matches]))
+    # Locate the same values in the ordinary metadata string table.
+    for label, needle in (("KEY", KEY), ("KNOWN_HASH", KNOWN_HASH)):
+        offsets=[]; pos=string_off
+        while True:
+            pos=data.find(needle,pos,string_off+string_bytes)
+            if pos<0: break
+            offsets.append(pos); pos+=1
+        lines.append(f"{label} ordinary_string_offsets={[hex(x) for x in offsets]}")
     def all_offsets(needle):
         result=[]; pos=0
         while True:
