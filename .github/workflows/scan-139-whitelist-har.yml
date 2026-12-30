@@ -81,6 +81,12 @@ jobs:
                   unpacked=out/(p.stem+".unityfs")
                   unpacked.write_bytes(raw)
                   env=UnityPy.load(str(unpacked))
+                  files=getattr(env,"files",{})
+                  rows.append({"file":p.name,"env_type":type(env).__name__,
+                               "file_count":len(files) if hasattr(files,"__len__") else None,
+                               "file_names":[str(k) for k in list(files.keys())[:20]] if hasattr(files,"keys") else [],
+                               "env_object_count":len(env.objects) if hasattr(env.objects,"__len__") else None,
+                               "env_attributes":[k for k in dir(env) if not k.startswith("_")][:60]})
                   for obj in env.objects:
                       try:
                           data=obj.read()
