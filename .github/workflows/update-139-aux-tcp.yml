@@ -57,7 +57,19 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p input
-          gh release download build139 --pattern "Barbosa139-srv.apk" --dir input --repo "$GH_REPO"
+          BASE_INFO="$(gh run list --workflow build-139.yml --json databaseId,runNumber,status,conclusion --limit 20 2>/dev/null | python3 -c 'import json,sys; runs=json.load(sys.stdin); row=next((r for r in runs if r.get("status")=="completed" and r.get("conclusion")=="success"), None); print((str(row["databaseId"])+" "+str(row["runNumber"])) if row else "")' || true)"
+          if [ -n "$BASE_INFO" ]; then
+            read -r BASE_RUN_ID BASE_RUN_NUMBER <<< "$BASE_INFO"
+            echo "Using signed base APK artifact from build-139 run $BASE_RUN_NUMBER ($BASE_RUN_ID)"
+            if ! gh run download "$BASE_RUN_ID" --name "Barbosa139-srv-$BASE_RUN_NUMBER" --dir input --repo "$GH_REPO"; then
+              echo "Base workflow artifact unavailable; falling back to build139 release asset"
+            fi
+          fi
+          if [ ! -s input/Barbosa139-srv.apk ]; then
+            rm -f input/Barbosa139-srv.apk
+            gh release download build139 --pattern "Barbosa139-srv.apk" --dir input --repo "$GH_REPO"
+          fi
+          test -s input/Barbosa139-srv.apk
           ls -lh input/Barbosa139-srv.apk
 
       - name: Extract captured 1.39 waiting and battle streams
