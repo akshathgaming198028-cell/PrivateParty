@@ -109,6 +109,14 @@ class AuxiliaryTcpTests(unittest.TestCase):
                 self.assertEqual(second.status, 200)
                 self.assertNotEqual(second_grant["uid"], 10980827)
 
+                self.srv.ACCOUNT_STORE = self.srv.GuestAccountStore(Path(tmp) / "new-hint-account.json")
+                new_hint = self._invoke_http(
+                    "/oauth/guest/token/grant", method="POST",
+                    body=b"uid=new&password=&response_type=token&client_type=2",
+                    headers={"Content-Type": "application/x-www-form-urlencoded"})
+                self.assertEqual(new_hint.status, 200)
+                self.assertNotEqual(json.loads(new_hint.wfile.getvalue())["uid"], "new")
+
                 bad_shape = self._invoke_http(
                     "/oauth/guest/token/grant", method="POST",
                     body=b"uid=&password=&response_type=code&client_type=2")
