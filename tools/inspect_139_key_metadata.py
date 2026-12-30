@@ -92,6 +92,10 @@ def main(path, out):
         if off < 0 or off >= len(data):
             lines.append("outside metadata file"); continue
         blob=data[off:off+128]
+        before=data[max(0,off-32):off]
+        lines.append(f"before32={before.hex()}")
+        if off>=16:
+            lines.append("preceding_u32=" + repr([hex(struct.unpack_from("<I",data,p)[0]) for p in range(off-16,off,4)]))
         lines.append(f"raw128={blob.hex()}")
         # Show plausible null-terminated UTF-8 and UTF-16LE views.
         lines.append(f"utf8={blob.split(bytes([0]),1)[0]!r}")
