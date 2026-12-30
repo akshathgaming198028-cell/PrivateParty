@@ -428,3 +428,26 @@ New candidate discovered in metadata:
 Next: inspect `VibrateManager.isAsusRogPhone()` and `Awake()`, then determine whether that result is copied into `GameFacade.IsROGPhone`. If not, scan all code references/writers to the GameFacade static field at offset `0x78`. Do not claim ASUS_I001D spoofing works until the actual comparison is confirmed.
 
 No graphics patch, device spoof, PlayerPrefs modification, or APK build has been applied.
+
+
+## Follow-up static scan checkpoint — 2026-12-30 (run #28 complete; #29 running)
+
+- Branch at this checkpoint: `feature/legendary-139-aux-tcp`; source-analysis script commit before this docs update: `dda866340eeeb8813efc5a204544917e59d9d204`.
+- Run #28, ID `52767653169`, source commit `18d600ead7da2f2ea0bbc4591448c2dc18c719fa`, SUCCESS. Artifact ID `18248086595`, name `139-feature-method-decompilation`, SHA-256 `9ccb275509bb4174f623a93fda27014d071fcdfa463f50cadaabc321bb46a188`.
+- Run #28's first string-reference scanner found no direct ARM PC-relative literal-slot references to `ASUS_Z01QD`, `ASUS_I001D`, or `GameFacade__TypeInfo`. This is a limitation of the simple scanner, **not** proof that the binary has no references: IL2CPP string and type metadata can be accessed through metadata-usage indirection.
+- Updated `tools/disassemble_139_methods.py` to additionally scan the full ARM .text for `STRB` and `STR` instructions whose memory displacement is `0x78`, and report the containing method names/addresses. This is a candidate-writer search for `GameFacade.IsROGPhone`; offset-only matches can include unrelated classes and must be filtered by method context.
+- Run #29, ID `52768498543`, source commit `dda866340eeeb8813efc5a204544917e59d9d204`, is currently in progress. It is the analysis-only scan for all offset-`0x78` stores. It is not an APK build.
+
+### Current verified FPS logic (unchanged)
+- High FPS menu visibility still depends on the matched whitelist row's `bShowHighFramerateUI` flag (offset `0x28`).
+- Selecting HighFPS On (enum 0) applies 60 FPS; if `GameFacade.IsROGPhone` is true, `SetFrameRate(60)` upgrades to 90. Off (enum 1) applies 30 FPS.
+- Ultra quality (internal enum 3) is also required for `IsHighFramerate()` when the HighFPS preference key exists.
+- The Pad 6's live row, preference values, and `IsROGPhone` runtime value remain unmeasured. No model spoof or patch has been applied.
+
+### Next actions
+1. Review run #29's offset-`0x78` store list; identify likely GameFacade static-field writer(s) and add those methods as precise disassembly targets.
+2. Improve reference resolution for the `ASUS_Z01QD` literal through IL2CPP metadata-usage indirection or Ghidra references; do not interpret run #28's zero direct hits as absence.
+3. Recover the device whitelist data resource/table and verify the Pad 6 / ASUS rows and their capability flags.
+4. Only after evidence is complete, propose the minimal visibility change and a separate activation test. No patch, preference edit, spoof, or APK build without explicit approval.
+
+No game source or APK was modified. The new script change is research tooling only. The run #29 analysis result is pending.
