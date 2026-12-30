@@ -2455,3 +2455,16 @@ The new disassembly artifact `18199259683` resolves the Owner message body exact
 - The system message ID is `4` (`Owner`), registered by `ClientScene.RegisterSystemHandlers`.
 
 Therefore the logical Owner(4) payload is **packedUInt32(netId) followed by packedUInt32(playerControllerId)**. The exact packed integer byte encoding is the next tiny disassembly target (`ReadPackedUInt32` / `WritePackedUInt32`), and the runtime Frida probe now logs the parsed netId/controller pair without exposing raw buffers. `ObjectSpawnMessage.Deserialize` also confirms its first field is a packed netId at object offset `0x08`; the remaining spawn fields are still being mapped. This is a real protocol milestone, but no match reply bytes are invented without the actual runtime netId/controller values and packed encoding.
+
+
+## 1.39 ObjectSpawnMessage fields decoded — 2026-12-30
+
+The same artifact `18199259683` also resolves the ObjectSpawn message layout from its serializer/deserializer call targets:
+
+1. `netId`: packed UInt32, stored at message-object offset `0x08`.
+2. `assetId`: `NetworkHash128` (16 bytes), offset `0x0C`.
+3. `position`: `Vector3` (three floats), offset `0x1C`.
+4. `payload`: length-prefixed byte array via `ReadBytesAndSize`, pointer at offset `0x28`.
+5. `rotation`: `Quaternion` (16 bytes), offset `0x2C`; the deserializer reads it when at least 16 bytes remain, while the serializer writes it.
+
+This is now enough to recognize a real Unity ObjectSpawn message structurally once its enclosing transport frame is located. The Frida probe has been extended to log parsed spawn netId, position and payload length, without dumping the payload. The Owner(4) message separately supplies the local controller assignment. Expected successful order is therefore spawn/register identity -> OnStartClient -> owner assignment/CheckForOwner -> SetLocalPlayer -> InternalAddPlayer -> PlayerSetup.OnStartLocalPlayer. Still need packed-UInt32 byte encoding and capture/runtime correlation before constructing a server reply.
