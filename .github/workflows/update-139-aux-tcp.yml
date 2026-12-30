@@ -11,6 +11,11 @@ on:
       - "docs/server/replies.json"
       - "docs/server/login_data_local.b64"
       - "docs/server/tcp_conv.b64"
+      - "tools/build_139_replies_data.py"
+      - "tools/test_build_139_replies_data.py"
+      - "docs/server/replies.json"
+      - "docs/server/login_data_local.b64"
+      - "docs/server/tcp_conv.b64"
       - "tools/update_embedded_server.py"
       - "tools/verify_embedded_139_apk.py"
       - "tools/test_update_embedded_server.py"
@@ -99,24 +104,12 @@ jobs:
       - name: Generate active-branch HTTP, login and TCP reply module
         run: |
           set -euo pipefail
-          python3 - <<'PY'
-          import importlib.util
-          import json
-          from pathlib import Path
-          lines = [
-              "DATA = " + Path("docs/server/replies.json").read_text(encoding="utf-8").strip(),
-              "LOGIN_DATA_B64 = " + repr(Path("docs/server/login_data_local.b64").read_text().strip()),
-              "TCP_CONV_B64 = " + repr(Path("docs/server/tcp_conv.b64").read_text().strip()),
-          ]
-          output = Path("build/replies_data.py")
-          output.write_text("\n".join(lines) + "\n", encoding="utf-8")
-          spec = importlib.util.spec_from_file_location("active_replies", output)
-          module = importlib.util.module_from_spec(spec)
-          spec.loader.exec_module(module)
-          print("Active reply module:", len(module.DATA), "HTTP entries")
-          print("Login data chars:", len(module.LOGIN_DATA_B64))
-          print("TCP conversation chars:", len(module.TCP_CONV_B64))
-          PY
+          python3 tools/build_139_replies_data.py \
+            --replies docs/server/replies.json \
+            --login-data docs/server/login_data_local.b64 \
+            --tcp-conv docs/server/tcp_conv.b64 \
+            --output build/replies_data.py
+          python3 tools/test_build_139_replies_data.py -v
           python3 -m py_compile build/replies_data.py
 
       - name: Incrementally patch Barbosa with local server and UDP match replay
