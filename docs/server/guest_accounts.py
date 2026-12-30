@@ -93,12 +93,13 @@ class GuestAccountStore:
             if not self._valid_account(account):
                 return None
             profile = data.get("profile") if isinstance(data.get("profile"), dict) else {}
+            nickname = data.get("nickname", profile.get("nickname", ""))
             return {
                 "uid": account["uid"],
                 "open_id": account["open_id"],
                 "access_token": account["access_token"],
-                "nickname": profile.get("nickname", ""),
-                "needs_nickname": not bool(profile.get("nickname")),
+                "nickname": nickname,
+                "needs_nickname": not bool(nickname),
             }
 
     def save_profile(self, nickname=None, purchases=None):
@@ -112,7 +113,8 @@ class GuestAccountStore:
             if nickname is not None:
                 if not isinstance(nickname, str) or not nickname.strip() or len(nickname.strip()) > 32:
                     raise ValueError("nickname must contain 1..32 characters")
-                profile["nickname"] = nickname.strip()
+                data["nickname"] = nickname.strip()
+                profile.pop("nickname", None)
             if purchases is not None:
                 if not isinstance(purchases, dict):
                     raise ValueError("purchases must be an object")
