@@ -2507,3 +2507,18 @@ The recovered native match-server inventory confirms full bot simulation modules
 - Match lifecycle/results: `PlayerJoin` serializer (`message/playerjoin.go`), `JoinMatchFinished`, `computeMatchRankPoints`, `publishResult`, `writeLocalResult` (`results.go`).
 
 This confirms Smokey 2022 contains reusable BR, CS and training bot behavior. The fastest viable conversion is now clearer: reuse its roster/fill, bot state machine, navigation/combat and result/progression logic as references; reimplement the network output through 1.39's actual `PlayerJoin`/entity messages and captured command schemas. Do not drop the 1.70 native binary or command map directly into the 1.39 build. The 1.39 `cmd=101` PlayerJoin-family correlation remains strong but still requires 1.39 handler/schema confirmation.
+
+
+## 1.39 packed UInt32 byte encoding and Owner body helper — 2026-12-30
+
+The corrected ARM disassembly confirms the exact packed-UInt32 format used by OwnerMessage:
+
+- `0x00..0xF0`: one literal byte.
+- `0xF1..0x8EF`: two bytes: prefix `0xF1 + ((value - 0xF0) >> 8)`, then the low byte of `value - 0xF0`.
+- `0x8F0..0x18EF`: `F9`, then the low/high bytes of `value - 0x8F0`.
+- `0x18F0..0xFFFFFF`: `FA`, then three little-endian value bytes.
+- `0x1000000..0xFFFFFFFF`: `FB`, then four little-endian value bytes.
+
+Added `tools/unet_139_wire.py` with encoder/decoder and `encode_owner_message_body(net_id, player_controller_id)`. Added boundary-vector and Owner body tests in `tools/test_unet_139_wire.py`; the protocol workflow now runs them. Example only: `Owner(4)` body for `netId=1`, `playerControllerId=0` is `01 00`. That is the serialized body, not the complete transport frame; the outer frame still must be mapped. Negative Int16 controller IDs are sign-extended to UInt32 for writing and truncated back to Int16 on read.
+
+The Frida probe now watches `PlayerSetup.CallCmdCreateChar` and `CallRpcCreateChar`, logs packed UInt32 values written during those calls, logs the command/RPC method names and channel, and records incoming `NetworkServer.OnCommandMessage` / `ClientScene.OnRPCMessage`. This will reveal the actual command hash and client/server round-trip when the probe is run against a 1.39 client. Saved-player contents remain unlogged.
