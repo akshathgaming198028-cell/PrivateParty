@@ -259,3 +259,46 @@ The corrected run #17 artifact confirms the gate formulas, but not the live Xiao
 For Pad 6, actual values still require the app's current PlayerPrefs (key existence/value and quality), the actual best-matched whitelist row, or a runtime trace. The current repository does not contain that device-specific state. Do not report true/false values or force flags without it. No APK build or graphics patch was made.
 
 Latest branch checkpoint before this addendum: `9f64067f069b104273935c615f9a6da75e0974fc`. Analysis run #17 remains successful; run #174 remains the latest successful APK build.
+
+
+## Task 1 complete: first-login MajorLogin status split — 2026-12-30
+
+Implemented in `docs/server/srv_139.py`:
+- The `POST /MajorLogin` handler obtains the durable local guest account.
+- If `account["needs_nickname"]` is true (no saved nickname), it returns an empty HTTP 404 immediately. This is the exact 1.39 client signal for `PropID_LoginRetNewUser`.
+- If a nickname is already saved, it continues through the normal MajorLogin protobuf rewrite and returns HTTP 200 with local UID, session JWT and local server URL.
+- No nickname or account data is sent in the 404 body; the client branch is status-code driven.
+- The existing `/PlatformRegister` route saves the chosen nickname into the same per-install profile store, so the next MajorLogin is classified as an existing account.
+
+Regression coverage in `tools/test_srv139_aux_tcp.py`:
+- `test_guest_grant_inspect_and_major_login_http_flow`: fresh guest grant, then MajorLogin => HTTP 404 with empty body.
+- `test_major_login_http_route_returns_local_account_and_session_token`: first MajorLogin => 404; save `ReturningGuest` on the same guest; second MajorLogin => HTTP 200 with valid local UID/session JWT and nickname `ReturningGuest`.
+- `test_major_login_rewrite_failure_never_returns_captured_public_endpoint`: explicitly saves an existing nickname before testing the 502 rewrite-failure guard, because fresh accounts now correctly exit via 404.
+
+Validation:
+- Workflow `Test 1.39 server protocol research`, run #534, ID `52731531409`, commit `dd3c451cdb08b29593e9a0bcb64c540c3f741b06`: SUCCESS.
+- Protocol regression suite: 43 tests ran, all passed. The two key status-case tests above passed; rewrite-failure guard passed; workflow compile steps passed.
+- Earlier runs #532 and #533 failed during the staged test updates (initial assertions still expected 200 for a fresh account; then one existing-account rewrite-failure fixture had not yet saved a nickname). Both issues were corrected before run #534.
+- Build workflow side effect: pushes to the server/test paths automatically triggered APK workflows. Run #30 (ID `52731284224`) began on code commit `af2e9585...` before the final tests passed; it is not treated as an approved/test-gated candidate. Incremental candidate run #177 (ID `52731531444`) passed its own “Syntax and protocol regression tests” step before entering its APK build stages. At checkpoint time #177 was still in progress. Do not install or call any candidate verified until its final artifact, DEX/signature gates and source commit are checked. This automation trigger was not manually requested; no further build should be started for the graphics analysis.
+- No device test has yet confirmed the first-install 404 → name UI → registration → returning 200 cycle. PC tests establish the server's two status cases only.
+
+## Task 2 graphics analysis — Pad 6 observation incorporated (analysis only)
+
+User observation on run #174 / Xiaomi Pad 6: Graphics has Smooth, Standard and Ultra (Ultra selected); Brightness has Classic and Very Bright (Very Bright selected); High FPS and Shadow rows are absent. Treating the observed absence as the UI gate methods returning false:
+
+- `ShowHighFrameOption() == false` means there is no matching device whitelist row, or the selected row has `bShowHighFramerateUI=false`. This method does not consult the `HighFPS` PlayerPrefs key. A missing preference key cannot explain the missing High FPS row.
+- `ShowShadowOption() == false` means the `ShowShadow` PlayerPrefs key is absent **and** there is no matching row with `bEnableRTShadow=true` (either no matched row or its flag is false). If the key existed, the method would return true regardless of whether its stored value was On or Off.
+- The selected Ultra graphics preset does not prove `IsHighFramerate()==true`. If the HighFPS key exists, the client requires Quality==3 and HighFPS=On(0); if it does not exist, the matched row's `bEnableHighFramerateDefault` decides. The UI preset label alone does not establish the internal Quality enum or frame-rate gate.
+- `GetShadowSetting()` defaults to Off(1) when no ShowShadow key exists. Visibility and actual shadow enablement are separate.
+
+Smallest UI visibility changes (not applied):
+1. High FPS row: set `bShowHighFramerateUI=true` on the exact matched Pad 6 whitelist row; if there is no matched row, add a Pad 6 row with correct model/OS/CPU/GPU/RAM match fields and that flag. Creating a HighFPS preference key alone cannot make this row appear.
+2. Shadow row: either create the `ShowShadow` PlayerPrefs key (even value Off=1 makes the row visible), or set `bEnableRTShadow=true` on the exact matched whitelist row. To actually enable shadows, the preference must be On=0 and the rendering path must be validated; setting the key to Off only exposes the option.
+
+No-root distinction:
+- The observed false Shadow gate already proves the preference key is absent under the traced method formula; it also means the whitelist fallback did not enable the row. What remains unknown is whether there is no matched whitelist row or the matched row's RT-shadow flag is false.
+- The High FPS visibility result is purely a whitelist-match/flag result; PlayerPrefs key existence is a separate setting gate.
+- PlayerPrefs are in app-private storage. On a non-rooted production install they are not normally readable through ordinary `adb pull`; direct inspection requires a debuggable `run-as` path, an app-provided diagnostic/export, or runtime instrumentation. No such access is established here.
+- A whitelist table packaged in the APK can potentially be extracted without root by pulling the installed APK via package-manager paths and inspecting its assets. If the table is remote, encrypted, or cached in private app storage, that route may not reveal the live row. Thus root is not inherently required to inspect packaged whitelist data, but the current UI observation alone cannot distinguish “no matched row” from “matched row flag false.” A runtime trace of the selected row is the definitive route.
+
+No graphics source, preferences, whitelist row, or APK was changed for Task 2. No graphics build is authorized or required. Run #174 remains the last device-tested APK; its graphics rows remain hidden as observed.
