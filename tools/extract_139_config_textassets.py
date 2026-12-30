@@ -8,21 +8,25 @@ def main(root, outdir):
     root=Path(root); out=Path(outdir); out.mkdir(parents=True,exist_ok=True)
     report=[]
     for path in sorted(root.rglob("*.cab")):
+        # Entry 29 is the config/bundle CAB identified in fileinfo; other
+        # captured CABs are cosmetic/config side bundles and are not needed here.
+        if "entry-29-body-CAB" not in path.name:
+            continue
         try:
             env=UnityPy.load(str(path))
             for obj in env.objects:
+                typ=obj.type.name
+                if typ != "TextAsset":
+                    report.append({"source":str(path),"type":typ,"path_id":obj.path_id,"skipped":True})
+                    continue
                 try:
                     data=obj.read()
-                    typ=obj.type.name
                     name=getattr(data,"m_Name","") or ""
-                    if typ=="TextAsset":
-                        raw=bytes(getattr(data,"m_Script",b""))
-                        filename=(name or f"{path.stem}_{obj.path_id}").replace("/","_").replace("\\","_")
-                        dest=out/(filename+".bytes")
-                        dest.write_bytes(raw)
-                        report.append({"source":str(path),"type":typ,"name":name,"path_id":obj.path_id,"size":len(raw),"sha256":hashlib.sha256(raw).hexdigest(),"output":str(dest),"preview_hex":raw[:64].hex(),"preview_ascii":raw[:128].decode("utf-8","replace")})
-                    else:
-                        report.append({"source":str(path),"type":typ,"name":name,"path_id":obj.path_id})
+                    raw=bytes(getattr(data,"m_Script",b""))
+                    filename=(name or f"{path.stem}_{obj.path_id}").replace("/","_").replace("\\","_")
+                    dest=out/(filename+".bytes")
+                    dest.write_bytes(raw)
+                    report.append({"source":str(path),"type":typ,"name":name,"path_id":obj.path_id,"size":len(raw),"sha256":hashlib.sha256(raw).hexdigest(),"output":str(dest),"preview_hex":raw[:64].hex(),"preview_ascii":raw[:128].decode("utf-8","replace")})
                 except Exception as e:
                     report.append({"source":str(path),"path_id":obj.path_id,"error":str(e)})
         except Exception as e:
