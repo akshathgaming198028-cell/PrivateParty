@@ -144,9 +144,10 @@ class AuxiliaryTcpTests(unittest.TestCase):
                     "/MajorLogin", method="POST", body=bytes(762),
                     headers={"Content-Type": "application/octet-stream",
                              "Authorization": "Bearer local-test-session"})
-                self.assertEqual(login.status, 200)
-                login_fields = self.srv.parse_proto_fields(login.wfile.getvalue())
-                self.assertEqual(next(value for field, wire, value in login_fields if field == 1 and wire == 0), grant["uid"])
+                # A newly granted guest has no saved nickname, so 1.39 must
+                # receive the 404 that raises PropID_LoginRetNewUser.
+                self.assertEqual(login.status, 404)
+                self.assertEqual(login.wfile.getvalue(), b"")
             finally:
                 self.srv.ACCOUNT_STORE = old_store
 
@@ -567,6 +568,23 @@ class AuxiliaryTcpTests(unittest.TestCase):
                 handler.send_header = lambda _key, _value: None
                 handler.end_headers = lambda: None
                 self.srv.H._handle(handler)
+                # First login: the client interprets 404 as the New User path.
+                self.assertEqual(handler.status, 404)
+                self.assertEqual(handler.wfile.getvalue(), b"")
+
+                # After the player registers a nickname, the same guest account
+                # is an existing account and must receive the normal 200 reply.
+                self.srv.ACCOUNT_STORE.save_profile(nickname="ReturningGuest")
+                handler = object.__new__(self.srv.H)
+                handler.path = "/MajorLogin"
+                handler.command = "POST"
+                handler.headers = {"Content-Length": "0"}
+                handler.rfile = io.BytesIO()
+                handler.wfile = io.BytesIO()
+                handler.send_response = lambda code: setattr(handler, "status", code)
+                handler.send_header = lambda _key, _value: None
+                handler.end_headers = lambda: None
+                self.srv.H._handle(handler)
                 self.assertEqual(handler.status, 200)
                 fields = self.srv.parse_proto_fields(handler.wfile.getvalue())
                 self.assertEqual(next(value for field, wire, value in fields if field == 1 and wire == 0), grant["uid"])
@@ -576,7 +594,7 @@ class AuxiliaryTcpTests(unittest.TestCase):
                 claims_part = session_jwt.split(".")[1]
                 claims = json.loads(base64.urlsafe_b64decode(claims_part + "=" * (-len(claims_part) % 4)))
                 self.assertEqual(claims["uid"], grant["uid"])
-                self.assertEqual(claims["nickname"], "")
+                self.assertEqual(claims["nickname"], "ReturningGuest")
                 self.assertEqual(claims["client_version"], "1.39.0")
                 self.assertEqual(set(claims), {
                     "apk_signature", "avatar_id", "banner_id", "client_version",
