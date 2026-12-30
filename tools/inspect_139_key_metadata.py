@@ -48,9 +48,9 @@ def main(path, out):
         matches=[]
         for pos in range(lit_off,lit_off+lit_bytes,8):
             length, index = struct.unpack_from("<II",data,pos)
-            if index == data_index:
+            if index <= data_index < index+length:
                 raw=data[litdata_off+index:litdata_off+index+length]
-                matches.append(((pos-lit_off)//8,length,raw[:96].decode("utf-8","replace")))
+                matches.append(((pos-lit_off)//8,length,data_index-index,raw[:256].decode("utf-8","replace")))
         lines.append(f"literal at VA 0x{va:08X}: fileoff=0x{file_off:X} dataIndex=0x{data_index:X} entries={matches}")
     lines.append(f"stringLiteralTable=0x{lit_off:X}+0x{lit_bytes:X}; literalData=0x{litdata_off:X}+0x{litdata_bytes:X}; stringData=0x{string_off:X}+0x{string_bytes:X}")
     # Resolve each matching string literal table entry, not merely a raw file offset.
