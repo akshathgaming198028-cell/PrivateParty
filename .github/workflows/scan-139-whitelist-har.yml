@@ -81,6 +81,7 @@ jobs:
                   unpacked=out/(p.stem+".unityfs")
                   unpacked.write_bytes(raw)
                   env=UnityPy.load(str(unpacked))
+                  env.load_files()
                   files=getattr(env,"files",{})
                   rows.append({"file":p.name,"env_type":type(env).__name__,
                                "file_count":len(files) if hasattr(files,"__len__") else None,
