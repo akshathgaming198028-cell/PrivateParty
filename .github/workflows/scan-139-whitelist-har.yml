@@ -1,0 +1,89 @@
+name: Search captured 1.39 config traffic for device whitelist
+on:
+  push:
+    branches:
+      - feature/legendary-139-aux-tcp
+    paths:
+      - ".github/workflows/scan-139-whitelist-har.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download existing Research HAR captures and server archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir -p input build
+          for pattern in "Barbosa.Lobby.har" "HTTPToolkit_2026-12-12_19-01.har" "HTTPToolkit_2026-12-13_18-10.har" "HTTPToolkit_2026-12-13_18-12.har" "HTTPToolkit_2026-12-13_19-06.har" "2022.Server.stuff.zip" "nextdata.zip"; do
+            gh release download Research --pattern "$pattern" --dir input --repo "$GH_REPO" || echo "MISSING: $pattern"
+          done
+          ls -lh input
+      - name: Search HAR request URLs and response bodies
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import base64, json, re, zipfile
+          from pathlib import Path
+          out=Path("build"); needles=[b"DeviceSpecWhitelist",b"CONFIG_DEVICE_SPEC_WHITELIST",b"ASUS_Z01QD",b"DevSpecWhitelistData"]
+          report=[]
+          for path in Path("input").glob("*.har"):
+              try: har=json.loads(path.read_text(errors="replace"))
+              except Exception as e:
+                  report.append({"file":path.name,"error":str(e)}); continue
+              for i,entry in enumerate(har.get("log",{}).get("entries",[])):
+                  req=entry.get("request",{}); resp=entry.get("response",{})
+                  url=req.get("url","")
+                  content=resp.get("content",{}); body=content.get("text","")
+                  if content.get("encoding")=="base64":
+                      try: raw=base64.b64decode(body)
+                      except Exception: raw=body.encode(errors="ignore")
+                  else: raw=body.encode(errors="ignore")
+                  hay=url.encode()+b"\n"+raw
+                  found=[n.decode() for n in needles if n.lower() in hay.lower()]
+                  if found or any(x in url.lower() for x in ["config","resconf","live","hotupdate"]):
+                      item={"file":path.name,"index":i,"url":url,"method":req.get("method"),
+                            "status":resp.get("status"),"mime":content.get("mimeType"),
+                            "body_size":len(raw),"matches":found}
+                      if found:
+                          dest=out/(path.stem+f"-entry-{i}-body.bin")
+                          dest.write_bytes(raw); item["body_file"]=str(dest)
+                      report.append(item)
+          (out/"har-config-hits.json").write_text(json.dumps(report,indent=2))
+          print(json.dumps(report,indent=2)[:30000])
+          PY
+      - name: Inventory existing server ZIPs for config payloads
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, zipfile
+          from pathlib import Path
+          rows=[]
+          for p in Path("input").glob("*.zip"):
+              try:
+                  with zipfile.ZipFile(p) as z:
+                      for i in z.infolist():
+                          n=i.filename
+                          if any(k in n.lower() for k in ["devicespec","whitelist","config","resconf","live/","hotupdate"]):
+                              rows.append({"archive":p.name,"path":n,"size":i.file_size})
+              except Exception as e: rows.append({"archive":p.name,"error":str(e)})
+          Path("build/server-zip-config-inventory.json").write_text(json.dumps(rows,indent=2))
+          print(json.dumps(rows,indent=2)[:30000])
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 139-device-whitelist-captured-config-traffic
+          path: |
+            build/har-config-hits.json
+            build/server-zip-config-inventory.json
+            build/*-body.bin
+          if-no-files-found: error
+          retention-days: 30
