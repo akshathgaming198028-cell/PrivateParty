@@ -21,6 +21,11 @@ TARGET_NAMES = (
     "UISettingController__OnUIInit_m__3",
     "UISettingToggleGroup_OnValueChange",
     "UISettingToggleGroup_SetToggleValue",
+    "UISettingController__OnUIInit_m__E",
+    "UISettingController_OnQualityChange",
+    "UISettingToggleGroup_Awake",
+    "UISettingToggleGroup_OnEnable",
+    "UISettingToggleGroup_SetTogglesGroup",
 )
 
 def sign_extend_24(value):
@@ -55,7 +60,7 @@ def main(elf_path, metadata_path, output_path):
         raw = section.data()
     code = bytes(b ^ XOR_KEY for b in raw)
     decoder = Cs(CS_ARCH_ARM, CS_MODE_ARM | CS_MODE_LITTLE_ENDIAN)
-    decoder.detail = False
+    decoder.detail = True
 
     targets = {}
     for name in TARGET_NAMES:
@@ -82,11 +87,40 @@ def main(elf_path, metadata_path, output_path):
                 calls[name].append((callsite, caller_start, caller_name, branch_kind))
 
     def disassemble_range(start, end):
-        start_off = max(0, start - text_address)
-        end_off = min(len(code), end - text_address)
-        if start_off >= end_off:
-            return []
-        return list(decoder.disasm(code[start_off:end_off], start))
+        # Follow reachable ARM basic blocks so inline literal pools are not
+        # mistaken for instructions and later callback setup is not skipped.
+        pending = [start]
+        visited = set()
+        decoded = {}
+        while pending:
+            block_start = pending.pop(0)
+            if block_start in visited or not (start <= block_start < end):
+                continue
+            visited.add(block_start)
+            address = block_start
+            while address < end:
+                offset = address - text_address
+                if offset < 0 or offset + 4 > len(code):
+                    break
+                batch = list(decoder.disasm(code[offset:offset + 4], address, count=1))
+                if not batch:
+                    break
+                ins = batch[0]
+                decoded[ins.address] = ins
+                next_address = ins.address + ins.size
+                mnemonic = ins.mnemonic.lower()
+                is_call = mnemonic in ("bl", "blx")
+                is_branch = mnemonic.startswith("b") and not is_call
+                if is_branch and ins.operands and ins.operands[0].type == 2:
+                    target = ins.operands[0].imm & ~1
+                    if start <= target < end and target not in visited:
+                        pending.append(target)
+                    if mnemonic == "b":
+                        break
+                if (mnemonic == "bx" and "lr" in ins.op_str) or (mnemonic == "pop" and "pc" in ins.op_str):
+                    break
+                address = next_address
+        return [decoded[key] for key in sorted(decoded)]
 
     lines = [
         "PrivateParty 1.39 FPS startup caller trace",
