@@ -185,6 +185,25 @@ def main(lib_path, metadata_path, output_path, xor_key=0x4B):
     for item in in_text:
         by_name[item[1]].append(item)
     targets = {name: by_name[name][0][0] for name in TARGETS if by_name.get(name)}
+    # Il2CppInspector exposes ProtoMember custom-attribute generator addresses
+    # in the generated types.cs comments. These generators embed the actual
+    # protobuf field numbers in their constructor calls.
+    targets.update({
+        "ProtoMember_LoginRes_account_id": 0x0042F9E0,
+        "ProtoMember_LoginRes_account_type": 0x0042F9F4,
+        "ProtoMember_LoginRes_region": 0x0042FA08,
+        "ProtoMember_LoginRes_nickname": 0x0042FA60,
+        "ProtoMember_LoginRes_create_at": 0x0042FAB8,
+        "ProtoMember_LoginRes_level": 0x0042FACC,
+        "ProtoMember_LoginRes_exp": 0x0042FAE0,
+        "ProtoMember_LoginRes_chat_server": 0x0042FAF4,
+        "ProtoMember_LoginRes_coins": 0x0042FB08,
+        "ProtoMember_LoginRes_gems": 0x0042FB1C,
+        "ProtoMember_LoginRes_notification_channel": 0x0042FB30,
+        "ProtoMember_LoginRes_voice_server": 0x0042FB88,
+        "ProtoMember_LoginRes_event_log_url": 0x0042FB9C,
+        "ProtoMember_LoginRes_region_id_mapping": 0x0042FBF4,
+    })
 
     thumb = Cs(CS_ARCH_ARM, CS_MODE_THUMB | CS_MODE_LITTLE_ENDIAN)
     arm = Cs(CS_ARCH_ARM, CS_MODE_ARM | CS_MODE_LITTLE_ENDIAN)
