@@ -60,3 +60,16 @@ The candidate is now eligible for device testing. CI success and DEX counts prov
 4. Then investigate mode selection, matchmaking, waiting-island character spawn/camera, and match flow.
 
 See `LOCAL_MATCH_PROGRESS.md` for broader project state and device symptom.
+
+
+## Cross-chat continuity and checkpoint rule
+
+The following exact restart instruction is the supported handoff for a new ChatGPT chat:
+
+> Continue PrivateParty 1.39. Read CONTINUE_HERE.md and LOCAL_MATCH_PROGRESS.md from the latest feature/legendary-139-aux-tcp branch. Verify the latest commits and continue exactly where work stopped.
+
+On every resume, the assistant must re-read BOTH files from the latest branch, verify the current branch HEAD and newest Actions run (including status/conclusion, jobs/steps, and artifact where relevant), inspect commits made after the recorded checkpoint, then continue from the newest verified state. Do not rely on an old chat transcript or assume the previously reported run is still latest.
+
+After every meaningful implementation, investigation, build, test, or handoff milestone, update BOTH Markdown checkpoints with: date, branch and resulting commit, what changed, evidence/results, run number and ID if applicable, artifact identity/hash if applicable, known failures/unknowns, exact next action, and whether user/device input is required. Commit the checkpoint updates to this branch. If work is interrupted, record the precise stopping point and next operation before stopping whenever possible.
+
+This makes the repository the durable source of truth across chats. A new chat can recover the recorded project state and resume the workflow, but it cannot recover unrecorded work, transient tool state, or a device test that has not been reported. Therefore, checkpoint before handoff and record user-provided device feedback/logs as soon as received.
