@@ -49,6 +49,7 @@ TARGETS = [
     "ClientScene_RegisterSystemHandlers", "ClientScene__cctor",
     "ClientScene_OnOwnerMessage", "ClientScene_OnObjectSpawnScene",
     "NetworkClient_RegisterHandler", "NetworkClient_RegisterHandlerSafe",
+    "NetworkMessageHandlers_RegisterHandler", "NetworkMessageHandlers_RegisterHandlerSafe",
     "NetworkClient_1_RegisterHandler",
     "NetworkMessageDispatcher_RegisterHandler",
     "NetworkMessageDispatcher_GetCmdType", "NetworkMessageDispatcher_Invoke",
