@@ -26,6 +26,10 @@ def main(path, out):
         pairs=[struct.unpack_from("<II",data,p) for p in range(usage_pairs_off,usage_pairs_off+usage_pairs_bytes,8)]
         for token in [0x18AD,0xBBF6]:
             lines.append(f"usage token 0x{token:X}: listEntry={lists[token] if token<len(lists) else None} pairEntry={pairs[token] if token<len(pairs) else None}")
+        for label, lit_index in (("KEY",7284),("KNOWN_HASH",16166)):
+            encoded_sources=[(lit_index << 3) | t for t in range(8)]
+            found=[(i,dest,src,src&7,src>>3) for i,(dest,src) in enumerate(pairs) if src in encoded_sources]
+            lines.append(f"{label} usage pairs=" + repr([(i,hex(dest),hex(src),typ,idx) for i,dest,src,typ,idx in found]))
         for idx,(dest,src) in enumerate(pairs):
             if src in (0x18AD,0xBBF6) or (src>>3)==3834 or (src&7)==5 and (src>>3)<17770 and src in (0x18AD,0xBBF6):
                 stype=src&7; sidx=src>>3
@@ -70,7 +74,7 @@ def main(path, out):
     # to inspect the IV string pointer recovered from Key..cctor.
     base = KNOWN_KEY_VA - (key_offsets[0] if key_offsets else 0)
     lines.append(f"\ninferred_metadata_va_base=0x{base:08X}")
-    for va in [0x02E02080,0x02E03920,0x02E19DF0,0x02E1D924,0x02E1D930]:
+    for va in [0x02E02080,0x02E03920,0x02E19DF0,0x02E1D924,0x02E1D930,0x02E1DCEC,0x02E1DCF0]:
         off=va-base
         lines.append(f"\nVA=0x{va:08X} file_offset=0x{off:X}")
         if off < 0 or off >= len(data):
