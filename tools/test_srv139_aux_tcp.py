@@ -47,6 +47,52 @@ class AuxiliaryTcpTests(unittest.TestCase):
         cls.srv.log = lambda _message: None
 
 
+    def _invoke_http(self, path, method="GET", body=b"", headers=None):
+        handler = object.__new__(self.srv.H)
+        handler.path = path
+        handler.command = method
+        handler.headers = {"Content-Length": str(len(body)), **(headers or {})}
+        handler.rfile = io.BytesIO(body)
+        handler.wfile = io.BytesIO()
+        handler.status = None
+        handler.response_headers = {}
+        handler.send_response = lambda code: setattr(handler, "status", code)
+        handler.send_header = lambda key, value: handler.response_headers.__setitem__(key, value)
+        handler.end_headers = lambda: None
+        self.srv.H._handle(handler)
+        return handler
+
+    def test_guest_grant_inspect_and_major_login_http_flow(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            old_store = self.srv.ACCOUNT_STORE
+            self.srv.ACCOUNT_STORE = self.srv.GuestAccountStore(Path(tmp) / "account.json")
+            try:
+                granted = self._invoke_http("/oauth/guest/token/grant", method="POST")
+                self.assertEqual(granted.status, 200)
+                self.assertIn("application/json", granted.response_headers["Content-Type"])
+                grant = json.loads(granted.wfile.getvalue())
+                self.assertEqual(grant["code"], 0)
+                self.assertGreater(grant["expiry_time"], 0)
+
+                valid = self._invoke_http(
+                    "/oauth/token/inspect?access_token=" + grant["access_token"])
+                self.assertEqual(valid.status, 200)
+                self.assertIn("application/json", valid.response_headers["Content-Type"])
+                self.assertEqual(json.loads(valid.wfile.getvalue())["uid"], grant["uid"])
+
+                invalid = self._invoke_http(
+                    "/oauth/token/inspect?access_token=not-stored")
+                self.assertEqual(invalid.status, 401)
+                self.assertIn("application/json", invalid.response_headers["Content-Type"])
+                self.assertEqual(json.loads(invalid.wfile.getvalue())["code"], 401)
+
+                login = self._invoke_http("/MajorLogin", method="POST")
+                self.assertEqual(login.status, 200)
+                login_fields = self.srv.parse_proto_fields(login.wfile.getvalue())
+                self.assertEqual(next(value for field, wire, value in login_fields if field == 1 and wire == 0), grant["uid"])
+            finally:
+                self.srv.ACCOUNT_STORE = old_store
+
     def test_start_guard_is_process_wide_across_module_aliases(self):
         key = "_privateparty_srv139_start_registry"
         previous = getattr(builtins, key, None)
