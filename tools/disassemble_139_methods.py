@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Disassemble selected 1.39 IL2CPP methods from XOR-protected ARM32 ARM-state text."""
+import bisect
 import json
 import sys
 from collections import defaultdict
@@ -186,7 +187,8 @@ def disassemble_arm_function(decoder, code, text_addr, start, end):
 def main(lib_path, metadata_path, output_path, xor_key=0x4B):
     methods = []
     with open(metadata_path, encoding="utf-8") as stream:
-        walk(json.load(stream), methods)
+        metadata = json.load(stream)
+        walk(metadata, methods)
     methods = sorted(set(methods))
     with open(lib_path, "rb") as stream:
         elf = ELFFile(stream)
@@ -195,6 +197,11 @@ def main(lib_path, metadata_path, output_path, xor_key=0x4B):
             raise RuntimeError("ELF has no .text section")
         raw_code = text.data()
         text_addr = text["sh_addr"]
+        mapped_sections = [
+            (int(section["sh_addr"]), section.data())
+            for section in elf.iter_sections()
+            if int(section["sh_size"]) > 0 and section.data()
+        ]
     # Il2CppInspector log reports Binary file XOR decryptor, key 0x4B,
     # stripe size 0. Apply that bytewise transform to .text before decoding.
     code = bytes(byte ^ xor_key for byte in raw_code) if xor_key is not None else raw_code
@@ -204,6 +211,74 @@ def main(lib_path, metadata_path, output_path, xor_key=0x4B):
     for item in in_text:
         by_name[item[1]].append(item)
     targets = {name: by_name[name][0][0] for name in TARGETS if by_name.get(name)}
+
+    # Resolve references to the ASUS model literal and GameFacade type-info
+    # pointer. This helps locate the code that sets GameFacade.IsROGPhone;
+    # the static constructor alone does not necessarily initialize that flag.
+    address_map = metadata.get("addressMap", {})
+    special_addresses = {}
+    for item in address_map.get("stringLiterals", []):
+        if item.get("string") in ("ASUS_Z01QD", "ASUS_I001D"):
+            try:
+                special_addresses[int(item["virtualAddress"], 16)] = (
+                    item.get("name", "string") + "=" + item.get("string", "")
+                )
+            except (KeyError, TypeError, ValueError):
+                pass
+    for item in address_map.get("typeInfoPointers", []):
+        if item.get("name") == "GameFacade__TypeInfo":
+            try:
+                special_addresses[int(item["virtualAddress"], 16)] = "GameFacade__TypeInfo"
+            except (KeyError, TypeError, ValueError):
+                pass
+
+    def read_word(va):
+        for section_addr, section_data in mapped_sections:
+            offset = va - section_addr
+            if 0 <= offset <= len(section_data) - 4:
+                return int.from_bytes(section_data[offset:offset + 4], "little")
+        return None
+
+    special_refs = []
+    for ins in arm.disasm(code, text_addr):
+        if not ins.mnemonic.startswith("ldr") or len(ins.operands) < 2:
+            continue
+        op = ins.operands[1]
+        if op.type != 3 or ins.reg_name(op.mem.base) != "pc":
+            continue
+        literal_slot = (ins.address + 8 + op.mem.disp) & 0xFFFFFFFF
+        loaded_word = read_word(literal_slot)
+        matches = []
+        if literal_slot in special_addresses:
+            matches.append((literal_slot, special_addresses[literal_slot]))
+        if loaded_word in special_addresses:
+            matches.append((loaded_word, special_addresses[loaded_word]))
+        for target_va, label in matches:
+            method_index = bisect.bisect_right(method_addresses, ins.address) - 1
+            method_start = method_addresses[method_index] if method_index >= 0 else text_addr
+            method = method_by_start.get(method_start, (method_start, "unknown", ""))
+            special_refs.append((ins.address, method[1], method_start, label, literal_slot, loaded_word))
+
+    lines.append("## ASUS / GameFacade static-data reference scan")
+    lines.append("References below are candidate xrefs from ARM PC-relative literal loads; confirm each in the emitted instruction context.")
+    if not special_refs:
+        lines.append("No direct PC-relative literal-slot references to the selected ASUS model strings or GameFacade type-info pointer were found.")
+    for source, method_name, method_start, label, slot, value in special_refs:
+        lines.append(
+            f"- 0x{source:08X}: {label}; caller={method_name} @ 0x{method_start:08X}; "
+            f"literal_slot=0x{slot:08X}; loaded_word={('0x%08X' % value) if value is not None else 'unmapped'}"
+        )
+        # If a method references GameFacade's type-info pointer, report byte
+        # stores at static-field offset 0x78 as possible IsROGPhone writers.
+        if label == "GameFacade__TypeInfo":
+            next_methods = [x for x in method_addresses if x > method_start]
+            method_end = min(next_methods) if next_methods else min(text_end, method_start + 0x4000)
+            method_code = code[method_start - text_addr:method_end - text_addr]
+            for candidate in arm.disasm(method_code, method_start):
+                if candidate.mnemonic.startswith("strb") and len(candidate.operands) >= 2:
+                    mem = candidate.operands[1]
+                    if mem.type == 3 and mem.mem.disp == 0x78:
+                        lines.append(f"  possible IsROGPhone byte store: 0x{candidate.address:08X}: {candidate.mnemonic} {candidate.op_str}")
     # Il2CppInspector exposes ProtoMember custom-attribute generator addresses
     # in the generated types.cs comments. These generators embed the actual
     # protobuf field numbers in their constructor calls.
