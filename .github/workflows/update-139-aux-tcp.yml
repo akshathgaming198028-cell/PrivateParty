@@ -80,23 +80,68 @@ jobs:
       - name: Redirect hardcoded login host in client DEX
         run: |
           set -euo pipefail
-          mkdir -p build
+          mkdir -p build input
           apktool d -f -o build/redirect-dec input/Barbosa139-srv.apk
-          grep -rl 'https://connect.barbosasmobile.com' build/redirect-dec/smali* | tee build/redirected-smali-files.txt
-          test -s build/redirected-smali-files.txt
-          grep -rl 'https://connect.barbosasmobile.com' build/redirect-dec/smali* | xargs -r sed -i 's#https://connect.barbosasmobile.com#http://127.0.0.1:8088#g'
-          echo "redirected smali files: $(wc -l < build/redirected-smali-files.txt)"
-          if grep -R 'https://connect.barbosasmobile.com' build/redirect-dec/smali*; then
-            echo "ERROR: original login host remains in decoded smali" >&2
-            exit 1
-          fi
+          python3 - <<'PY'
+          from pathlib import Path
+          old = "https://connect.barbosasmobile.com"
+          new = "http://127.0.0.1:8088"
+          root = Path("build/redirect-dec")
+          smali_dirs = sorted(p for p in root.glob("smali*") if p.is_dir())
+          if not smali_dirs:
+              raise SystemExit("ERROR: apktool produced no smali directories")
+          files = hits = 0
+          for directory in smali_dirs:
+              for path in directory.rglob("*.smali"):
+                  try:
+                      source = path.read_text(encoding="utf-8")
+                  except UnicodeDecodeError:
+                      continue
+                  count = source.count(old)
+                  if count:
+                      path.write_text(source.replace(old, new), encoding="utf-8")
+                      files += 1
+                      hits += count
+                      print(f"redirected {path}: {count}")
+          print(f"SMALI_REDIRECT files={files} replacements={hits}")
+          if not hits:
+              raise SystemExit("ERROR: hardcoded connect host was not found in smali")
+          remaining = []
+          for directory in smali_dirs:
+              for path in directory.rglob("*.smali"):
+                  try:
+                      if old in path.read_text(encoding="utf-8"):
+                          remaining.append(str(path))
+                  except UnicodeDecodeError:
+                      pass
+          if remaining:
+              raise SystemExit("ERROR: old host remains in smali: " + ", ".join(remaining))
+          PY
           AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -1)
           echo "aapt2: $AAPT2"
           test -n "$AAPT2"
           "$AAPT2" version
           apktool b build/redirect-dec --use-aapt2 -o input/Barbosa139-srv-redirected.apk
-          test -s input/Barbosa139-srv-redirected.apk
-          echo "Rebuilt DEX-routed base: input/Barbosa139-srv-redirected.apk"
+          python3 - <<'PY'
+          import zipfile
+          apk = "input/Barbosa139-srv-redirected.apk"
+          old = b"https://connect.barbosasmobile.com"
+          new = b"http://127.0.0.1:8088"
+          total_old = total_new = 0
+          with zipfile.ZipFile(apk) as z:
+              dexes = sorted(n for n in z.namelist() if n.startswith("classes") and n.endswith(".dex"))
+              if not dexes:
+                  raise SystemExit("ERROR: rebuilt base has no DEX files")
+              for name in dexes:
+                  data = z.read(name)
+                  oc, nc = data.count(old), data.count(new)
+                  total_old += oc; total_new += nc
+                  print(f"REBUILT {name}: old={oc} new={nc}")
+          print(f"REBUILT TOTAL: old={total_old} new={total_new}")
+          if total_old or not total_new:
+              raise SystemExit("ERROR: rebuilt base DEX redirect verification failed")
+          PY
+          echo "Rebuilt and verified DEX-routed base: input/Barbosa139-srv-redirected.apk"
 
       - name: Extract captured 1.39 waiting and battle streams
         env:
