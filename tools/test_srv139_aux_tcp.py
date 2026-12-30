@@ -91,66 +91,47 @@ class AuxiliaryTcpTests(unittest.TestCase):
     def test_major_login_rewrite_failure_never_returns_captured_public_endpoint(self):
         key = ("POST", "/MajorLogin")
         previous = self.srv.BY_METHOD_PATH.get(key)
-        self.srv.BY_METHOD_PATH[key] = b"\\x08\\x01"  # no MajorLoginRes.server_url field 10
-        replies = []
-        handler = object.__new__(self.srv.H)
-        handler.path = "/MajorLogin"
-        handler.command = "POST"
-        handler.headers = {"Content-Length": "0"}
-        handler.rfile = io.BytesIO(b"")
-        handler._reply = lambda body, code=200, content_type="application/octet-stream": (
-            replies.append((body, code, content_type))
-        )
-        try:
-            self.srv.H._handle(handler)
-        finally:
-            if previous is None:
-                self.srv.BY_METHOD_PATH.pop(key, None)
-            else:
-                self.srv.BY_METHOD_PATH[key] = previous
+        old_store = self.srv.ACCOUNT_STORE
+        with tempfile.TemporaryDirectory() as tmp:
+            self.srv.ACCOUNT_STORE = self.srv.GuestAccountStore(Path(tmp) / "account.json")
+            self.srv.ACCOUNT_STORE.grant(now=1800000000)
+            self.srv.BY_METHOD_PATH[key] = b"\\x08\\x01"
+            replies = []
+            handler = object.__new__(self.srv.H)
+            handler.path = "/MajorLogin"
+            handler.command = "POST"
+            handler.headers = {"Content-Length": "0"}
+            handler.rfile = io.BytesIO(b"")
+            handler._reply = lambda body, code=200, content_type="application/octet-stream": replies.append((body, code, content_type))
+            try:
+                self.srv.H._handle(handler)
+            finally:
+                self.srv.ACCOUNT_STORE = old_store
+                if previous is None:
+                    self.srv.BY_METHOD_PATH.pop(key, None)
+                else:
+                    self.srv.BY_METHOD_PATH[key] = previous
         self.assertEqual(len(replies), 1)
         self.assertEqual(replies[0][0], b"")
         self.assertEqual(replies[0][1], 502)
 
-    def test_oauth_timestamps_are_refreshed_for_local_guest(self):
-        captured = {
-            "uid": 10980827,
-            "create_time": 1797165550,
-            "expiry_time": 1798461550,
-            "refresh_expiry_time": 1800_000_000,
-            "expires_in": 1296000,
-            "access_token": "opaque-local-test-token",
-            "refresh_token": "opaque-local-refresh-token",
-        }
-        body = __import__("json").dumps(captured).encode("utf-8")
-        now = 1800000000
-        refreshed = __import__("json").loads(
-            self.srv.refresh_oauth_response(
-                "/oauth/guest/token/grant", body, now=now
-            ).decode("utf-8")
-        )
-        self.assertEqual(refreshed["create_time"], now)
-        self.assertEqual(refreshed["expiry_time"], now + 1296000)
-        self.assertEqual(refreshed["expires_in"], 1296000)
-        self.assertEqual(
-            refreshed["refresh_expiry_time"],
-            now + (1800000000 - 1797165550),
-        )
-        self.assertEqual(refreshed["access_token"], captured["access_token"])
-        self.assertEqual(refreshed["refresh_token"], captured["refresh_token"])
+    def test_guest_account_store_generates_and_validates_local_credentials(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = self.srv.GuestAccountStore(Path(tmp) / "account.json")
+            grant = store.grant(now=1800000000)
+            self.assertGreater(grant["expiry_time"], 1800000000)
+            self.assertGreater(grant["refresh_expiry_time"], grant["expiry_time"])
+            self.assertEqual(store.inspect(grant["access_token"], now=1800000001)["uid"], grant["uid"])
+            self.assertIsNone(store.inspect("captured-or-unknown-token", now=1800000001))
+            login = store.major_login()
+            self.assertEqual(login["uid"], grant["uid"])
+            self.assertTrue(login["needs_nickname"])
+            self.assertEqual(len(login["session_token"].split(".")), 3)
 
-    def test_non_oauth_and_non_json_responses_are_unchanged(self):
-        binary = b"\x00\x01\x02"
-        self.assertEqual(
-            self.srv.refresh_oauth_response("/GetLoginData", binary, now=123),
-            binary,
-        )
-        self.assertEqual(
-            self.srv.refresh_oauth_response(
-                "/oauth/token/inspect", b"not-json", now=123
-            ),
-            b"not-json",
-        )
+    def test_captured_oauth_replay_routes_are_removed(self):
+        self.assertNotIn("/oauth/guest/token/grant", self.srv.BY_PATH)
+        self.assertNotIn("/oauth/token/inspect", self.srv.BY_PATH)
+        self.assertFalse(hasattr(self.srv, "refresh_oauth_response"))
 
     def test_start_is_idempotent_within_module(self):
         from unittest.mock import patch
@@ -321,27 +302,31 @@ class AuxiliaryTcpTests(unittest.TestCase):
         self.assertEqual(endpoints[32], self.srv.LOCAL_AUX_TCP_ENDPOINT)
         self.assertNotIn(b"129.121.41.138", login_data)
 
-    def test_major_login_http_route_returns_local_server_url(self):
-        handler = object.__new__(self.srv.H)
-        handler.path = "/MajorLogin"
-        handler.command = "POST"
-        handler.headers = {"Content-Length": "0"}
-        handler.rfile = io.BytesIO()
-        handler.wfile = io.BytesIO()
-        handler.send_response = lambda code: setattr(handler, "status", code)
-        handler.send_header = lambda _key, _value: None
-        handler.end_headers = lambda: None
-
-        self.srv.H._handle(handler)
-
-        self.assertEqual(handler.status, 200)
-        response = handler.wfile.getvalue()
-        fields = self.srv.parse_proto_fields(response)
-        self.assertEqual(
-            next(value for field, wire, value in fields if field == 10 and wire == 2),
-            self.srv.LOCAL_HTTP_SERVER_URL.encode("utf-8"),
-        )
-        self.assertNotIn(b"client.barbosasmobile.com", response)
+    def test_major_login_http_route_returns_local_account_and_session_token(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            old_store = self.srv.ACCOUNT_STORE
+            self.srv.ACCOUNT_STORE = self.srv.GuestAccountStore(Path(tmp) / "account.json")
+            try:
+                grant = self.srv.ACCOUNT_STORE.grant(now=1800000000)
+                login = self.srv.ACCOUNT_STORE.major_login()
+                handler = object.__new__(self.srv.H)
+                handler.path = "/MajorLogin"
+                handler.command = "POST"
+                handler.headers = {"Content-Length": "0"}
+                handler.rfile = io.BytesIO()
+                handler.wfile = io.BytesIO()
+                handler.send_response = lambda code: setattr(handler, "status", code)
+                handler.send_header = lambda _key, _value: None
+                handler.end_headers = lambda: None
+                self.srv.H._handle(handler)
+                self.assertEqual(handler.status, 200)
+                fields = self.srv.parse_proto_fields(handler.wfile.getvalue())
+                self.assertEqual(next(value for field, wire, value in fields if field == 1 and wire == 0), grant["uid"])
+                self.assertEqual(next(value for field, wire, value in fields if field == 8 and wire == 2), login["session_token"].encode("utf-8"))
+                self.assertEqual(next(value for field, wire, value in fields if field == 10 and wire == 2), self.srv.LOCAL_HTTP_SERVER_URL.encode("utf-8"))
+                self.assertNotIn(b"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9", handler.wfile.getvalue())
+            finally:
+                self.srv.ACCOUNT_STORE = old_store
 
     def test_get_login_data_http_route_returns_local_tcp_endpoints(self):
         handler = object.__new__(self.srv.H)
