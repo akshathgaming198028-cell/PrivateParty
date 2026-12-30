@@ -23,13 +23,13 @@ def main(root, outdir):
                     report.append({"source":str(path),"asset_path":asset_path,"object_type":type(obj).__name__,"type":typ,"path_id":getattr(obj,"path_id",None)})
                     if typ != "TextAsset":
                         continue
-                    data=obj.read()
-                    name=getattr(data,"m_Name","") or asset_path
-                    payload=bytes(getattr(data,"m_Script",b""))
-                    filename=(name or f"{path.stem}_{getattr(obj,'path_id',0)}").replace("/","_").replace("\\","_")
-                    dest=out/(filename+".bytes")
+                    # Avoid UnityPy's broken TextAsset type-tree string conversion on this
+                    # Unity 5.6.3 CAB. Preserve the exact serialized object bytes instead.
+                    payload=bytes(obj.get_raw_data())
+                    filename=f"{path.stem}_{getattr(obj,'path_id',0)}"
+                    dest=out/(filename+".textasset-object.bin")
                     dest.write_bytes(payload)
-                    report.append({"source":str(path),"asset_path":asset_path,"type":typ,"name":name,"path_id":obj.path_id,"size":len(payload),"sha256":hashlib.sha256(payload).hexdigest(),"output":str(dest),"preview_hex":payload[:64].hex(),"preview_ascii":payload[:128].decode("utf-8","replace")})
+                    report.append({"source":str(path),"asset_path":asset_path,"type":typ,"path_id":obj.path_id,"object_byte_start":getattr(obj,"byte_start",None),"object_byte_size":getattr(obj,"byte_size",None),"raw_size":len(payload),"sha256":hashlib.sha256(payload).hexdigest(),"output":str(dest),"preview_hex":payload[:128].hex(),"preview_ascii":payload[:128].decode("utf-8","replace")})
                 except Exception as e:
                     report.append({"source":str(path),"asset_path":asset_path,"error":repr(e),"ptr_type":type(ptr).__name__})
         except Exception as e:
