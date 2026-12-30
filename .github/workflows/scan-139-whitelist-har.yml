@@ -49,11 +49,12 @@ jobs:
                   else: raw=body.encode(errors="ignore")
                   hay=url.encode()+b"\n"+raw
                   found=[n.decode() for n in needles if n.lower() in hay.lower()]
-                  if found or any(x in url.lower() for x in ["config","resconf","live","hotupdate"]):
+                  save_body = any(x in url.lower() for x in ["/fileinfo", "/gameassetbundles/config/"])
+                  if found or save_body or any(x in url.lower() for x in ["config","resconf","live","hotupdate"]):
                       item={"file":path.name,"index":i,"url":url,"method":req.get("method"),
                             "status":resp.get("status"),"mime":content.get("mimeType"),
                             "body_size":len(raw),"matches":found}
-                      if found:
+                      if found or save_body:
                           dest=out/(path.stem+f"-entry-{i}-body.bin")
                           dest.write_bytes(raw); item["body_file"]=str(dest)
                       report.append(item)
