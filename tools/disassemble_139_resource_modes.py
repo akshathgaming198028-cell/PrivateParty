@@ -16,6 +16,8 @@ METHODS = [
     ("ResourceManager.GetResourceIDByName", 0x01ABCBA0, 0x01ABCFF8),
     ("ResourceManager.GetResourceAbName", 0x01ABA450, 0x01ABA538),
     ("ResourceManager.AddResourceMapping", 0x01AB9710, 0x01AB9BBC),
+    ("ResourceManager.AddResourceAnoymousMapping", 0x01AB99FC, 0x01AB9B14),
+    ("ResourceManager.SwapAndReleaseAnoymousMappingTmp", 0x01AB9B14, 0x01AB9BBC),
     ("ResDecryption.Decryption", 0x01AA2B74, 0x01AA314C),
     ("ResourceManager.GetResource_1", 0x01ABABE4, 0x01ABACCC),
     ("ResourceManager.InitResFieldsDict", 0x01ABDB48, 0x01ABDCB8),
