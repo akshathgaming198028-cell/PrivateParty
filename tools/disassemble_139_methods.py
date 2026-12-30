@@ -323,6 +323,16 @@ def main(lib_path, metadata_path, output_path, xor_key=0x4B):
                 special_addresses[int(item["virtualAddress"], 16)] = "GameFacade__TypeInfo"
             except (KeyError, TypeError, ValueError):
                 pass
+    # Shared generic bodies (e.g. GameObject.AddComponent<T>) have one
+    # native address for many T instantiations. Resolve the caller's MethodInfo
+    # pointer so the disassembly does not guess the generic component type.
+    for item in address_map.get("methodInfoPointers", []):
+        name = item.get("name", "")
+        if name.startswith(("GameObject_AddComponent_", "GameObject_GetComponent_")):
+            try:
+                special_addresses[int(item["virtualAddress"], 16)] = "MethodInfo:" + name
+            except (KeyError, TypeError, ValueError):
+                pass
 
     def read_word(va):
         # Literal pools inside .text share the XOR transform; read their
@@ -382,6 +392,8 @@ def main(lib_path, metadata_path, output_path, xor_key=0x4B):
                                 continue
                             special_ref_seen.add(key)
                             method = method_by_start.get(method_start, (method_start, 'unknown', ''))
+                            if label.startswith("MethodInfo:") and method[1] not in TARGETS:
+                                continue
                             special_refs.append((method_start, method[1], label, target_slot, loaded_from_slot, ins.address))
                             if label == 'GameFacade__TypeInfo':
                                 typeinfo_methods[method_start] = method
