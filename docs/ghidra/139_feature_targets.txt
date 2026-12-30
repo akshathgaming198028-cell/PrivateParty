@@ -6,14 +6,6 @@ D UIModelLogin_RequestPlatformRegister 0x00F56F20
 E UIModelLogin_RequestPlatformRegister_callback 0x00F605BC
 F UIModelLogin_RequestPlatformRegister_after_register_0 0x00F61398
 G UIModelLogin_RequestPlatformRegister_after_register_1 0x00F6156C
-H UIModelInventory_RequestBackpack 0x01105D8C
-I UIModelInventory_ChooseLoadOut 0x0110AB14
-J UIModelInventory_UpdateBackPackInfo 0x011087E4
-K UIModelCollection_RequestBackpackCollection 0x010C9DB8
-L UIModelGacha_RequestGachaInfoRes 0x010ED2E4
-M UIModelGacha_RequestGachaDescRes 0x010EB764
-N UIModelGacha_Purchase 0x010EDC08
-O UIModelGacha_ExchangeGachaExtraReward 0x010ED908
 
 # 2026-12-30 rerun: inspect the native PlatformRegister request path and login callbacks.
 
