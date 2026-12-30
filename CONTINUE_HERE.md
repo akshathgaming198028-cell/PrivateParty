@@ -478,3 +478,25 @@ Next:
 4. Keep High FPS UI visibility, HighFPS preference, and the ROG 90-FPS upgrade as separate gates. Do not spoof, patch, change preferences, or build until the user explicitly approves.
 
 No native patch or graphics APK build has been applied.
+
+
+## ROG writer-scan repair checkpoint — 2026-12-30
+
+- Run #29 (ID `52768498543`, source `dda866340eeeb8813efc5a204544917e59d9d204`) failed during the analysis script, not during input retrieval or Il2CppInspector generation. Exact traceback: `UnboundLocalError: cannot access local variable 'arm' where it is not associated with a value` at the new global STRB/STR scan.
+- The runner successfully downloaded the actual Research-release inputs: `libil2cpp.v7a.so` (47 MB) and `global-metadata.dat` (12 MB). So raw ELF and metadata are available in CI even though the earlier local ZIP artifact only contained reports.
+- Fixed the scan ordering in `tools/disassemble_139_methods.py`: the global ROG-field scan now runs after Capstone ARM decoder initialization and method-address indexing; initialized the early `method_by_start` lookup before it is used.
+- Triggered analysis reruns through script/workflow-path commits. Run #33 (ID `52769923768`, source `c0d972501b05294ad66401eb6f2f64f7905ea3a9`) and run #34 (ID `52769959927`, source `48f5a37a4aafe51884704a7c60fff281d7454a2d`) were both observed in progress at checkpoint time, currently in the Il2CppInspector build step. They are duplicate analysis-only runs; do not start additional duplicate runs until they report.
+- Latest branch HEAD observed: `48f5a37a4aafe51884704a7c60fff281d7454a2d`.
+
+### Important technical status
+- The failed run #29 did not produce an artifact; its failure is fixed at the script-order level but the corrected full scan is not yet validated.
+- Run #28's zero direct PC-relative references to ASUS strings/type-info was inconclusive because IL2CPP metadata-usage indirection may mediate references.
+- The full offset-`0x78` STRB/STR scan is a candidate list only; offset matches must be tied to the correct GameFacade static-fields base before asserting a writer to `IsROGPhone`.
+- No device whitelist rows have yet been recovered. No evidence yet that `ASUS_I001D` (ROG Phone II) or `ASUS_Z01QD` (ROG Phone 1) is a supported row, or that model spoofing would change Unity's model identity as required.
+- No patch, spoof, PlayerPrefs edit, or APK build has been performed.
+
+### Next steps
+1. Wait for run #33/#34 to complete; inspect job logs and artifact, especially the global stores section and ASUS/type-info xrefs.
+2. If the scan succeeds, classify each candidate writer by the class static-fields pointer setup, then follow the ASUS model comparison branch to the store.
+3. Locate/recover `CONFIG_DEVICE_SPEC_WHITELIST` data and inspect the exact Pad 6 and ROG candidate rows/flags.
+4. Continue separating menu visibility, stored selection, quality-level gating, and actual target frame-rate logic. Do not patch/build until the user explicitly approves.
