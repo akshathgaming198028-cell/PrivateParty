@@ -1173,3 +1173,10 @@ No FPS overlay was added. No unrelated server, login, mode, or graphics logic wa
 - Main build now extracts all three data modules from Research/PCAPdroid.zip and embeds them. Added tools/verify_139_apk_runtime_modules.py to inspect the APK's nested assets/chaquopy/app.imy and import alpha_srv plus all required modules from that archive, asserting TCP schedule and mode-indexed UDP modes 1, 15, 101 load.
 - Latest implementation commit: 08591655350e956c9d0fec7bacf51d39d8a3df89 (workflow). Prior commits: d92e83bb7ce92933259bd0520c6aa094f8986cb6, 213acbdfc7d5d30b11639a774599324719d61619, 7cab52a6aa5fdb238866693dccfe45c2e48bafc3, a89e3683635386818adb399a239b500c196ee3f2.
 - Build/verification pending. Do not install until the APK archive inspection and embedded-server import verification pass. Next: inspect the Actions run triggered by the latest workflow commit and report run number, artifact name and verified embedded file list.
+
+
+### Latest CI checkpoint
+- Build run #39 / ID `52865056962`, source commit `5bfe738d5124d49c6ebeb59b6836225b1602a2ef`.
+- Still in progress at the manifest rebuild step; the Research PCAPdroid download is authorized with GH_TOKEN in this corrected run. No candidate artifact or embedded-module verification result yet.
+- Expected artifact name if successful: `Barbosa139-srv-39`. This is only the configured name, not a published artifact yet.
+- Next: poll run #39 through data generation, transplant verifier, signing and artifact upload. Do not install until verifier output lists all embedded runtime modules and confirms alpha_srv imports them.
