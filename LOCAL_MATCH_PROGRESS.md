@@ -1270,3 +1270,14 @@ Fixed `tools/trace_139_fps_callers.py` in commit 41b6895908bc0e468c60b0c6676a7a1
 The whitelist row contains distinct bytes: `ShowHighFrameOption` at offset `0x28` controls whether the High FPS option is exposed; `IsHighFramerate` default is a separate byte at offset `0x29`. Therefore visibility is independently whitelist-gated and is not established by writing the HighFPS preference. This does not yet prove that the Pad 6 account's row has the visibility byte enabled; that row/runtime value still needs checking. The ROG-phone flag is not the visibility gate.
 
 Do not build. UserKey's source object/field/runtime value and whether it equals MajorLogin UID or OpenID remain unresolved pending a successful rerun and source tracing. FPS overlay remains out of scope.
+
+
+### Run #14: GOT trace recovered, source still unresolved
+
+Run #14 succeeded: ID 52858479645, artifact ID 18286070355, artifact `139-fps-caller-disassembly`, 62,034 bytes; source commit 41b6895908bc0e468c60b0c6676a7a1f22424711. The cached-segment fix resolved run #13's closed-file exception.
+
+Important correction: the first GOT-base+PC report is not a valid source-object resolution. In `PlayerPrefsUtil__cctor`, the code at 0x01A9C480-0x01A9C498 builds a base with `add r1, pc, r1`, then indexes it with two separate offsets loaded into r2 and r3. The effective slot addresses are derived from that base plus those offsets; the prior script's simplistic `pc + literal + 0x0011A73C` calculation is not the correct interpretation for those indexed loads. Some resulting words are XOR-encoded code/data and cannot be treated as class pointers. Next analysis must inspect the actual indexed GOT slots and ARM ELF dynamic relocations, then map the source class pointer to metadata. No UID/OpenID conclusion or account-specific key is justified yet.
+
+The cctor's data flow is now clearer: it loads a source class/static object pointer through one indexed slot, reads a string from that class's static-fields area (offset 0), and stores that string into PlayerPrefsUtil's static UserKey field (offset 0). The source class and field name remain unproven until the relocation/GOT mapping is resolved.
+
+Run #14 did not change the user-facing conclusion: exact HighFPS effective key remains `[UserKey]HighFPS` (or bare `HighFPS` only if UserKey is empty); the sample UID must not be assumed. No APK build was performed.
