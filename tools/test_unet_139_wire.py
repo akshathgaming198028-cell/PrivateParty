@@ -14,7 +14,7 @@ class PackedUInt32Tests(unittest.TestCase):
             0x00: "00",
             0xF0: "f0",
             0xF1: "f101",
-            0x8EF: "f8fe",
+            0x8EF: "f8ff",
             0x8F0: "f90000",
             0x18EF: "f9ff0f",
             0x18F0: "faf01800",
