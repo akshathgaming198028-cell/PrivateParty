@@ -9,3 +9,13 @@ G ResourceManager_LoadAssetBundleFromCache 0x01ABB900
 H ResourceManager_GetResourceIDByName 0x01ABCBA0
 I ResourceManager_GetResourceAbName 0x01ABA450
 J ResourceManager_AddResourceMapping 0x01AB9710
+K ResDecryption_Decryption 0x01AA2B74
+L ResourceManager_GetResource_1 0x01ABABE4
+M ResourceManager_InitResFieldsDict 0x01ABDB48
+N ResourceManager_parseResourceTag 0x01ABCFF8
+O ResourceManager_parseAndAddResourceMapping 0x01ABD7D0
+P ResourceManager_AddResconfDependenciesInNeed 0x01ABEEF4
+Q TextAsset_get_bytes 0x0231584C
+R AssetBundle_LoadAsset 0x01F49934
+S AssetBundle_LoadAllAssets 0x01F49EB8
+T Resources_Load 0x023B63A8
