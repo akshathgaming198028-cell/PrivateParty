@@ -185,6 +185,32 @@ class AuxiliaryTcpTests(unittest.TestCase):
                     return (self.srv._encode_varint(number << 3)
                             + self.srv._encode_varint(value))
 
+                invalid_register_body = b"".join((
+                    string_field(1, "ShouldNotSave"),
+                    string_field(2, "unknown-access-token"),
+                    string_field(3, grant["open_id"]),
+                    string_field(4, "BR"),
+                    varint_field(5, 7),
+                    varint_field(6, 4),
+                    varint_field(7, 0),
+                    varint_field(8, 0),
+                ))
+                rejected = self._invoke_http(
+                    "/PlatformRegister", method="POST", body=invalid_register_body,
+                    headers={"Content-Type": "application/octet-stream",
+                             "Authorization": "Bearer local-test-session"})
+                self.assertEqual(rejected.status, 200)
+                rejected_fields = self.srv.parse_proto_fields(rejected.wfile.getvalue())
+                self.assertEqual(next(v for f, w, v in rejected_fields if f == 1 and w == 0), 0)
+
+                still_blank = self._invoke_http(
+                    "/GetLoginData", method="POST", body=bytes(762),
+                    headers={"Content-Type": "application/octet-stream",
+                             "Authorization": "Bearer local-test-session"})
+                still_blank_fields = self.srv.parse_proto_fields(still_blank.wfile.getvalue())
+                self.assertEqual(
+                    next(v for f, w, v in still_blank_fields if f == 4 and w == 2), b"")
+
                 register_body = b"".join((
                     string_field(1, "OfflineGuest"),
                     string_field(2, grant["access_token"]),
