@@ -2743,3 +2743,10 @@ The retained HAR does not contain /oauth/guest/token/grant or /oauth/token/inspe
 The GetLoginData first-install regression now goes through the local PlatformRegister HTTP handler instead of calling save_local_profile directly. The test sends a protobuf-shaped PlatformRegisterReq with nickname in field 1 and avatar ID in field 5, checks the success response, then issues another 762-byte GetLoginData request and verifies the saved nickname is returned. Latest protocol CI #493 passed: 43 server tests (including grant/inspect/MajorLogin/GetLoginData/PlatformRegister), 2 APK updater tests, 5 UNet tests, 2 analyzer tests, and the GameOpeningInfo mode-label regression.
 
 This proves the local handler and shared account/profile file work together. It does not prove that the original 1.39 client calls this exact HTTP path: the retained lobby HAR has no PlatformRegister entry, and the server source still marks the exact command path as device-trace pending. Do not claim client-side name creation is fully proven yet.
+
+
+## MajorLogin JWT claim-schema alignment (2026-12-30)
+
+Compared the captured 1.39 MajorLogin field-8 JWT payload by key/type (no token value copied). The observed claim set includes apk_signature, avatar_id, banner_id, client_version, clothes, exp, head_pic, iat, jti, lms, nickname, pp, skin_color and uid; it does not include open_id. The local account keeps open_id in its account record and OAuth grant/inspect responses, while the MajorLogin JWT carries the client session identity.
+
+The local generator previously omitted head_pic and used client_version 1.39.5 even though the rebuilt base APK reports 1.39.0. Updated it to include head_pic (profile value or 902000004 default) and use client_version 1.39.0. The guest-login smoke test now checks both claims; CI run #497 passed. The 1.39.0 claim choice aligns with the actual base APK but still needs client acceptance testing; the retained HAR references 1.39.5 resources.
