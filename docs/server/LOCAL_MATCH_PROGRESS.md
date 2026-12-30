@@ -2736,3 +2736,10 @@ HAR analysis workflow #7 produced artifact 18208427991 with 72 HTTP entries. Its
 6. POST /LoginGetBroadcast.
 
 The retained HAR does not contain /oauth/guest/token/grant or /oauth/token/inspect, so it cannot independently confirm the OAuth form/query request order. Those routes are currently tested against the client shape supplied in the handoff, but actual client invocation still needs a clean first-install trace. HAR resources reference 1.39.5, while the rebuilt base APK identifies as 1.39.0; treat these HTTP shapes as close protocol evidence, not exact-build proof. Updated the HTTP tests to send 762-byte MajorLogin/GetLoginData bodies plus Authorization header, while still using synthetic body bytes because the captured protobuf contents are not required by these server handlers.
+
+
+## First-install name registration HTTP test (2026-12-30)
+
+The GetLoginData first-install regression now goes through the local PlatformRegister HTTP handler instead of calling save_local_profile directly. The test sends a protobuf-shaped PlatformRegisterReq with nickname in field 1 and avatar ID in field 5, checks the success response, then issues another 762-byte GetLoginData request and verifies the saved nickname is returned. Latest protocol CI #493 passed: 43 server tests (including grant/inspect/MajorLogin/GetLoginData/PlatformRegister), 2 APK updater tests, 5 UNet tests, 2 analyzer tests, and the GameOpeningInfo mode-label regression.
+
+This proves the local handler and shared account/profile file work together. It does not prove that the original 1.39 client calls this exact HTTP path: the retained lobby HAR has no PlatformRegister entry, and the server source still marks the exact command path as device-trace pending. Do not claim client-side name creation is fully proven yet.
