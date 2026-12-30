@@ -58,7 +58,7 @@ jobs:
       - name: Compile protocol research modules
         run: python3 -m py_compile docs/server/matchmaking_protocol.py docs/server/test_matchmaking_protocol.py tools/analyze_139_udp_payloads.py tools/analyze_139_http_login.py tools/analyze_139_embedded_http_paths.py tools/analyze_139_aux_tcp.py tools/analyze_139_all_network_flows.py tools/analyze_139_auxiliary_tcp_ports.py tools/analyze_139_auxiliary_protobuf_services.py tools/test_analyze_139_aux_tcp.py tools/extract_139_spawn_type_layouts.py docs/server/mode_routing.py docs/server/test_mode_routing.py
       - name: Compile embedded server, guest account store and regression tests
-        run: python3 -m py_compile docs/server/srv_139.py docs/server/guest_accounts.py tools/test_srv139_aux_tcp.py tools/test_139_guest_login.py tools/update_embedded_server.py tools/verify_embedded_139_apk.py tools/test_update_embedded_server.py
+        run: python3 -m py_compile docs/server/srv_139.py docs/server/guest_accounts.py tools/test_srv139_aux_tcp.py tools/test_139_guest_login.py tools/update_embedded_server.py tools/verify_embedded_139_apk.py tools/test_update_embedded_server.py tools/test_139_game_opening_replay.py tools/analyze_139_game_opening_replay.py
       - name: Test offline guest grant, inspect, MajorLogin and relaunch persistence
         run: PYTHONPATH=docs/server python3 tools/test_139_guest_login.py
       - name: Compile Unity UNet wire helpers
