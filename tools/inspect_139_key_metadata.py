@@ -26,7 +26,7 @@ def main(path, out):
         pairs=[struct.unpack_from("<II",data,p) for p in range(usage_pairs_off,usage_pairs_off+usage_pairs_bytes,8)]
         for token in [0x18AD,0xBBF6]:
             lines.append(f"usage token 0x{token:X}: listEntry={lists[token] if token<len(lists) else None} pairEntry={pairs[token] if token<len(pairs) else None}")
-        for label, lit_index in (("KEY",7284),("KNOWN_HASH",16166)):
+        for label, lit_index in (("KEY",7284),("KNOWN_HASH",16166),("CCTOR_STRING",7354)):
             encoded_sources=[(lit_index << 3) | t for t in range(8)]
             found=[(i,dest,src,src&7,src>>3) for i,(dest,src) in enumerate(pairs) if src in encoded_sources]
             lines.append(f"{label} usage pairs=" + repr([(i,hex(dest),hex(src),typ,idx) for i,dest,src,typ,idx in found]))
