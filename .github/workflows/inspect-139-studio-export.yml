@@ -47,6 +47,7 @@ jobs:
             build/studio-export/archive-inventory.txt
             build/studio-export/key-related-hits.txt
             build/studio-export/key-source/**
+            build/studio-export/metadata/**
             build/studio-export/managed/**
             build/studio-export/managed-src/**
             build/studio-export/managed-source-hits.txt
