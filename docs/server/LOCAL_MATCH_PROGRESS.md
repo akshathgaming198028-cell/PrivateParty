@@ -2722,3 +2722,17 @@ The new safe TCP schedule summary was generated and validated in mode-stream wor
 | 101 | Revolta Mortal | (6, 101, 1) | 73,045 ms | 775 | 32 (1 ACK, 30 status, 1 notification) |
 
 This confirms route pairing for Classic BR, Clash Squad and Zombie PvE; the corresponding UDP data uses PvP waiting-island/battle for IDs 1 and 15, and direct PvE for 101. The current schedule replays the captured original timings, so CS and Zombie may wait about 73 seconds before the success notification. That is not yet the desired quick-match behavior. Next matchmaking work should determine which status frames/timing can safely be compressed after the login/menu gate; do not blindly change these delays without checking the client's status handler.
+
+
+## Retained lobby HAR login sequence findings (2026-12-30)
+
+HAR analysis workflow #7 produced artifact 18208427991 with 72 HTTP entries. Its captured post-auth lobby sequence begins:
+
+1. POST /MajorLogin — 762-byte request, 629-byte protobuf response (fields include UID, session data and server URL).
+2. POST /GetLoginData — 762-byte request, 296-byte protobuf response (top-level UID, nickname and nested profile fields).
+3. POST /LoginGetDesc — language request, large descriptor response.
+4. GET /LoginGetProfile.
+5. POST /LoginGetSplash.
+6. POST /LoginGetBroadcast.
+
+The retained HAR does not contain /oauth/guest/token/grant or /oauth/token/inspect, so it cannot independently confirm the OAuth form/query request order. Those routes are currently tested against the client shape supplied in the handoff, but actual client invocation still needs a clean first-install trace. HAR resources reference 1.39.5, while the rebuilt base APK identifies as 1.39.0; treat these HTTP shapes as close protocol evidence, not exact-build proof. Updated the HTTP tests to send 762-byte MajorLogin/GetLoginData bodies plus Authorization header, while still using synthetic body bytes because the captured protobuf contents are not required by these server handlers.
