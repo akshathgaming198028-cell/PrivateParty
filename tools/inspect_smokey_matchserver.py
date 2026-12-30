@@ -47,6 +47,56 @@ def inspect_apk(apk: Path, workdir: Path) -> list[dict]:
 
             buildinfo = run(["go", "version", "-m", str(binary)])
             nm = run(["go", "tool", "nm", str(binary)], timeout=180)
+
+            # GoReSym reads Go's pclntab/moduledata and can recover names from
+            # stripped binaries where the ELF symbol table has been removed.
+            goresym_report = {"available": False}
+            try:
+                gr = subprocess.run(
+                    ["GoReSym", "-p", "-t", "-strings", str(binary)],
+                    capture_output=True, text=True, timeout=300,
+                )
+                goresym_report = {
+                    "available": True,
+                    "returncode": gr.returncode,
+                    "stderr": gr.stderr[:20_000],
+                }
+                if gr.returncode == 0:
+                    parsed = json.loads(gr.stdout)
+                    funcs = parsed.get("UserFunctions", [])
+                    types = parsed.get("Types", [])
+                    strings = parsed.get("Strings", [])
+                    files = parsed.get("Files", [])
+                    goresym_report.update({
+                        "version": parsed.get("Version"),
+                        "arch": parsed.get("Arch"),
+                        "os": parsed.get("OS"),
+                        "pclntab": parsed.get("TabMeta"),
+                        "user_function_count": len(funcs),
+                        "match_functions": [
+                            f for f in funcs
+                            if INTERESTING.search(
+                                str(f.get("FullName", "")) + " " +
+                                str(f.get("PackageName", ""))
+                            )
+                        ][:3000],
+                        "match_types": [
+                            t for t in types
+                            if INTERESTING.search(str(t.get("Name", "")))
+                        ][:500],
+                        "match_source_files": [
+                            f for f in files
+                            if "libmadoka/match-server" in str(f)
+                        ][:500],
+                        "match_strings": [
+                            s for s in strings
+                            if INTERESTING.search(str(s.get("Value", s)))
+                        ][:500],
+                    })
+            except FileNotFoundError:
+                goresym_report = {"available": False, "error": "GoReSym executable not found"}
+            except Exception as exc:
+                goresym_report = {"available": True, "error": type(exc).__name__ + ": " + str(exc)}
             symbols = []
             if nm.get("returncode") == 0:
                 for line in nm.get("stdout", "").splitlines():
@@ -86,6 +136,7 @@ def inspect_apk(apk: Path, workdir: Path) -> list[dict]:
                     "stderr": nm.get("stderr", ""),
                     "matched_symbols": symbols,
                 },
+                "goresym": goresym_report,
                 "selected_objdump": objdump,
             })
     return rows
