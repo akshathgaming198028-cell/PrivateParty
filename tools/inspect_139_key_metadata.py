@@ -115,6 +115,8 @@ def main(path, out):
             value=raw.decode("utf-8","replace")
             usage_string.append((dest,source_index,length,value))
     lines.append("metadata usage type counts="+repr(usage_type_counts))
+    usage_short=[(dest,source_index,length,value) for dest,source_index,length,value in usage_string if length in (8,10,14,16,24,32,40,64,128,176)]
+    lines.append("short string-literal usage refs="+repr([(hex(d),i,n,v[:100]) for d,i,n,v in usage_short[:1200]]))
     adjacent=[]
     by_dest={x[0]:x for x in usage_string}
     for dest,item in by_dest.items():
