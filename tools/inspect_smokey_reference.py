@@ -5,7 +5,7 @@ import argparse, hashlib, io, json, re, zipfile
 from pathlib import Path
 
 KEY = re.compile(rb"debug|developer|devmenu|debugmenu|debugbutton|showdebug|enabledebug|console|cheat|testmode", re.I)
-MATCH_NATIVE_TERMS = re.compile(r"\\b(bot|npc|computer|training|dummy|fake player|fill bot)\\b", re.I)
+MATCH_NATIVE_TERMS = re.compile(r"\b(bot|npc|computer|training|dummy|fake player|fill bot)\b", re.I)
 TEXT_EXT = {".json",".xml",".txt",".ini",".cfg",".properties",".py",".js",".lua",".yaml",".yml",".md"}
 
 def digest(data: bytes) -> str:
@@ -43,7 +43,7 @@ def inspect_zip(data: bytes, label: str, depth: int = 0):
             try:
                 b = z.read(i)
                 native_hits = []
-                for m in re.finditer(rb"[\\x20-\\x7e]{5,}", b):
+                for m in re.finditer(rb"[\x20-\x7e]{5,}", b):
                     value = m.group(0).decode("ascii", "replace").strip()
                     if MATCH_NATIVE_TERMS.search(value):
                         native_hits.append({"offset": m.start(), "string": value[:240]})
