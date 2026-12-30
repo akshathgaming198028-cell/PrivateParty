@@ -197,3 +197,36 @@ The server-status test must be applied as a single change to the run #174 integr
 No exact gate return values can be obtained from the files without a runtime trace. Corrected static analysis should identify dependencies/call paths; Pad 6 values for HasHighFPSSetting, ShowShadowOption and IsHighFramerate still require a device trace. No device probe or APK patch has been applied.
 
 Run #174 remains the latest successful APK build. Purchase/economy/progression implementation is deferred until all three requested investigations are answered.
+
+
+## Login/new-user, offline and graphics investigation — findings (2026-12-30)
+
+### New-user branch: HTTP 404, not nickname field
+
+The first RequestLogin sends a MajorLoginRes request (HttpManager.RequestPost<MajorLoginRes> at callsite 0x00F54D4C). On nonzero HTTP error, ProcessMiddleLoginRes passes the error to ProcessLoginError. ProcessLoginError (0x00F58AA8) explicitly compares the error code with 0x194 (404) at 0x00F58F7C. On that exact branch it calls the virtual UIBaseModel.NotifyDataChanged with property ID 4 (PropID_LoginRetNewUser). UILoginController_OnDataChanged (0x00C6D968) and UIChangeNamePopupWindowController_OnDataChanged (0x01756A98) both listen for property 4 and enter the name-creation path. Therefore the first-install /MajorLogin HTTP response must be status 404; the response body/protobuf nickname is not the signal. The client then has a RequestPlatformRegister(nickname, avatar_id) path with PlatformRegisterRes(success, reason).
+
+LoginRes.nickname is indeed protobuf field #4, confirmed by its ProtoMember custom-attribute generator at 0x0042FA60 (ProtoMemberAttribute(4)). Its protobuf field key is 0x22; an explicitly encoded empty string is 22 00. This field was a red herring for name creation. The current blank nickname rewrite cannot trigger the branch by itself. No source patch has been made; map the 404 → register → retry flow before implementing.
+
+### Server status/offline
+
+UIModelLogin.RequestServerStatus (RVA 0x00F53BE4) makes a managed HttpManager.RequestGet<UIModelLogin.ServerStatusInfo> call at 0x00F541C8. ServerStatusInfo has code and billboard_msg. The isolated barbosa_skip_serverstatus.json stub suppresses this managed GET; it is not a raw native socket connect. Whether it removes the network error is untested and requires a Pad 6 test plus Android/Unity logcat. The Python server log only records requests that actually reach its listener; it cannot prove that an attempted external GET did not occur.
+
+The patch spec's current source asset is OG.Reference.apk, not the run #174 integrated candidate. A valid isolated test must start from run #174's signed/integrated APK and apply only this stub, preserving all prior localhost/server changes. No APK has been built or proposed. The user requested no new APK before the investigations are answered; retain that hold until the single-variable device test is explicitly scheduled.
+
+### Graphics gate logic
+
+- HasHighFPSSetting: PlayerPrefsUtil.HasKey("HighFPS") — preference existence, not a hardware capability test.
+- ShowHighFrameOption: matching DevSpecWhitelistData.bShowHighFramerateUI.
+- IsHighFramerate: if HighFPS key exists, GetQuality()==3 and saved GetHighFPSSetting()==EHighFPS.On (0); otherwise matching row's bEnableHighFramerateDefault.
+- ShowShadowOption: true if PlayerPrefs has ShowShadow; otherwise matching row's bEnableRTShadow.
+- GetShadowSetting: saved ShowShadow value if present; otherwise default Off=1.
+- IsHDGraphics: matching row's bEnableHDGraphics.
+- GetMemoryLevel: SystemInfo.systemMemorySize compared with internal memory thresholds.
+
+The whitelist row fields are device name, OS, CPU, GPU, RAM range, quality/graphic level and four flags (bShowHighFramerateUI, bEnableHighFramerateDefault, bEnableRTShadow, bEnableHDGraphics). DevSpecWhitelistDataManager.OnInit reads device model, OS, processor type, graphics device name and system memory, then selects the best-scoring matching row via SetupSortPriority.
+
+Files can establish formulas and preference keys. To determine HasHighFPSSetting from files, inspect the current app PlayerPrefs for HighFPS; for ShowShadowOption inspect the ShowShadow key and, if absent, the matched row's bEnableRTShadow; for IsHighFramerate inspect saved HighFPS value + Quality, or the matched row's default flag if no key exists. The current branch does not contain the Pad 6 PlayerPrefs file or actual matched whitelist row. Exact live return values require those files or a device trace. A Xiaomi Pad 6 row can be matched using its device model/Android/Snapdragon 870/Adreno 650/8 GB profile, but enabling UI does not itself prove stable rendering capability.
+
+### Workflow/evidence boundary
+
+Corrected analysis workflow run #17 succeeded (run ID 52723312042, head d696057dd225efcfb3d35110a582119fa00df25a). It produced Capstone ARM disassembly and Il2CppInspector metadata/type output. Earlier Ghidra outputs with incorrect XOR/mode assumptions must not be used; the corrected Capstone ARM instruction report and custom-attribute generator prove the findings above. No APK build was started; #174 remains latest successful candidate. Purchase/account/economy work remains deferred until after the three investigation gates.
