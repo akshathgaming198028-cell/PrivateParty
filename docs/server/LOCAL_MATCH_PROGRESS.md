@@ -2698,3 +2698,14 @@ Added an analyzer workflow for the captured TCP GameOpeningInfoRes notifications
 These IDs align with the separately verified request/notification metadata tuples: (1,1,1), (1,15,1), and (6,101,1). This is strong captured evidence for the three 1.39 menu mode entries. The analyzer deliberately labels the field mapping as candidates until the 1.39 ValueMember/runtime probe confirms the exact protobuf property tags. The two captured GameOpeningInfo notifications repeat the same three labels. No separate Training or Ranked entry appears in this captured list; do not add Training. Ranked BR may still be a sub-selection of Classic, but a separate ranked menu entry is not established.
 
 New regression test: `tools/test_139_game_opening_replay.py`; the mode-stream workflow now emits `game_opening_mode_candidates.json` with the stream artifact.
+
+
+## Incremental APK packaging fix and candidate #148 (2026-12-30)
+
+A post-build embedded-module audit caught a critical packaging gap: the first incremental candidate (run #144) replaced alpha_srv.py but did not embed guest_accounts.py, even though srv_139.py imports it. That APK must not be used. Fixed tools/update_embedded_server.py to copy guest_accounts.py into assets/chaquopy/app.imy, added it to the mandatory REQUIRED module list in tools/verify_embedded_139_apk.py, passed --guest-accounts in update-139-aux-tcp.yml, and added a packaging regression test.
+
+Candidate run #148 passed all steps: active-branch data generation, incremental APK patch, nested app.imy verification, zipalign, APK signing, signature verification, and artifact upload. Embedded manifest explicitly lists guest_accounts.py (7,319 bytes; SHA-256 470b419141376ec63bed1f67c9f1e83c82fa9034c68e59b7eb3a6c15bfa21028). Artifact ID 18209660010, artifact ZIP SHA-256 64705ab07a12e5c07489a7c5742bf1b0bcf864f317c8ae35edb9633b57e6f784. Signed APK SHA-256 a9da06bce269b3c2184d03811a7e88920c43c04e9564bc1875762aba97b9698b; 788 MiB. APK package com.tech.barbosa, version 1.39.0; v1/v2/v3 signature verification passed.
+
+Important compatibility limit: the original 1.39 native payload exposes only armeabi, armeabi-v7a and x86; no arm64-v8a. A 64-bit-only Android device cannot load this APK's native game libraries. Do not try it on a 64-bit-only M56. Device validation requires a 32-bit-compatible Android device (Pad 6 compatibility should be checked rather than assumed).
+
+Protocol CI run #478 passed 43 server tests, 2 incremental APK updater tests, 5 UNet tests, 2 analyzer tests, Python compile checks and the guest-login persistence smoke test. A separate new mode-label regression test initially failed because its frame magic literal was double-escaped; fixed in commit 22e26661a8a434e192f103bc30af964f7812683e. Await the post-fix test run before claiming that new test is green.
