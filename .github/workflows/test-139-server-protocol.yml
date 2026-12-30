@@ -17,6 +17,8 @@ on:
       - "tools/test_analyze_139_aux_tcp.py"
       - "tools/extract_139_spawn_type_layouts.py"
       - "tools/test_srv139_aux_tcp.py"
+      - "docs/server/guest_accounts.py"
+      - "tools/test_139_guest_login.py"
       - "tools/unet_139_wire.py"
       - "tools/test_unet_139_wire.py"
       - "tools/frida_spawn_probe_139.js"
@@ -27,6 +29,8 @@ on:
     paths:
       - "docs/server/**"
       - "tools/test_srv139_aux_tcp.py"
+      - "docs/server/guest_accounts.py"
+      - "tools/test_139_guest_login.py"
       - "tools/frida_spawn_probe_139.js"
       - "tools/analyze_139_udp_payloads.py"
       - "tools/analyze_139_http_login.py"
@@ -45,8 +49,10 @@ jobs:
       - uses: actions/checkout@v4
       - name: Compile protocol research modules
         run: python3 -m py_compile docs/server/matchmaking_protocol.py docs/server/test_matchmaking_protocol.py tools/analyze_139_udp_payloads.py tools/analyze_139_http_login.py tools/analyze_139_embedded_http_paths.py tools/analyze_139_aux_tcp.py tools/analyze_139_all_network_flows.py tools/analyze_139_auxiliary_tcp_ports.py tools/analyze_139_auxiliary_protobuf_services.py tools/test_analyze_139_aux_tcp.py tools/extract_139_spawn_type_layouts.py docs/server/mode_routing.py docs/server/test_mode_routing.py
-      - name: Compile embedded server and regression tests
-        run: python3 -m py_compile docs/server/srv_139.py tools/test_srv139_aux_tcp.py
+      - name: Compile embedded server, guest account store and regression tests
+        run: python3 -m py_compile docs/server/srv_139.py docs/server/guest_accounts.py tools/test_srv139_aux_tcp.py tools/test_139_guest_login.py
+      - name: Test offline guest grant, inspect, MajorLogin and relaunch persistence
+        run: PYTHONPATH=docs/server python3 tools/test_139_guest_login.py
       - name: Compile Unity UNet wire helpers
         run: python3 -m py_compile tools/unet_139_wire.py tools/test_unet_139_wire.py
       - name: Check Frida probe JavaScript syntax
