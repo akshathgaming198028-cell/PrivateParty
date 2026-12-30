@@ -65,6 +65,8 @@ jobs:
 
       - name: Generate the data module (replies, login data, TCP lobby) and the game config
         id: prep
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -e
           python3 tools/build_139_replies_data.py \
