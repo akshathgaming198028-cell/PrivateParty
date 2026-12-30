@@ -634,3 +634,14 @@ The APK only contains armeabi, armeabi-v7a and x86 native libraries; it has no a
 Latest known passing protocol CI #478: 43 server tests + 2 updater tests + 5 UNet tests + 2 analyzer tests + compile + guest login persistence smoke test. New mode-label test had a double-escaped frame magic bug, fixed in commit 22e26661a8a434e192f103bc30af964f7812683e; verify the next run.
 
 Continue first-install client validation only on compatible hardware, then trace actual menu mode selection for MODO CLASSICO / Contra Squad / Revolta Mortal. Do not add Training.
+
+
+## V10 handoff — all three 1.39 mode routes paired to captures
+
+Mode-stream workflow #190 passed and uploaded safe schedule summary artifact 18209541031. It pairs the three GameOpeningInfo labels to actual request/success metadata:
+- 1 MODO CLASSICO → (map 1, game 1, match 1), success notification at 15.256s, 777 bytes, 22 scheduled frames.
+- 15 Contra Squad → (1,15,1), notification at 72.995s, 772 bytes, 32 frames.
+- 101 Revolta Mortal → (6,101,1), notification at 73.045s, 775 bytes, 32 frames.
+Each schedule includes one ACK and the repeated status frames before the success notification. UDP stream routing is PvP waiting/battle for Classic and CS, direct PvE for Revolta Mortal.
+
+Caveat for quick matchmaking: the current implementation replays captured timing, so CS and Zombie may wait roughly 73 seconds before success. That is faithful to capture but not quick. Once Gate 1 is device-validated, inspect 1.39 status-message handling and compress the schedule only with evidence that the client accepts the faster cadence.
