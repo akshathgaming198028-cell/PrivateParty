@@ -21,3 +21,6 @@ S AssetBundle_LoadAllAssets 0x01F49EB8
 T Resources_Load 0x023B63A8
 U ResDecryption_cctor 0x01AA314C
 V ResourceManager_GetResFieldInfoByName 0x01ABDA68
+W Key_get_InitVectorKeys 0x021F2280
+X Key_get_Keys 0x021F2330
+Y Key_cctor 0x021F2B50
