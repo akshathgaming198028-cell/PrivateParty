@@ -405,3 +405,26 @@ No graphics patch or APK build was started. Continue with static-constructor ins
 4. Keep the eventual visibility fix separate from actual FPS activation. Do not patch, spoof, change PlayerPrefs, or build an APK without explicit user approval.
 
 No source/game code was changed, no native patch was applied, and no APK build was started in this checkpoint. The only pending repository changes are these Markdown progress updates.
+
+
+## ROG 90-FPS detection — next trace point (2026-12-30)
+
+Run #25 completed successfully:
+- Run ID `52765799945`, source commit `16dfb140dc40c0bd6a1cd0c96e2b4627357509a4`.
+- Artifact ID `18247597766`, archive SHA-256 `d61bb60caadf01aa22fc95b1eb432404d498a1636071b9a08dfc339e952ee817`.
+- It includes exact Capstone ARM disassembly of `GameFacade__cctor` at `0x015FACF4`.
+
+Static constructor finding:
+- `GameFacade__cctor` initializes several other static fields, including offsets `0x04`, `0x08`, `0x0C`, `0x10`, `0x58`, and `0x5C`.
+- It does **not** write `GameFacade.IsROGPhone` at static field offset `0x78`.
+- Therefore the 90-FPS flag is set elsewhere (or remains false if no other writer runs). The cctor does not establish ASUS model detection.
+
+New candidate discovered in metadata:
+- `VibrateManager.isAsusRogPhone()` at RVA `0x01A58034`.
+- `VibrateManager.Awake()` at RVA `0x01A57958`.
+- These are the only explicit ROG-detection method names found in the 1.39 method inventory. They are now included in the Capstone target list.
+- Research workflow run #26, ID `52767467723`, is queued from commit `8332173e2dce2cc84c2569d4f762f8efc16b187e`; inspect its artifact for the ROG detector implementation and direct callers. A related spawn-inspection run #158, ID `52767467634`, was also queued by the analysis-script path trigger; it is not a graphics build.
+
+Next: inspect `VibrateManager.isAsusRogPhone()` and `Awake()`, then determine whether that result is copied into `GameFacade.IsROGPhone`. If not, scan all code references/writers to the GameFacade static field at offset `0x78`. Do not claim ASUS_I001D spoofing works until the actual comparison is confirmed.
+
+No graphics patch, device spoof, PlayerPrefs modification, or APK build has been applied.
