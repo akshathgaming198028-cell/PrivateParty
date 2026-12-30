@@ -66,7 +66,7 @@ jobs:
           set -euo pipefail
           pip install --quiet UnityPy
           python3 - <<'PY'
-          import json
+          import gzip, io, json
           from pathlib import Path
           import UnityPy
           out=Path("build"); rows=[]
@@ -74,7 +74,11 @@ jobs:
               if p.stat().st_size == 0:
                   continue
               try:
-                  env=UnityPy.load(str(p))
+                  raw=p.read_bytes()
+                  # HAR stores the HTTP gzip transfer body. Unwrap it before UnityFS parsing.
+                  if raw.startswith(b"\\x1f\\x8b"):
+                      raw=gzip.decompress(raw)
+                  env=UnityPy.load(io.BytesIO(raw))
                   for obj in env.objects:
                       try:
                           data=obj.read()
