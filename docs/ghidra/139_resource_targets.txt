@@ -1,0 +1,11 @@
+# Focused exact 1.39 methods for tracing CONFIG_DEVICE_SPEC_WHITELIST from ResourceID to CSV text.
+A ConfigDataManager_LoadCsvText 0x020588B4
+B ResourceManager_GetResource 0x01ABA538
+C ResourceManager_GetResourceInternal 0x01AB9BBC
+D ResourceManager_GetResourceInternalFull 0x01ABACCC
+E ResourceManager_ParseResourceConf 0x01ABDCB8
+F ResourceConfig_GetPath 0x01ABA660
+G ResourceManager_LoadAssetBundleFromCache 0x01ABB900
+H ResourceManager_GetResourceIDByName 0x01ABCBA0
+I ResourceManager_GetResourceAbName 0x01ABA450
+J ResourceManager_AddResourceMapping 0x01AB9710
