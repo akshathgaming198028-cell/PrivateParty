@@ -557,3 +557,11 @@ This is the correct route to prove the cmd=101 PlayerJoin mapping: trace the cus
 The 1.39 message class `i_u0080u0080tuP` is confirmed as the parameter type of `RobotClient_GameBase.OnMsgPlayerJoin`. It derives from `UDPClientMessageBase` and contains three top-level fields: `x_ya_u0080F` at offset `0x08`, a UInt32 at `0x0C`, and `NaLeUvx` at `0x10`. The nested `x_ya_u0080F` contains a 64-bit player identifier, UInt32, string name, a three-int `My_x_u0081o` structure, another nested structure, lists, flags and additional metadata. `NaLeUvx` contains multiple UInt32s, lists of UInt32s, and strings—likely player equipment/appearance state. This is the actual 1.39 RUDP PlayerJoin object, not the Unity UNet ObjectSpawn message.
 
 The exact serializer/deserializer entry points are now added to the native disassembly pass: `i_u0080u0080tuP.Serialize/UnSerialize`, `x_ya_u0080F.Serialize/UnSerialize`, `NaLeUvx.Serialize/UnSerialize`, and `My_x_u0081o.Serialize/UnSerialize`. Their field order and primitive encoding will let us compare 1.39's cmd=101 payload with Smokey's 1.70 `RUDP_PLAYER_JOIN` and adapt bot player records without importing 1.70 bytes. The production dispatcher mapping still needs confirmation through the call-site xrefs/runtime hook; the RobotClient registration candidate is stress-test-only.
+
+
+## Latest PlayerJoin serializer checkpoint — 2026-12-30
+
+- Latest progress ledger entry: `1.39 PlayerJoin nested field layout cross-checked against native serializers` in `docs/server/LOCAL_MATCH_PROGRESS.md`.
+- The exact PlayerJoin class and nested types are identified; the three-Int32 `My_x_u0081o` subrecord is confirmed in native serialization order. The larger nested `x_ya_u0080F` and `NaLeUvx` records still need ordered wire-field extraction and virtual-slot resolution.
+- Latest protocol regression workflow at the prior checkpoint: `52657475339`, run 439, passed on `bb5fa157f117833fffa9f55a1991f0cd0d70a1a6`. The ledger update itself is a newer commit; always recheck HEAD and checks.
+- Immediate next task: resolve `UDPClientMessageBase` virtual serializer slots and extract the complete ordered PlayerJoin field schema. Then trace the production custom RUDP registration/handler separately from the RobotClient stress-test path. Do not fabricate cmd=101 or Unity ObjectSpawn/Owner frames.
