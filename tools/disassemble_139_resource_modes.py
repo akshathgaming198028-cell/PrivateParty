@@ -146,7 +146,7 @@ def main(path, out):
             else:
                 pending.append(next_addr)
         return insns,calls
-    for entry_name, entry_addr in (("Key.get_Keys reachable CFG",0x021F2330),("Key..cctor reachable CFG",0x021F2B50)):
+    for entry_name, entry_addr in (("Key.get_InitVectorKeys reachable CFG",0x021F2280),("Key.get_Keys reachable CFG",0x021F2330),("Key..cctor reachable CFG",0x021F2B50)):
         insns,calls=reachable_cfg(entry_addr)
         lines.append(f"\n## {entry_name} entry=0x{entry_addr:08X} reachable={len(insns)}")
         for addr,ins in sorted(insns.items()):
