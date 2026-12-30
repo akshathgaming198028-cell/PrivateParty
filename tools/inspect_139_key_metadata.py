@@ -10,7 +10,26 @@ KNOWN_KEY_VA = 0x02E1D930
 
 def main(path, out):
     data = Path(path).read_bytes()
-    lines = [f"metadata bytes={len(data)} header={data[:64].hex()}"]
+    lines = [f"metadata bytes={len(data)} header={data[:0x100].hex()}"]
+    header_pairs=[]
+    for off in range(8,0x100,8):
+        a,b=struct.unpack_from("<II",data,off)
+        header_pairs.append((off,a,b))
+        lines.append(f"header_pair@0x{off:02X}: offset=0x{a:X} count=0x{b:X}")
+    # Version-23 header ordering: usage lists and usage pairs follow assemblies.
+    usage_lists_off, usage_lists_bytes = struct.unpack_from("<II",data,0xB8)
+    usage_pairs_off, usage_pairs_bytes = struct.unpack_from("<II",data,0xC0)
+    lines.append(f"metadataUsageLists offset=0x{usage_lists_off:X} bytes=0x{usage_lists_bytes:X}")
+    lines.append(f"metadataUsagePairs offset=0x{usage_pairs_off:X} bytes=0x{usage_pairs_bytes:X}")
+    if usage_lists_off+usage_lists_bytes <= len(data) and usage_pairs_off+usage_pairs_bytes <= len(data):
+        lists=[struct.unpack_from("<II",data,p) for p in range(usage_lists_off,usage_lists_off+usage_lists_bytes,8)]
+        pairs=[struct.unpack_from("<II",data,p) for p in range(usage_pairs_off,usage_pairs_off+usage_pairs_bytes,8)]
+        for token in [0x18AD,0xBBF6]:
+            lines.append(f"usage token 0x{token:X}: listEntry={lists[token] if token<len(lists) else None} pairEntry={pairs[token] if token<len(pairs) else None}")
+        for idx,(dest,src) in enumerate(pairs):
+            if src in (0x18AD,0xBBF6) or (src>>3)==3834 or (src&7)==5 and (src>>3)<17770 and src in (0x18AD,0xBBF6):
+                stype=src&7; sidx=src>>3
+                lines.append(f"usagePair[{idx}] dest=0x{dest:X} encodedSource=0x{src:X} type={stype} sourceIndex={sidx}")
     magic, version = struct.unpack_from("<II", data, 0)
     header_pairs = [struct.unpack_from("<ii", data, 8+i*8) for i in range(32)]
     lit_off, lit_bytes = header_pairs[0]
