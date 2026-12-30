@@ -129,6 +129,7 @@ TARGETS = [
     "GameSettingData_SetHighFPSSetting", "GameSettingData_GetQuality",
     "GameSettingData_SetQuality", "GameSettingData_GetGraphicQuality",
     "GameFacade_SetFrameRate", "GameFacade__cctor", "COWGameEntry_Awake", "UISettingController_OnUIInit",
+    "UISettingController__OnUIInit_m__3",
     "UISettingToggleGroup_OnEnable", "UISettingToggleGroup_SetTogglesGroup",
     "UISettingToggleGroup_OnValueChange", "UISettingToggleGroup_SetToggleValue",
     "GraphicQualityConfigData_LoadDataFromConfig", "GraphicQualityConfigData_GetCurrentConfig",
