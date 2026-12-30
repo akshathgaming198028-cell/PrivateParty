@@ -119,7 +119,9 @@ def disassemble_arm_function(decoder, code, text_addr, start, end):
             decoded[ins.address] = ins
             next_address = ins.address + ins.size
             mnemonic = ins.mnemonic.lower()
-            is_call = mnemonic.startswith("bl")
+            # Only BL/BLX are calls. Conditional branches such as BLS/BLE/BLT
+            # also begin with "bl" in Capstone and must be followed as branches.
+            is_call = mnemonic in ("bl", "blx")
             is_branch = mnemonic.startswith("b") and not is_call
             if is_branch and ins.operands and ins.operands[0].type == 2:
                 target = ins.operands[0].imm & ~1
