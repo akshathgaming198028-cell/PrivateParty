@@ -344,7 +344,11 @@ def main(lib_path, metadata_path, output_path, xor_key=0x4B):
     # pointer so the disassembly does not guess the generic component type.
     for item in address_map.get("methodInfoPointers", []):
         name = item.get("name", "")
-        if name.startswith(("GameObject_AddComponent_", "GameObject_GetComponent_")):
+        if name.startswith((
+                "GameObject_AddComponent_", "GameObject_GetComponent_",
+                "Component_1_GetComponent_", "ConfigDataManager_LoadCSVNoCache_",
+                "Enumerable_LastOrDefault_", "List_1_"
+            )):
             try:
                 special_addresses[int(item["virtualAddress"], 16)] = "MethodInfo:" + name
             except (KeyError, TypeError, ValueError):
