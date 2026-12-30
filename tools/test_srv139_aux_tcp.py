@@ -463,6 +463,8 @@ class AuxiliaryTcpTests(unittest.TestCase):
                 claims = json.loads(base64.urlsafe_b64decode(claims_part + "=" * (-len(claims_part) % 4)))
                 self.assertEqual(claims["uid"], grant["uid"])
                 self.assertEqual(claims["nickname"], "")
+                self.assertEqual(claims["client_version"], "1.39.0")
+                self.assertIn("head_pic", claims)
                 self.assertNotEqual(claims["jti"], "43a40ef5a7cdde831be8e38da214b84a")
                 self.assertEqual(next(value for field, wire, value in fields if field == 10 and wire == 2), self.srv.LOCAL_HTTP_SERVER_URL.encode("utf-8"))
             finally:
