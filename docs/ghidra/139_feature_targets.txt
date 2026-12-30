@@ -52,3 +52,6 @@ AX UISettingToggleGroup_SetToggleValue 0x01CAAC30
 AY GraphicQualityConfigData_LoadDataFromConfig 0x0127DE68
 AZ GraphicQualityConfigData_GetCurrentConfig 0x0127EED8
 BA GameSettingData_GetMemoryLevel 0x0126EF74
+
+# Trace the exact ROG-phone capability flag used to upgrade High FPS from 60 to 90.
+BB GameFacade__cctor 0x015FACF4
