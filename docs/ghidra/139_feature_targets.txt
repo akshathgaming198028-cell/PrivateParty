@@ -18,3 +18,11 @@ U GameSettingData_IsHDGraphics 0x0126F648
 V GameSettingData_GetGraphicQuality 0x0126EE40
 W GameSettingData_SetQuality 0x0126E884
 X GameFacade_SetFrameRate 0x015FA1AC
+
+Y UIModelLogin_ProcessMiddleLoginRes 0x00F59838
+Z UIModelLogin_ProcessLastLoginRes 0x00F59FB0
+AA UIModelLogin__RequestLogin_m__1 0x00F5E4E8
+AB UIModelLogin__RequestLogin_m__2 0x00F5E504
+AC UIModelLogin__RequestServerStatus_m__0 0x00F5E108
+AD UIModelLogin_OnStartRequest 0x00F53814
+AE UIModelLogin_OnEndRequest 0x00F53B10
