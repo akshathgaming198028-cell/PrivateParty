@@ -1,4 +1,5 @@
 name: Analyze 1.39 login registration and graphics gates
+# Research-only static analysis; never builds or modifies an APK.
 
 on:
   push:
