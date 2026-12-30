@@ -50,7 +50,7 @@ def clear_protobuf_length_field(message: bytes, field_number: int):
             if wire != 2:
                 raise ValueError("field %d is not length-delimited" % field_number)
             out.extend(message[start:tag_end])
-            out.extend(b"\\x00")
+            out.extend(b"\x00")
             removed += 1
         else:
             out.extend(message[start:pos])
