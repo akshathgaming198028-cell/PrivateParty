@@ -424,3 +424,28 @@ Ghidra pseudocode for several targets is unreliable (bad-instruction/context war
 2. Trace callers of GameSettingData.IsHighFramerate and GameFacade.SetFrameRate to determine the frame-rate value applied when HighFPS=On.
 3. Recover the DevSpecWhitelistData CSV ResourceID/data rows if possible; determine whether Pad 6 has a matched row and whether 2019 flagship candidates are actually listed.
 4. Only after those facts are established, propose a minimal native visibility patch and separate preference-setting route. Do not patch/build without explicit user approval.
+
+
+## 2026-12-30 — High FPS runtime application chain confirmed
+
+Analysis run #23 succeeded:
+- Workflow run #23, ID `52764670161`, source commit `98adee9cdeb802c5275f1c17703ab615733ef2da`.
+- Artifact ID `18246467272`, archive SHA-256 `944f101ad348009edfb7c97c96d481f33706386aceee3ae36b925cc784b2cfc6`.
+- Artifact contains exact Capstone ARM disassembly for High FPS setter, quality methods, GameFacade frame-rate method, UI toggle group and UI callbacks.
+
+### Confirmed frame-rate mapping
+- `GameSettingData_SetHighFPSSetting(EHighFPS value)` at `0x01270D98` calls `GameFacade.SetFrameRate`.
+- `EHighFPS.On=0` maps to 60 FPS; `EHighFPS.Off=1` maps to 30 FPS.
+- `GameFacade.SetFrameRate(int)` at `0x015FA1AC` accepts -1, 30, 60 or 90. When passed 60, it checks `GameFacade.IsROGPhone` (static field offset `0x78`): false => 60, true => 90. It then calls Unity `Application.set_targetFrameRate` at `0x01F487FC`.
+- This proves the 90 FPS gate is the dedicated `GameFacade.IsROGPhone` flag.
+- `UISettingToggleGroup_OnValueChange` at `0x01CAA424` calls `PlayerPrefsUtil.SetInt` at `0x01A9BF48` using the serialized `m_SettingKey` and selected content. This generic group stores the HighFPS enum; the GameSettingData setter applies the frame rate.
+- UI callbacks include paths that call `GameSettingData.SetHighFPSSetting(1)` (Off) and `SetHighFPSSetting(0)` (On). Thus On persists as enum 0 and applies 60/90 depending on IsROGPhone.
+
+### ROG detection remains to be proven
+- `GameFacade.IsROGPhone` is a static bool at field offset `0x78`.
+- The user-suggested 2019 ROG Phone II model `ASUS_I001D` is a strong candidate for the device-detection path, but the exact model comparison is not yet inspected and no whitelist row is confirmed.
+- Added `GameFacade__cctor` at RVA `0x015FACF4` to the target list.
+- Run #24: ID `52765786267`, source commit `4307683da87d08d19216ac58e2db356bd22acb0c`, in progress at checkpoint time.
+- Run #25: ID `52765799945`, source commit `16dfb140dc40c0bd6a1cd0c96e2b4627357509a4`, in progress at checkpoint time; includes the static-constructor target in Capstone disassembly. Use this run's artifact for exact instructions.
+
+No native patch, device spoof, PlayerPrefs modification, or graphics APK build has been applied. Next step is inspect GameFacade static-constructor logic, confirm whether ASUS_I001D triggers IsROGPhone, and then recover/check the DevSpec whitelist row needed to expose the High FPS UI.
