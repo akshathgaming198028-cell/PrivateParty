@@ -97,6 +97,7 @@ def main(elf_path, metadata_path, output_path):
             raise RuntimeError("ELF has no .text section")
         text_address = int(section["sh_addr"])
         raw = section.data()
+        load_segments = [(int(seg["p_vaddr"]), int(seg["p_filesz"]), seg.data()) for seg in elf.iter_segments() if seg["p_type"] == "PT_LOAD"]
     code = bytes(b ^ XOR_KEY for b in raw)
     decoder = Cs(CS_ARCH_ARM, CS_MODE_ARM | CS_MODE_LITTLE_ENDIAN)
     decoder.detail = True
@@ -220,10 +221,9 @@ def main(elf_path, metadata_path, output_path):
                 got_base = 0x0011A73C
                 data_va = (ins.address + 8 + value + got_base) & 0xFFFFFFFF
                 data_value = None
-                for seg in elf.iter_segments():
-                    if seg["p_type"] == "PT_LOAD" and int(seg["p_vaddr"]) <= data_va and data_va + 4 <= int(seg["p_vaddr"]) + int(seg["p_filesz"]):
-                        data = seg.data()
-                        data_value = struct.unpack_from("<I", data, data_va - int(seg["p_vaddr"]))[0]
+                for segment_va, segment_size, segment_data in load_segments:
+                    if segment_va <= data_va and data_va + 4 <= segment_va + segment_size:
+                        data_value = struct.unpack_from("<I", segment_data, data_va - segment_va)[0]
                         break
                 detail += f"; GOT-base+PC address=0x{data_va:08X}"
                 if data_value is not None:
