@@ -1454,6 +1454,13 @@ class H(http.server.BaseHTTPRequestHandler):
                 self._reply(b'', code=401)
                 log('HTTP MajorLogin rejected: no local guest account')
                 return
+            # The 1.39 client treats HTTP 404 as PropID_LoginRetNewUser.
+            # Scope that signal to this install's first login only; returning
+            # accounts must continue through the normal HTTP-200 protobuf path.
+            if account.get('needs_nickname'):
+                self._reply(b'', code=404)
+                log('HTTP MajorLogin new guest uid=%d returned 404 for name creation' % account['uid'])
+                return
             body = lookup_http_response(self.command, path)
             if body is None:
                 self._reply(b'', code=502)
