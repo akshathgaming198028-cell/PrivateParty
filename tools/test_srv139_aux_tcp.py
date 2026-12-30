@@ -491,7 +491,7 @@ class AuxiliaryTcpTests(unittest.TestCase):
                 register = make_handler("/PlatformRegister", request)
                 self.srv.H._handle(register)
                 self.assertEqual(register.status, 200)
-                self.assertEqual(register.wfile.getvalue(), b"\\x08\\x01")
+                self.assertEqual(register.wfile.getvalue(), b"\x08\x01")
 
                 login = make_handler("/GetLoginData", bytes(762))
                 self.srv.H._handle(login)
