@@ -69,3 +69,13 @@ BJ ResourceManager_GetResourceIDByName 0x01ABCBA0
 BK ResourceManager_GetResourceAbName 0x01ABA450
 BL ResourceManager_AddResourceMapping 0x01AB9710
 BL UISettingController__OnUIInit_m__3 0x0197C500
+
+
+# 2026-12-31 combined startup FPS arbitration: capture both SetFrameRate callers and UI dispatch.
+CA COWGameEntry_Awake 0x01E3CE54
+CB GameSettingData_SetHighFPSSetting 0x01270D98
+CC GameSettingData_IsHighFramerate 0x0126F0AC
+CD GameSettingData_HasHighFPSSetting 0x0126F268
+CE GameSettingData_GetHighFPSSetting 0x0126F328
+CF UISettingToggleGroup_OnValueChange 0x01CAA424
+CG UISettingToggleGroup_SetToggleValue 0x01CAAC30
