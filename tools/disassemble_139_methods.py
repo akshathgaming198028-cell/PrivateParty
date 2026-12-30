@@ -114,7 +114,7 @@ TARGETS = [
     "GameSettingData_GetHighFPSSetting", "GameSettingData_ShowHighFrameOption",
     "GameSettingData_IsHighFramerate", "GameSettingData_ShowShadowOption",
     "GameSettingData_GetShadowSetting", "GameSettingData_IsHDGraphics",
-    "PlatformRegisterReq_set_nickname", "PlatformGuestBindReq__ctor",
+    "PlatformRegisterReq_set_nickname", "PlatformRegisterRes_get_success", "PlatformRegisterRes_get_reason", "PlatformGuestBindReq__ctor",
     "UIModelInventory_RequestBackpack", "UIModelInventory_ChooseLoadOut",
     "UIModelInventory_UpdateBackPackInfo", "UIModelCollection_RequestBackpackCollection",
     "UIModelGacha_RequestGachaInfoRes", "UIModelGacha_RequestGachaDescRes",
