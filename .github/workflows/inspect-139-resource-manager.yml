@@ -50,7 +50,7 @@ jobs:
           set -euo pipefail
           python3 docs/ghidra/run_map.py \
             input/libil2cpp.v7a.so \
-            docs/ghidra/139_feature_targets.txt \
+            docs/ghidra/139_resource_targets.txt \
             build/139-resource-manager-decompilation.txt \
             "$RUNNER_TEMP/ghidra-project"
           grep -n -E 'ConfigDataManager|ResourceManager|DeviceSpecWhitelist' build/139-resource-manager-decompilation.txt || true
