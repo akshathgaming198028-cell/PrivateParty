@@ -272,17 +272,26 @@ def main(lib_path, metadata_path, output_path, xor_key=0x4B):
     # and print the containing methods plus the exact store instructions.
     byte_store_methods = defaultdict(list)
     word_store_methods = defaultdict(list)
-    for ins in arm.disasm(code, text_addr):
-        if ins.mnemonic not in ("strb", "str") or len(ins.operands) < 2:
+    # Decode from each metadata method entry rather than linearly across the
+    # mixed code/data .text section. Linear decoding drifts at literal pools
+    # and can silently miss valid STRB/STR instructions later in a method.
+    for method_index, method_start in enumerate(method_addresses):
+        if method_start < text_addr or method_start >= text_end:
             continue
-        mem = ins.operands[1]
-        if mem.type != 3 or mem.mem.disp != 0x78:
+        method_end = method_addresses[method_index + 1] if method_index + 1 < len(method_addresses) else text_end
+        method_end = min(method_end, text_end)
+        if method_end <= method_start:
             continue
-        method_index = bisect.bisect_right(method_addresses, ins.address) - 1
-        method_start = method_addresses[method_index] if method_index >= 0 else text_addr
+        method_code = code[method_start - text_addr:method_end - text_addr]
         method = method_by_start.get(method_start, (method_start, "unknown", ""))
-        target_map = byte_store_methods if ins.mnemonic == "strb" else word_store_methods
-        target_map[(method_start, method[1], method[2])].append((ins.address, ins.op_str))
+        for ins in arm.disasm(method_code, method_start):
+            if ins.mnemonic not in ("strb", "str") or len(ins.operands) < 2:
+                continue
+            mem = ins.operands[1]
+            if mem.type != 3 or mem.mem.disp != 0x78:
+                continue
+            target_map = byte_store_methods if ins.mnemonic == "strb" else word_store_methods
+            target_map[(method_start, method[1], method[2])].append((ins.address, ins.op_str))
 
     lines.append("## Global stores to candidate GameFacade.IsROGPhone field offset 0x78")
     for label, groups in (("STRB", byte_store_methods), ("STR", word_store_methods)):
