@@ -215,7 +215,20 @@ def main(elf_path, metadata_path, output_path):
             if literal_off < 0 or literal_off + 4 > len(code):
                 continue
             value = struct.unpack_from("<I", code, literal_off)[0]
-            lines.append(f"0x{ins.address:08X}: {ins.op_str} ; literal@0x{literal_va:08X}=0x{value:08X}")
+            detail = f"literal@0x{literal_va:08X}=0x{value:08X}"
+            if target_name in ("PlayerPrefsUtil_GenKeyWithUserPrefix", "PlayerPrefsUtil__cctor") and value < 0x02000000:
+                got_base = 0x0011A73C
+                data_va = (ins.address + 8 + value + got_base) & 0xFFFFFFFF
+                data_value = None
+                for seg in elf.iter_segments():
+                    if seg["p_type"] == "PT_LOAD" and int(seg["p_vaddr"]) <= data_va and data_va + 4 <= int(seg["p_vaddr"]) + int(seg["p_filesz"]):
+                        data = seg.data()
+                        data_value = struct.unpack_from("<I", data, data_va - int(seg["p_vaddr"]))[0]
+                        break
+                detail += f"; GOT-base+PC address=0x{data_va:08X}"
+                if data_value is not None:
+                    detail += f"; word=0x{data_value:08X}"
+            lines.append(f"0x{ins.address:08X}: {ins.op_str} ; {detail}")
         lines.append("")
 
     lines.append("## Call-site register context")
