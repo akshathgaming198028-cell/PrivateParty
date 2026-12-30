@@ -1,0 +1,53 @@
+#!/usr/bin/env python3
+"""Compare ARM and Thumb decoding for exact 1.39 resource-loader method ranges."""
+import sys
+from capstone import Cs, CS_ARCH_ARM, CS_MODE_ARM, CS_MODE_THUMB, CS_MODE_LITTLE_ENDIAN
+from elftools.elf.elffile import ELFFile
+
+METHODS = [
+    ("ConfigDataManager.LoadCsvText", 0x020588B4, 0x02058B50),
+    ("ResourceManager.GetResource", 0x01ABA538, 0x01ABA660),
+    ("ResourceManager.GetResourceInternal", 0x01AB9BBC, 0x01ABA300),
+    ("ResourceManager.GetResourceInternalFull", 0x01ABACCC, 0x01ABB1B8),
+    ("ResourceManager.ParseResourceConf", 0x01ABDCB8, 0x01ABEEF4),
+    ("ResourceConfig.GetPath", 0x01ABA660, 0x01ABA984),
+    ("ResourceManager.LoadAssetBundleFromCache", 0x01ABB900, 0x01ABBA10),
+    ("ResourceManager.GetResourceIDByName", 0x01ABCBA0, 0x01ABCFF8),
+    ("ResourceManager.GetResourceAbName", 0x01ABA450, 0x01ABA538),
+    ("ResourceManager.AddResourceMapping", 0x01AB9710, 0x01AB9BBC),
+    # Known ARM-state controls from the already verified 1.39 disassembly.
+    ("CONTROL.GameFacade.SetFrameRate", 0x015FA1AC, 0x015FA2A4),
+    ("CONTROL.COWGameEntry.Awake", 0x01E3CE54, 0x01E3D9D4),
+]
+
+def main(path, out):
+    with open(path, "rb") as f:
+        elf = ELFFile(f)
+        sec = elf.get_section_by_name(".text")
+        if sec is None:
+            raise RuntimeError("missing .text")
+        text_addr = int(sec["sh_addr"])
+        raw = sec.data()
+    code = bytes(b ^ 0x4B for b in raw)
+    arm = Cs(CS_ARCH_ARM, CS_MODE_ARM | CS_MODE_LITTLE_ENDIAN)
+    thumb = Cs(CS_ARCH_ARM, CS_MODE_THUMB | CS_MODE_LITTLE_ENDIAN)
+    arm.skipdata = True
+    thumb.skipdata = True
+    lines = [f".text 0x{text_addr:08X}–0x{text_addr+len(code):08X}; XOR=0x4B"]
+    for name, start, end in METHODS:
+        lines.append(f"\n## {name} 0x{start:08X}–0x{end:08X}")
+        if not (text_addr <= start < text_addr+len(code)):
+            lines.append("OUTSIDE .text")
+            continue
+        chunk = code[start-text_addr:min(end-text_addr,len(code))]
+        lines.append(f"bytes={len(chunk)} first64={chunk[:64].hex()}")
+        for label, decoder in (("ARM",arm),("THUMB",thumb)):
+            ins=list(decoder.disasm(chunk[:min(len(chunk),0x180)],start))
+            lines.append(f"-- {label}: {len(ins)} decoded instruction/data item(s) in first 0x180 bytes --")
+            for x in ins[:48]:
+                lines.append(f"0x{x.address:08X}: {x.mnemonic:8} {x.op_str}")
+    with open(out,"w",encoding="utf-8") as f:
+        f.write("\n".join(lines)+"\n")
+    print(f"wrote {out}")
+if __name__=="__main__":
+    main(sys.argv[1],sys.argv[2])
