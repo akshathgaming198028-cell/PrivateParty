@@ -16,3 +16,13 @@ N UIModelGacha_Purchase 0x010EDC08
 O UIModelGacha_ExchangeGachaExtraReward 0x010ED908
 
 # 2026-12-30 rerun: inspect the native PlatformRegister request path and login callbacks.
+
+P UIModelLogin_RequestServerStatus 0x00F53BE4
+Q GameSettingData_ShowHighFrameOption 0x0126F3F8
+R GameSettingData_HasHighFPSSetting 0x0126F268
+S GameSettingData_ShowShadowOption 0x0126F4EC
+T GameSettingData_IsHighFramerate 0x0126F0AC
+U GameSettingData_IsHDGraphics 0x0126F648
+V GameSettingData_GetGraphicQuality 0x0126EE40
+W GameSettingData_SetQuality 0x0126E884
+X GameFacade_SetFrameRate 0x015FA1AC
