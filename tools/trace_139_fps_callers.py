@@ -64,20 +64,22 @@ def main(elf_path, metadata_path, output_path):
             targets[name] = candidates[0]
 
     calls = defaultdict(list)
-    # Scan 4-byte aligned ARM words and decode only BL immediate opcodes.
-    # This avoids the multi-minute full-section Capstone linear sweep.
+    # Scan 4-byte aligned ARM words for immediate BL and B branches.
+    # B is included because SetHighFPSSetting tail-calls SetFrameRate.
     for offset, (word,) in enumerate(struct.iter_unpack("<I", code[:len(code) // 4 * 4])):
-        if (word & 0x0F000000) != 0x0B000000:
+        opcode = word & 0x0F000000
+        if opcode not in (0x0A000000, 0x0B000000):
             continue
         imm = sign_extend_24(word & 0x00FFFFFF)
         callsite = text_address + offset * 4
         destination = (callsite + 8 + (imm << 2)) & 0xFFFFFFFF
+        branch_kind = "BL" if opcode == 0x0B000000 else "B/tail"
         for name, address in targets.items():
             if destination == address:
                 index = bisect.bisect_right(starts, callsite) - 1
                 caller_start = starts[index] if index >= 0 else text_address
                 caller_name = name_at.get(caller_start, "unknown")
-                calls[name].append((callsite, caller_start, caller_name))
+                calls[name].append((callsite, caller_start, caller_name, branch_kind))
 
     def disassemble_range(start, end):
         start_off = max(0, start - text_address)
@@ -102,9 +104,9 @@ def main(elf_path, metadata_path, output_path):
     for target_name in ("GameFacade_SetFrameRate", "GameSettingData_SetHighFPSSetting"):
         target = targets.get(target_name)
         refs = calls.get(target_name, [])
-        lines.append(f"### {target_name} @ 0x{target:08X}: {len(refs)} direct BL caller(s)" if target else f"### {target_name}: target missing")
-        for callsite, caller_start, caller_name in refs:
-            lines.append(f"- call=0x{callsite:08X}; caller={caller_name} @ 0x{caller_start:08X}")
+        lines.append(f"### {target_name} @ 0x{target:08X}: {len(refs)} direct branch caller(s)" if target else f"### {target_name}: target missing")
+        for callsite, caller_start, caller_name, branch_kind in refs:
+            lines.append(f"- {branch_kind} callsite=0x{callsite:08X}; caller={caller_name} @ 0x{caller_start:08X}")
 
     lines.append("")
     lines.append("## Relevant method disassembly")
@@ -122,15 +124,15 @@ def main(elf_path, metadata_path, output_path):
 
     lines.append("## Call-site register context")
     for target_name in ("GameFacade_SetFrameRate", "GameSettingData_SetHighFPSSetting"):
-        for callsite, caller_start, caller_name in calls.get(target_name, []):
-            lines.append(f"### {target_name}: 0x{callsite:08X} from {caller_name} @ 0x{caller_start:08X}")
+        for callsite, caller_start, caller_name, branch_kind in calls.get(target_name, []):
+            lines.append(f"### {target_name}: {branch_kind} 0x{callsite:08X} from {caller_name} @ 0x{caller_start:08X}")
             for ins in disassemble_range(max(caller_start, callsite - 32), callsite + 4):
                 lines.append(f"0x{ins.address:08X}: {ins.mnemonic:8} {ins.op_str}".rstrip())
             lines.append("")
 
     with open(output_path, "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
-    print(f"Wrote {output_path}; targets={len(targets)}; SetFrameRate callers={len(calls.get('GameFacade_SetFrameRate', []))}; SetHighFPSSetting callers={len(calls.get('GameSettingData_SetHighFPSSetting', []))}")
+    print(f"Wrote {output_path}; targets={len(targets)}; SetFrameRate branch callers={len(calls.get('GameFacade_SetFrameRate', []))}; SetHighFPSSetting branch callers={len(calls.get('GameSettingData_SetHighFPSSetting', []))}")
 
 if __name__ == "__main__":
     if len(sys.argv) != 4:
