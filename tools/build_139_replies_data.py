@@ -32,6 +32,7 @@ def clear_protobuf_length_field(message: bytes, field_number: int):
     while pos < len(message):
         start = pos
         tag, pos = read_varint(message, pos)
+        tag_end = pos
         field, wire = tag >> 3, tag & 7
         if wire == 0:
             _, pos = read_varint(message, pos)
