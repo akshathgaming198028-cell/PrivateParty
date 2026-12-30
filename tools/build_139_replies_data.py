@@ -23,8 +23,9 @@ def read_varint(data: bytes, offset: int):
         shift += 7
 
 
-def remove_protobuf_length_field(message: bytes, field_number: int):
-    """Remove one length-delimited field while preserving every other wire byte."""
+def clear_protobuf_length_field(message: bytes, field_number: int):
+    """Replace one length-delimited field's payload with empty bytes."""
+
     out = bytearray()
     pos = 0
     removed = 0
@@ -48,6 +49,8 @@ def remove_protobuf_length_field(message: bytes, field_number: int):
         if field == field_number:
             if wire != 2:
                 raise ValueError("field %d is not length-delimited" % field_number)
+            out.extend(message[start:tag_end])
+            out.extend(b"\\x00")
             removed += 1
         else:
             out.extend(message[start:pos])
@@ -70,7 +73,7 @@ def build_replies_data(replies_path: Path, login_data_path: Path,
     if major_key not in data or "b64" not in data[major_key]:
         raise ValueError("missing captured MajorLogin response template")
     major = base64.b64decode(data[major_key]["b64"])
-    major_without_captured_jwt = remove_protobuf_length_field(major, 8)
+    major_without_captured_jwt = clear_protobuf_length_field(major, 8)
     data[major_key]["b64"] = base64.b64encode(major_without_captured_jwt).decode("ascii")
 
     lines = [
@@ -106,7 +109,7 @@ def main():
     print("Filtered captured OAuth routes:", len(removed))
     for route in removed:
         print("  filtered:", route)
-    print("Removed captured MajorLogin JWT field 8; runtime inserts per-account JWT.")
+    print("Cleared captured MajorLogin JWT field 8; runtime inserts per-account JWT.")
 
 
 if __name__ == "__main__":
