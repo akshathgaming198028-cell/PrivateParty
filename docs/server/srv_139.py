@@ -5,7 +5,7 @@
 # UDP 127.0.0.1:10112: local match hello/heartbeat; encrypted match commands are logged for protocol work.
 # Logging: written to the game's own external folder (no permission needed) and to Download (if allowed).
 # Data comes from replies_data.py, generated at build time.
-import base64, builtins, http.server, os, socket, struct, threading, time, traceback, zlib, json
+import base64, builtins, http.server, os, socket, struct, threading, time, traceback, zlib, json, urllib.parse
 
 from replies_data import DATA as REPLIES, LOGIN_DATA_B64, TCP_CONV_B64
 
@@ -41,6 +41,8 @@ PROFILE_PATHS = [
     os.path.join(os.path.expanduser('~'), 'privateparty-profile.json'),
 ]
 PROFILE_LOCK = threading.RLock()
+from guest_accounts import GuestAccountStore
+ACCOUNT_STORE = GuestAccountStore(PROFILE_PATHS[0])
 
 def log(msg):
     line = msg + '\n'
@@ -154,6 +156,7 @@ def default_local_profile():
     """Empty per-install state; catalog item IDs and account values are never copied from captures."""
     return {
         "schema_version": 1,
+        "account": None,
         "nickname": "",
         "avatar_id": 0,
         "profile": {"selected_profile_id": 0, "banner_id": 0, "head_pic_id": 0},
@@ -185,6 +188,8 @@ def normalize_local_profile(profile):
         value = profile.get(section)
         if isinstance(value, dict):
             normalized[section].update(value)
+    account = profile.get("account")
+    normalized["account"] = account if isinstance(account, dict) else None
     normalized["schema_version"] = 1
     return normalized
 
@@ -355,6 +360,11 @@ _get_login_data = rewrite_protobuf_string_field(
 )
 BY_PATH['/GetLoginData'] = _get_login_data
 BY_METHOD_PATH[('POST', '/GetLoginData')] = _get_login_data
+# OAuth responses are generated from the per-install account file, never replayed captures.
+for _oauth_route in ('/oauth/guest/token/grant', '/oauth/token/inspect'):
+    BY_PATH.pop(_oauth_route, None)
+    BY_METHOD_PATH.pop(('GET', _oauth_route), None)
+    BY_METHOD_PATH.pop(('POST', _oauth_route), None)
 
 def rewrite_nested_proto_string(data, old_value, new_value, depth=0):
     """Rewrite an exact nested protobuf string without touching opaque token bytes."""
@@ -1180,32 +1190,113 @@ def udp_serve():
         log('UDP match server failed: ' + traceback.format_exc())
 
 
-def refresh_oauth_response(path, body, now=None):
-    """Refresh captured local-only OAuth timestamps so the fixed guest identity does not expire."""
-    if not path.startswith('/oauth/') or not body:
-        return body
-    try:
-        payload = json.loads(body.decode('utf-8'))
-        if not isinstance(payload, dict) or 'expiry_time' not in payload:
-            return body
-        current = int(time.time() if now is None else now)
-        created = int(payload.get('create_time') or current)
-        access_ttl = int(payload.get('expires_in') or
-                         max(1, int(payload['expiry_time']) - created))
-        payload['create_time'] = current
-        payload['expiry_time'] = current + access_ttl
-        if 'expires_in' in payload:
-            payload['expires_in'] = access_ttl
-        if 'refresh_expiry_time' in payload:
-            refresh_ttl = max(
-                access_ttl,
-                int(payload['refresh_expiry_time']) - created
-            )
-            payload['refresh_expiry_time'] = current + refresh_ttl
-        return json.dumps(payload, separators=(',', ':')).encode('utf-8')
-    except Exception as exc:
-        log('OAuth timestamp refresh skipped for %s: %s' % (path, exc))
-        return body
+def _json_bytes(payload):
+    return json.dumps(payload, separators=(',', ':')).encode('utf-8')
+
+
+def _request_access_token(handler, request_body):
+    authorization = handler.headers.get('Authorization', '')
+    if authorization.lower().startswith('bearer '):
+        return authorization[7:].strip()
+    parsed = urllib.parse.urlsplit(handler.path)
+    query = urllib.parse.parse_qs(parsed.query)
+    token = (query.get('access_token') or query.get('token') or [None])[0]
+    if token:
+        return token
+    if request_body:
+        try:
+            payload = json.loads(request_body.decode('utf-8'))
+            if isinstance(payload, dict):
+                return payload.get('access_token') or payload.get('token')
+        except Exception:
+            try:
+                form = urllib.parse.parse_qs(request_body.decode('utf-8'))
+                return (form.get('access_token') or form.get('token') or [None])[0]
+            except Exception:
+                pass
+    return None
+
+
+def rewrite_protobuf_varint_field(message, field_number, replacement):
+    """Rewrite a top-level protobuf varint field while preserving all other wire bytes."""
+    out = bytearray()
+    pos = 0
+    found = False
+    while pos < len(message):
+        start = pos
+        tag, pos = _read_varint(message, pos)
+        field, wire = tag >> 3, tag & 7
+        tag_end = pos
+        if wire == 0:
+            _, pos = _read_varint(message, pos)
+            if field == field_number:
+                out.extend(message[start:tag_end])
+                out.extend(_encode_varint(int(replacement)))
+                found = True
+            else:
+                out.extend(message[start:pos])
+        elif wire == 1:
+            pos += 8
+            if pos > len(message):
+                raise ValueError('truncated protobuf fixed64')
+            out.extend(message[start:pos])
+        elif wire == 2:
+            size, pos = _read_varint(message, pos)
+            pos += size
+            if pos > len(message):
+                raise ValueError('truncated protobuf bytes')
+            out.extend(message[start:pos])
+        elif wire == 5:
+            pos += 4
+            if pos > len(message):
+                raise ValueError('truncated protobuf fixed32')
+            out.extend(message[start:pos])
+        else:
+            raise ValueError('unsupported protobuf wire type %d' % wire)
+    if not found:
+        raise ValueError('protobuf varint field %d not found' % field_number)
+    return bytes(out)
+
+
+def rewrite_nested_protobuf_varint(message, outer_field, inner_field, replacement):
+    """Rewrite a varint in a known length-delimited nested protobuf field."""
+    out = bytearray()
+    pos = 0
+    found = False
+    while pos < len(message):
+        start = pos
+        tag, pos = _read_varint(message, pos)
+        field, wire = tag >> 3, tag & 7
+        tag_end = pos
+        if wire == 0:
+            _, pos = _read_varint(message, pos)
+            out.extend(message[start:pos])
+        elif wire == 1:
+            pos += 8
+            if pos > len(message): raise ValueError('truncated protobuf fixed64')
+            out.extend(message[start:pos])
+        elif wire == 2:
+            size, pos = _read_varint(message, pos)
+            payload = message[pos:pos + size]
+            pos += size
+            if pos > len(message): raise ValueError('truncated protobuf bytes')
+            if field == outer_field:
+                payload = rewrite_protobuf_varint_field(payload, inner_field, replacement)
+                found = True
+                out.extend(message[start:tag_end])
+                out.extend(_encode_varint(len(payload)))
+                out.extend(payload)
+            else:
+                out.extend(message[start:pos])
+        elif wire == 5:
+            pos += 4
+            if pos > len(message): raise ValueError('truncated protobuf fixed32')
+            out.extend(message[start:pos])
+        else:
+            raise ValueError('unsupported protobuf wire type %d' % wire)
+    if not found:
+        raise ValueError('nested protobuf field %d not found' % outer_field)
+    return bytes(out)
 
 
 class H(http.server.BaseHTTPRequestHandler):
@@ -1226,6 +1317,30 @@ class H(http.server.BaseHTTPRequestHandler):
             self.command, path, self.headers.get('Host', ''), length
         ))
         request_body = self.rfile.read(length) if length else b''
+
+        # Local OAuth guest identity: no captured credentials are replayed.
+        if path == '/oauth/guest/token/grant' and self.command.upper() == 'POST':
+            try:
+                response = _json_bytes(ACCOUNT_STORE.grant())
+                self._reply(response, content_type='application/json; charset=utf-8')
+                log('HTTP OAuth guest grant created_or_reused_local_account')
+            except Exception as exc:
+                log('HTTP OAuth guest grant failed (%s)' % type(exc).__name__)
+                self._reply(_json_bytes({'code': 1, 'message': 'account_storage_error'}),
+                            code=500, content_type='application/json; charset=utf-8')
+            return
+
+        if path == '/oauth/token/inspect' and self.command.upper() in ('GET', 'POST'):
+            token = _request_access_token(self, request_body)
+            inspected = ACCOUNT_STORE.inspect(token)
+            if inspected is None:
+                self._reply(_json_bytes({'code': 401, 'message': 'invalid_token'}),
+                            code=401, content_type='application/json; charset=utf-8')
+            else:
+                self._reply(_json_bytes(inspected),
+                            content_type='application/json; charset=utf-8')
+            log('HTTP OAuth inspect accepted=%s' % (inspected is not None))
+            return
 
         # The client metadata identifies RequestPlatformRegister(String nickname, UInt32 avatar_id)
         # and PlatformRegisterReq/Res. The exact command path remains device-trace pending.
@@ -1289,12 +1404,33 @@ class H(http.server.BaseHTTPRequestHandler):
             self._reply(response)
             return
 
+        if path == '/MajorLogin':
+            account = ACCOUNT_STORE.major_login()
+            if account is None:
+                self._reply(b'', code=401)
+                log('HTTP MajorLogin rejected: no local guest account')
+                return
+            body = lookup_http_response(self.command, path)
+            if body is None:
+                self._reply(b'', code=502)
+                return
+            try:
+                body = rewrite_protobuf_varint_field(body, 1, account['uid'])
+                body = rewrite_major_login_server_url(body)
+            except Exception as exc:
+                log('HTTP MajorLogin account rewrite failed (%s)' % type(exc).__name__)
+                self._reply(b'', code=502)
+                return
+            self._reply(body, content_type='application/octet-stream')
+            log('HTTP MajorLogin served local uid=%d needs_nickname=%s' % (
+                account['uid'], account['needs_nickname']))
+            return
+
         body = lookup_http_response(self.command, path)
         if body is None:
             log('HTTP UNKNOWN %s %s' % (self.command, path))
             self._reply(b'')
         else:
-            body = refresh_oauth_response(path, body)
             if path == '/MajorLogin':
                 try:
                     body = rewrite_major_login_server_url(body)
@@ -1305,13 +1441,19 @@ class H(http.server.BaseHTTPRequestHandler):
                     self._reply(b'', code=502)
                     return
             profile = load_local_profile()
-            if profile.get("nickname") and path == "/GetLoginData":
+            if path == "/GetLoginData":
                 try:
-                    body = rewrite_protobuf_string_field(
-                        body, 4, profile["nickname"]
-                    )
+                    account = ACCOUNT_STORE.major_login()
+                    if account is not None:
+                        body = rewrite_protobuf_varint_field(body, 1, account["uid"])
+                        body = rewrite_nested_protobuf_varint(body, 35, 1, account["uid"])
+                    # Empty nickname is intentional on first login: let the original
+                    # 1.39 client present its own name-creation screen.
+                    body = rewrite_protobuf_string_field(body, 4, profile.get("nickname", ""))
                 except Exception as exc:
-                    log("HTTP GetLoginData nickname rewrite skipped (%s)" % type(exc).__name__)
+                    log("HTTP GetLoginData local account rewrite failed (%s)" % type(exc).__name__)
+                    self._reply(b'', code=502)
+                    return
             is_json = body.lstrip().startswith((b'{', b'['))
             content_type = ('application/json; charset=utf-8'
                             if is_json else 'application/octet-stream')
