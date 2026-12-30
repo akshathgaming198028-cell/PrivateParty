@@ -68,7 +68,9 @@ class GuestAccountStore:
                 and isinstance(account.get("access_token"), str)
                 and len(account["access_token"]) == 64
                 and isinstance(account.get("refresh_token"), str)
-                and len(account["refresh_token"]) == 64)
+                and len(account["refresh_token"]) == 64
+                and isinstance(account.get("session_secret"), str)
+                and len(account["session_secret"]) == 64)
 
     @staticmethod
     def _grant_response(account):
