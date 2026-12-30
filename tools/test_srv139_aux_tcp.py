@@ -80,6 +80,10 @@ class AuxiliaryTcpTests(unittest.TestCase):
                     "expiry_time", "refresh_expiry_time", "expires_in", "token_type",
                     "main_active_platform", "platform", "create_time", "scope"})
                 self.assertEqual(grant["code"], 0)
+                self.assertEqual(grant["token_type"], "Bearer")
+                self.assertEqual(grant["main_active_platform"], 4)
+                self.assertEqual(grant["platform"], 4)
+                self.assertEqual(grant["scope"], ["get_user_info", "get_friends", "payment", "send_request"])
                 self.assertNotEqual(grant["uid"], 10980827)
                 self.assertGreater(grant["expiry_time"], 0)
 
@@ -89,6 +93,9 @@ class AuxiliaryTcpTests(unittest.TestCase):
                 self.assertIn("application/json", valid.response_headers["Content-Type"])
                 inspected = json.loads(valid.wfile.getvalue())
                 self.assertEqual(inspected["uid"], grant["uid"])
+                self.assertEqual(inspected["app_id"], 100067)
+                self.assertEqual(inspected["login_type"], 2)
+                self.assertEqual(inspected["login_platform"], 4)
                 self.assertEqual(set(inspected), {
                     "expiry_time", "uid", "open_id", "main_active_platform",
                     "app_id", "platform", "create_time", "scope", "login_type",
