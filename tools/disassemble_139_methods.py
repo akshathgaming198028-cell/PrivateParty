@@ -318,11 +318,15 @@ def main(lib_path, metadata_path, output_path, xor_key=0x4B):
             except (KeyError, TypeError, ValueError):
                 pass
     for item in address_map.get("typeInfoPointers", []):
-        if item.get("name") == "GameFacade__TypeInfo":
-            try:
-                special_addresses[int(item["virtualAddress"], 16)] = "GameFacade__TypeInfo"
-            except (KeyError, TypeError, ValueError):
-                pass
+        name = item.get("name", "")
+        try:
+            address = int(item["virtualAddress"], 16)
+            special_addresses[address] = (
+                "GameFacade__TypeInfo" if name == "GameFacade__TypeInfo"
+                else "TypeInfo:" + name
+            )
+        except (KeyError, TypeError, ValueError):
+            pass
     # Shared generic bodies (e.g. GameObject.AddComponent<T>) have one
     # native address for many T instantiations. Resolve the caller's MethodInfo
     # pointer so the disassembly does not guess the generic component type.
@@ -355,12 +359,18 @@ def main(lib_path, metadata_path, output_path, xor_key=0x4B):
     typeinfo_methods = {}
     for method_index, method_start in enumerate(method_addresses):
         method_end = method_addresses[method_index + 1] if method_index + 1 < len(method_addresses) else text_end
-        snippet_end = min(method_end, method_start + 0x100)
+        method = method_by_start.get(method_start, (method_start, "unknown", ""))
+        # Target methods are scanned across their full bodies so generic
+        # MethodInfo and type-info references later than the prologue are not
+        # missed (e.g. PlayerSetup.RpcCreateChar's UMA component calls).
+        is_target_method = method[1] in TARGETS
+        snippet_end = min(method_end, method_start + (0x800 if is_target_method else 0x100))
         start_offset = method_start - text_addr
         snippet = code[start_offset:snippet_end - text_addr]
         literal_values = {}
         computed_offsets = {}
-        for instruction_index, ins in enumerate(arm.disasm(snippet, method_start, count=48)):
+        instruction_limit = 512 if is_target_method else 48
+        for instruction_index, ins in enumerate(arm.disasm(snippet, method_start, count=instruction_limit)):
             if ins.mnemonic.startswith('ldr') and len(ins.operands) >= 2:
                 mem = ins.operands[1]
                 if mem.type == 3 and ins.reg_name(mem.mem.base) == 'pc':
@@ -392,7 +402,8 @@ def main(lib_path, metadata_path, output_path, xor_key=0x4B):
                                 continue
                             special_ref_seen.add(key)
                             method = method_by_start.get(method_start, (method_start, 'unknown', ''))
-                            if label.startswith("MethodInfo:") and method[1] not in TARGETS:
+                            if (label.startswith(("MethodInfo:", "TypeInfo:"))
+                                    and method[1] not in TARGETS):
                                 continue
                             special_refs.append((method_start, method[1], label, target_slot, loaded_from_slot, ins.address))
                             if label == 'GameFacade__TypeInfo':
@@ -416,6 +427,9 @@ def main(lib_path, metadata_path, output_path, xor_key=0x4B):
                                 continue
                             special_ref_seen.add(key)
                             method = method_by_start.get(method_start, (method_start, 'unknown', ''))
+                            if (label.startswith(("MethodInfo:", "TypeInfo:"))
+                                    and method[1] not in TARGETS):
+                                continue
                             special_refs.append((method_start, method[1], label, target_slot, loaded_from_slot, ins.address))
                             if label == 'GameFacade__TypeInfo':
                                 typeinfo_methods[method_start] = method
