@@ -31,6 +31,11 @@ def main():
         claims = json.loads(base64.urlsafe_b64decode(claims_part + "=" * (-len(claims_part) % 4)))
         assert claims["uid"] == grant["uid"] and claims["nickname"] == ""
         assert claims["client_version"] == "1.39.0" and "head_pic" in claims
+        assert set(claims) == {
+            "apk_signature", "avatar_id", "banner_id", "client_version", "clothes",
+            "exp", "head_pic", "iat", "jti", "lms", "nickname", "pp",
+            "skin_color", "uid"}
+        assert claims["exp"] > claims["iat"]
         print("MAJORLOGIN: uid=%d needs_nickname=%s; 1.39.0 HS256 session JWT generated" % (
             login["uid"], login["needs_nickname"]))
 
