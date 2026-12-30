@@ -717,3 +717,10 @@ Run #42 artifact metadata confirms exact boundaries:
 2. Extract the whitelist rows and evaluate the Pad 6's real device/build identifiers against the matching constraints. Keep the UI-visible flag separate from the default-high-FPS flag.
 3. Resolve the second static field at offset 0x79 and the comparison helper at 0x1C611A0; then inspect `GameSettingData.IsHighFramerate`/frame-rate selection semantics.
 4. Only after those results, decide whether the stock client can expose a supported 60-FPS setting. Stable 60 FPS remains the goal; 90 FPS is not assumed.
+
+
+## V8.1 resource-ID resolution (2026-12-30)
+
+- The whitelist resource ID is now resolved from the same run #44 `types.cs` metadata: `ResourceIDDef.CONFIG_DEVICE_SPEC_WHITELIST` is the static ResourceID field at offset `0x1000`.
+- This matches the `DevSpecWhitelistDataManager.OnInit` instruction sequence at `0x01E4C234–0x01E4C244`, which reads the ResourceIDDef static field at `+0x1000` and passes it to the resource-loading call at `0x0107F7AC`.
+- Therefore the remaining data-recovery task is no longer “identify the resource ID”; it is “locate and extract the packaged payload addressed by CONFIG_DEVICE_SPEC_WHITELIST”. Search the existing 1.39 APK/OBB/resource bundles and the Research release artifact for this resource's serialized config data. Do not treat the resource ID name as proof of any Pad 6 row.
