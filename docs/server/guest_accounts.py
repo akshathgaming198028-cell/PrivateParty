@@ -77,7 +77,8 @@ class GuestAccountStore:
     def _grant_response(account):
         return {"code": 0, **{key: account[key] for key in (
             "uid", "open_id", "access_token", "refresh_token", "expiry_time",
-            "refresh_expiry_time", "expires_in")}}
+            "refresh_expiry_time", "expires_in", "token_type",
+            "main_active_platform", "platform", "create_time", "scope")}}
 
     def inspect(self, access_token, now=None):
         current = int(time.time() if now is None else now)
@@ -90,7 +91,7 @@ class GuestAccountStore:
                 return None
             return {key: account[key] for key in (
                 "expiry_time", "uid", "open_id", "main_active_platform", "app_id",
-                "platform", "create_time", "scope")}
+                "platform", "create_time", "scope", "login_type", "login_platform")}
 
     def major_login(self):
         with _LOCK:
