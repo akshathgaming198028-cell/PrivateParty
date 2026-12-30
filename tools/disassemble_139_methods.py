@@ -29,6 +29,7 @@ TARGETS = [
     "NetworkBehaviour_SendCommandInternal", "NetworkBehaviour_SendRPCInternal",
     "NetworkBehaviour_GetCmdHashHandlerName", "NetworkBehaviour_GetCmdHashCmdName",
     "NetworkBehaviour_GetCmdHashRpcName", "String_GetHashCode",
+    "NetworkServer_OnCommandMessage", "ClientScene_OnRPCMessage",
     "NetworkBehaviour_OnStartLocalPlayer", "PlayerSetup_OnStartLocalPlayer",
     "PlayerSetup_CmdCreateChar", "PlayerSetup_CallCmdCreateChar",
     "PlayerSetup_CallRpcCreateChar", "PlayerSetup_RpcCreateChar",
