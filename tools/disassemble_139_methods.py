@@ -333,9 +333,10 @@ def main(lib_path, metadata_path, output_path, xor_key=0x4B):
                 return int.from_bytes(section_data[offset:offset + 4], "little")
         return None
 
-    # Resolve PC-relative LDR + ADD PC sequences per method, not by decoding
-    # the mixed code/data .text section linearly. This preserves ARM alignment
-    # and resolves the relative literal value to its actual target VA.
+    # Resolve IL2CPP metadata indirection per method. Typical ARM pattern:
+    # LDR offset,[PC]; LDR global_base,[PC]; ADD offset,PC,offset;
+    # LDR type_info,[global_base,offset]. The ADD result is only an offset;
+    # resolve the final slot by adding the separately loaded global base.
     special_refs = []
     special_ref_seen = set()
     typeinfo_methods = {}
@@ -344,72 +345,95 @@ def main(lib_path, metadata_path, output_path, xor_key=0x4B):
         snippet_end = min(method_end, method_start + 0x100)
         start_offset = method_start - text_addr
         snippet = code[start_offset:snippet_end - text_addr]
-        recent_literals = {}
-        for instruction_index, ins in enumerate(arm.disasm(snippet, method_start, count=32)):
-            if ins.mnemonic.startswith("ldr") and len(ins.operands) >= 2:
+        literal_values = {}
+        computed_offsets = {}
+        for instruction_index, ins in enumerate(arm.disasm(snippet, method_start, count=48)):
+            if ins.mnemonic.startswith('ldr') and len(ins.operands) >= 2:
                 mem = ins.operands[1]
-                if mem.type == 3 and ins.reg_name(mem.mem.base) == "pc":
+                if mem.type == 3 and ins.reg_name(mem.mem.base) == 'pc':
                     literal_slot = (ins.address + 8 + mem.mem.disp) & 0xFFFFFFFF
                     loaded_word = read_word(literal_slot)
                     if loaded_word is not None:
-                        recent_literals[ins.operands[0].reg] = (
-                            loaded_word, literal_slot, ins.address, instruction_index
-                        )
-            if ins.mnemonic == "add" and len(ins.operands) >= 3:
-                pc_operand = ins.operands[1]
-                source_operand = ins.operands[2]
-                if pc_operand.type == 1 and ins.reg_name(pc_operand.reg) == "pc" and source_operand.type == 1:
-                    source_reg = source_operand.reg
-                    prior = recent_literals.get(source_reg)
-                    if prior and instruction_index - prior[3] <= 6:
-                        loaded_word, literal_slot, load_address, _ = prior
-                        target_va = (ins.address + 8 + loaded_word) & 0xFFFFFFFF
-                        if target_va in special_addresses:
-                            label = special_addresses[target_va]
+                        literal_values[ins.operands[0].reg] = (loaded_word, literal_slot, ins.address, instruction_index)
+            if ins.mnemonic == 'add' and len(ins.operands) >= 3:
+                first, second, third = ins.operands[0], ins.operands[1], ins.operands[2]
+                if second.type == 1 and ins.reg_name(second.reg) == 'pc' and third.type == 1:
+                    prior = literal_values.get(third.reg)
+                    if prior and instruction_index - prior[3] <= 8:
+                        relative_offset = (ins.address + 8 + prior[0]) & 0xFFFFFFFF
+                        computed_offsets[first.reg] = (relative_offset, instruction_index, ins.address)
+                elif second.type == 1 and third.type == 1:
+                    base_value = literal_values.get(second.reg)
+                    offset_value = computed_offsets.get(third.reg)
+                    if base_value and offset_value and instruction_index - offset_value[1] <= 4:
+                        target_slot = (base_value[0] + offset_value[0]) & 0xFFFFFFFF
+                        loaded_from_slot = read_word(target_slot)
+                        matches = []
+                        if target_slot in special_addresses:
+                            matches.append((target_slot, special_addresses[target_slot]))
+                        if loaded_from_slot in special_addresses:
+                            matches.append((loaded_from_slot, special_addresses[loaded_from_slot]))
+                        for target_va, label in matches:
                             key = (method_start, target_va, ins.address)
-                            if key not in special_ref_seen:
-                                special_ref_seen.add(key)
-                                method = method_by_start.get(method_start, (method_start, "unknown", ""))
-                                special_refs.append((
-                                    load_address, method[1], method_start, label,
-                                    literal_slot, loaded_word, ins.address, target_va
-                                ))
-                                if label == "GameFacade__TypeInfo":
-                                    typeinfo_methods[method_start] = method
-            # Expire stale literal loads to avoid accidental unrelated ADD matches.
-            for register, prior in list(recent_literals.items()):
-                if instruction_index - prior[3] > 6:
-                    del recent_literals[register]
-
-    lines.append("## Method-aware ASUS / GameFacade static-data reference scan")
-    lines.append(f"Scanned {len(method_addresses)} method starts for PC-relative LDR + ADD PC references.")
+                            if key in special_ref_seen:
+                                continue
+                            special_ref_seen.add(key)
+                            method = method_by_start.get(method_start, (method_start, 'unknown', ''))
+                            special_refs.append((method_start, method[1], label, target_slot, loaded_from_slot, ins.address))
+                            if label == 'GameFacade__TypeInfo':
+                                typeinfo_methods[method_start] = method
+            if ins.mnemonic.startswith('ldr') and len(ins.operands) >= 2:
+                mem = ins.operands[1]
+                if mem.type == 3 and mem.mem.index != 0:
+                    base_value = literal_values.get(mem.mem.base)
+                    offset_value = computed_offsets.get(mem.mem.index)
+                    if base_value and offset_value and instruction_index - offset_value[1] <= 4:
+                        target_slot = (base_value[0] + offset_value[0]) & 0xFFFFFFFF
+                        loaded_from_slot = read_word(target_slot)
+                        matches = []
+                        if target_slot in special_addresses:
+                            matches.append((target_slot, special_addresses[target_slot]))
+                        if loaded_from_slot in special_addresses:
+                            matches.append((loaded_from_slot, special_addresses[loaded_from_slot]))
+                        for target_va, label in matches:
+                            key = (method_start, target_va, ins.address)
+                            if key in special_ref_seen:
+                                continue
+                            special_ref_seen.add(key)
+                            method = method_by_start.get(method_start, (method_start, 'unknown', ''))
+                            special_refs.append((method_start, method[1], label, target_slot, loaded_from_slot, ins.address))
+                            if label == 'GameFacade__TypeInfo':
+                                typeinfo_methods[method_start] = method
+            for register, prior in list(literal_values.items()):
+                if instruction_index - prior[3] > 8:
+                    del literal_values[register]
+            for register, prior in list(computed_offsets.items()):
+                if instruction_index - prior[1] > 8:
+                    del computed_offsets[register]
+    lines.append('## Method-aware ASUS / GameFacade metadata-usage reference scan')
+    lines.append(f'Scanned {len(method_addresses)} method starts for LDR literal + ADD PC + indexed-load sequences.')
     if not special_refs:
-        lines.append("No method-aware PC-relative references to the selected ASUS model strings or GameFacade type-info pointer were found.")
-    for source, method_name, method_start, label, slot, value, add_address, target_va in special_refs:
-        lines.append(
-            f"- {label}: caller={method_name} @ 0x{method_start:08X}; "
-            f"LDR=0x{source:08X}; ADD=0x{add_address:08X}; "
-            f"literal_slot=0x{slot:08X}; value=0x{value:08X}; target=0x{target_va:08X}"
-        )
-
-    lines.append("## Methods referencing GameFacade__TypeInfo and offset-0x78 accesses")
+        lines.append('No resolved references to the selected ASUS string literals or GameFacade type-info pointer were found.')
+    for method_start, method_name, label, target_slot, loaded_word, load_address in special_refs:
+        lines.append(f'- {label}: method={method_name} @ 0x{method_start:08X}; indexed-load=0x{load_address:08X}; slot=0x{target_slot:08X}; loaded=0x{loaded_word:08X}')
+    lines.append('## Methods referencing GameFacade__TypeInfo and offset-0x78 accesses')
     if not typeinfo_methods:
-        lines.append("No GameFacade__TypeInfo references were resolved by the method-aware scan.")
+        lines.append('No GameFacade__TypeInfo references were resolved by the indexed-load scan.')
     for method_start, method in sorted(typeinfo_methods.items()):
         next_index = bisect.bisect_right(method_addresses, method_start)
         method_end = method_addresses[next_index] if next_index < len(method_addresses) else min(text_end, method_start + 0x4000)
         instructions = disassemble_arm_function(arm, code, text_addr, method_start, method_end)
         accesses = []
         for candidate in instructions:
-            if not candidate.mnemonic.startswith(("str", "ldr")) or len(candidate.operands) < 2:
+            if not candidate.mnemonic.startswith(('str', 'ldr')) or len(candidate.operands) < 2:
                 continue
             mem = candidate.operands[1]
             if mem.type == 3 and mem.mem.disp == 0x78:
                 accesses.append(candidate)
         if accesses:
-            lines.append(f"### {method[1]} @ 0x{method_start:08X} ({method[2]})")
+            lines.append(f'### {method[1]} @ 0x{method_start:08X} ({method[2]})')
             for candidate in accesses:
-                lines.append(f"- 0x{candidate.address:08X}: {candidate.mnemonic} {candidate.op_str}")
+                lines.append(f'- 0x{candidate.address:08X}: {candidate.mnemonic} {candidate.op_str}')
     for name, address in targets.items():
         offset = address - text_addr
         later = [candidate for candidate in method_addresses if candidate > address]
