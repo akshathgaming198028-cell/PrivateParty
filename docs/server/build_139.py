@@ -52,6 +52,8 @@ def main(base_path, hybrid_path, srv_path, config_path, out_path, replies_path, 
             "mode_streams_data.py",
             "udp_capture_data.py",
             "mode_tcp_schedule_data.py",
+            "mode_routing.py",
+            "matchmaking_protocol.py",
         }
         included = set()
         for module_path in runtime_module_paths:
