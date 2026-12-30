@@ -10,6 +10,10 @@ on:
       - "docs/server/replies.json"
       - "docs/server/login_data_local.b64"
       - "docs/server/tcp_conv.b64"
+      - "tools/extract_139_mode_streams.py"
+      - "tools/extract_139_udp_stream.py"
+      - "tools/extract_139_tcp_schedule.py"
+      - "tools/validate_139_tcp_schedule.py"
       - "tools/build_139_replies_data.py"
       - "tools/test_build_139_replies_data.py"
       - "docs/server/build_139.py"
@@ -65,6 +69,33 @@ jobs:
             --login-data docs/server/login_data_local.b64 \
             --tcp-conv docs/server/tcp_conv.b64 \
             --output replies_data.py
+          mkdir -p input/research build/runtime
+          gh release download Research --pattern "PCAPdroid.zip" --dir input/research --repo "${{ github.repository }}"
+          python3 tools/extract_139_mode_streams.py \
+            --pcap-zip input/research/PCAPdroid.zip \
+            --output build/runtime/mode_streams_data.py
+          python3 tools/extract_139_udp_stream.py \
+            --pcap-zip input/research/PCAPdroid.zip \
+            --pcap-name "SENT 1.39 waitin island and modes fix.pcap" \
+            --output build/runtime/udp_capture_data.py
+          python3 tools/extract_139_tcp_schedule.py \
+            --pcap-zip input/research/PCAPdroid.zip \
+            --output-py build/runtime/mode_tcp_schedule_data.py \
+            --summary build/runtime/mode_tcp_schedule_summary.json
+          python3 tools/validate_139_tcp_schedule.py \
+            build/runtime/mode_tcp_schedule_data.py \
+            build/runtime/mode_tcp_schedule_summary.json
+          python3 - <<'PY'
+          import sys
+          sys.path.insert(0, "build/runtime")
+          import mode_streams_data, udp_capture_data, mode_tcp_schedule_data
+          assert set(mode_streams_data.MODE_STREAMS) == {"classic_br", "clash_squad", "zombie_pve"}
+          assert set(mode_tcp_schedule_data.MODE_TCP_SCHEDULES) == {1, 15, 101}
+          assert all(len(getattr(udp_capture_data, name)) > 0 for name in (
+              "WAIT_WELCOME_HEX", "BATTLE_WELCOME_HEX",
+              "WAIT_STREAM_B64", "BATTLE_STREAM_B64"))
+          print("Generated runtime modules import successfully; mode IDs: 1, 15, 101.")
+          PY
           python3 tools/test_build_139_replies_data.py -v
           cat > localConfig.json <<'JSON'
           {
@@ -85,14 +116,20 @@ jobs:
         id: validate
         run: |
           set -e
-          python3 -m py_compile docs/server/srv_139.py docs/server/guest_accounts.py
+          python3 -m py_compile docs/server/srv_139.py docs/server/guest_accounts.py \
+            docs/server/build_139.py build/runtime/mode_streams_data.py \
+            build/runtime/udp_capture_data.py build/runtime/mode_tcp_schedule_data.py
           python3 tools/test_srv139_aux_tcp.py -v
 
       - name: Transplant the server, config and Chaquopy runtime
         id: transplant
         run: |
           set -e
-          python3 docs/server/build_139.py step2.apk Alpha-1.0.4-lobby-offline-v1.apk docs/server/srv_139.py localConfig.json patched139.apk replies_data.py
+          python3 docs/server/build_139.py step2.apk Alpha-1.0.4-lobby-offline-v1.apk docs/server/srv_139.py localConfig.json patched139.apk replies_data.py \
+            build/runtime/mode_streams_data.py \
+            build/runtime/udp_capture_data.py \
+            build/runtime/mode_tcp_schedule_data.py
+          python3 tools/verify_139_apk_runtime_modules.py patched139.apk
 
       - name: Sign with the fixed debug key
         id: sign
