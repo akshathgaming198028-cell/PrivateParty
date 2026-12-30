@@ -25,6 +25,7 @@ MODE_TCP_SCHEDULE_MODULE = "mode_tcp_schedule_data.py"
 MATCHMAKING_PROTOCOL_MODULE = "matchmaking_protocol.py"
 MODE_ROUTING_MODULE = "mode_routing.py"
 REPLIES_DATA_MODULE = "replies_data.py"
+GUEST_ACCOUNTS_MODULE = "guest_accounts.py"
 
 
 def replace_server_module(
@@ -37,6 +38,7 @@ def replace_server_module(
     matchmaking_protocol: Path | None = None,
     mode_routing: Path | None = None,
     replies_data: Path | None = None,
+    guest_accounts: Path | None = None,
 ) -> None:
     if base_apk.resolve() == output_apk.resolve():
         raise ValueError("input and output APK paths must differ")
@@ -83,6 +85,8 @@ def replace_server_module(
                         payload = mode_routing.read_bytes()
                     elif info.filename == REPLIES_DATA_MODULE and replies_data is not None:
                         payload = replies_data.read_bytes()
+                    elif info.filename == GUEST_ACCOUNTS_MODULE and guest_accounts is not None:
+                        payload = guest_accounts.read_bytes()
                     else:
                         payload = app.read(info)
                     updated_app.writestr(info, payload)
@@ -98,6 +102,8 @@ def replace_server_module(
                     updated_app.writestr(MODE_ROUTING_MODULE, mode_routing.read_bytes())
                 if replies_data is not None and REPLIES_DATA_MODULE not in names:
                     updated_app.writestr(REPLIES_DATA_MODULE, replies_data.read_bytes())
+                if guest_accounts is not None and GUEST_ACCOUNTS_MODULE not in names:
+                    updated_app.writestr(GUEST_ACCOUNTS_MODULE, guest_accounts.read_bytes())
             new_imy = app_buffer.getvalue()
 
         output_apk.parent.mkdir(parents=True, exist_ok=True)
@@ -154,6 +160,10 @@ def replace_server_module(
             actual_replies = app.read(REPLIES_DATA_MODULE)
             if actual_replies != replies_data.read_bytes():
                 raise RuntimeError("embedded replies data module verification failed")
+        if guest_accounts is not None:
+            actual_accounts = app.read(GUEST_ACCOUNTS_MODULE)
+            if actual_accounts != guest_accounts.read_bytes():
+                raise RuntimeError("embedded guest account module verification failed")
 
 
 def main() -> int:
@@ -174,12 +184,14 @@ def main() -> int:
                         help="mode routing and PvP stage tracker module to embed")
     parser.add_argument("--replies-data", type=Path,
                         help="generated active-branch replies_data.py module to embed")
+    parser.add_argument("--guest-accounts", type=Path,
+                        help="durable guest account store module to embed as guest_accounts.py")
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
     replace_server_module(args.base, args.output, args.server,
                           args.udp_capture_data, args.mode_streams_data,
                           args.mode_tcp_schedule_data, args.matchmaking_protocol,
-                          args.mode_routing, args.replies_data)
+                          args.mode_routing, args.replies_data, args.guest_accounts)
     print(f"Updated embedded server in existing APK: {args.output}")
     print("Original client APK entries were copied; only app.imy was replaced.")
     return 0
