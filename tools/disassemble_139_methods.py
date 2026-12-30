@@ -265,54 +265,6 @@ def main(lib_path, metadata_path, output_path, xor_key=0x4B):
         f"Method entries indexed: {len(in_text)}", "",
     ]
     method_addresses = sorted({item[0] for item in in_text})
-    for name, address in targets.items():
-        offset = address - text_addr
-        later = [candidate for candidate in method_addresses if candidate > address]
-        end_address = min(later) if later else min(text_end, address + 0x1000)
-        end_address = min(end_address, address + 0x4000)
-        chunk = code[offset:offset + max(4, end_address - address)]
-        lines.append(f"## {name} @ 0x{address:08X} (next method boundary 0x{end_address:08X})")
-        lines.append(f"bytes: {chunk[:64].hex()}")
-        instructions = disassemble_arm_function(arm, code, text_addr, address, end_address)
-        for ins in instructions:
-            lines.append(f"0x{ins.address:08X}: {ins.mnemonic:8} {ins.op_str}")
-        if not instructions:
-            lines.append("(no reachable ARM instructions decoded)")
-        lines.append("")
-
-    # Report stores to offset 0x78 in the ROG/device-related class methods.
-    # GameFacade.IsROGPhone is a static bool at offset 0x78; candidates still
-    # require checking the class static-fields base before being treated as writers.
-    lines.append("## ROG/device-related methods with stores to field offset 0x78")
-    rog_prefixes = ("GameFacade_", "PlatformUtility_", "VibrateManager_", "GameConfig_")
-    for name, address in targets.items():
-        if not name.startswith(rog_prefixes):
-            continue
-        offset = address - text_addr
-        later = [candidate for candidate in method_addresses if candidate > address]
-        end_address = min(later) if later else min(text_end, address + 0x1000)
-        end_address = min(end_address, address + 0x4000)
-        instructions = disassemble_arm_function(arm, code, text_addr, address, end_address)
-        stores = [ins for ins in instructions if ins.mnemonic.startswith("str") and "#0x78" in ins.op_str]
-        if stores:
-            lines.append(f"### {name} @ 0x{address:08X}")
-            for ins in stores:
-                lines.append(f"- 0x{ins.address:08X}: {ins.mnemonic} {ins.op_str}")
-    lines.append("")
-
-    target_by_addr = {address: name for name, address in targets.items()}
-    xrefs = defaultdict(list)
-    for ins in arm.disasm(code, text_addr):
-        if ins.mnemonic not in ("bl", "blx") or not ins.operands:
-            continue
-        operand = ins.operands[0]
-        if ins.id != 0 and operand.type == 2:
-            dest = operand.imm & ~1
-            if dest in target_by_addr:
-                xrefs[target_by_addr[dest]].append((ins.address, ins.mnemonic, ins.op_str))
-    lines.append("## Direct ARM-state call references with caller context")
-    method_starts = sorted({item[0] for item in in_text})
-    method_by_start = {item[0]: item for item in in_text}
 
     # A bool static field such as GameFacade.IsROGPhone may be written with
     # STRB [static_fields_base, #0x78]. Scan every method for that field offset
@@ -406,6 +358,55 @@ def main(lib_path, metadata_path, output_path, xor_key=0x4B):
                     mem = candidate.operands[1]
                     if mem.type == 3 and mem.mem.disp == 0x78:
                         lines.append(f"  possible IsROGPhone byte store: 0x{candidate.address:08X}: {candidate.mnemonic} {candidate.op_str}")
+    for name, address in targets.items():
+        offset = address - text_addr
+        later = [candidate for candidate in method_addresses if candidate > address]
+        end_address = min(later) if later else min(text_end, address + 0x1000)
+        end_address = min(end_address, address + 0x4000)
+        chunk = code[offset:offset + max(4, end_address - address)]
+        lines.append(f"## {name} @ 0x{address:08X} (next method boundary 0x{end_address:08X})")
+        lines.append(f"bytes: {chunk[:64].hex()}")
+        instructions = disassemble_arm_function(arm, code, text_addr, address, end_address)
+        for ins in instructions:
+            lines.append(f"0x{ins.address:08X}: {ins.mnemonic:8} {ins.op_str}")
+        if not instructions:
+            lines.append("(no reachable ARM instructions decoded)")
+        lines.append("")
+
+    # Report stores to offset 0x78 in the ROG/device-related class methods.
+    # GameFacade.IsROGPhone is a static bool at offset 0x78; candidates still
+    # require checking the class static-fields base before being treated as writers.
+    lines.append("## ROG/device-related methods with stores to field offset 0x78")
+    rog_prefixes = ("GameFacade_", "PlatformUtility_", "VibrateManager_", "GameConfig_")
+    for name, address in targets.items():
+        if not name.startswith(rog_prefixes):
+            continue
+        offset = address - text_addr
+        later = [candidate for candidate in method_addresses if candidate > address]
+        end_address = min(later) if later else min(text_end, address + 0x1000)
+        end_address = min(end_address, address + 0x4000)
+        instructions = disassemble_arm_function(arm, code, text_addr, address, end_address)
+        stores = [ins for ins in instructions if ins.mnemonic.startswith("str") and "#0x78" in ins.op_str]
+        if stores:
+            lines.append(f"### {name} @ 0x{address:08X}")
+            for ins in stores:
+                lines.append(f"- 0x{ins.address:08X}: {ins.mnemonic} {ins.op_str}")
+    lines.append("")
+
+    target_by_addr = {address: name for name, address in targets.items()}
+    xrefs = defaultdict(list)
+    for ins in arm.disasm(code, text_addr):
+        if ins.mnemonic not in ("bl", "blx") or not ins.operands:
+            continue
+        operand = ins.operands[0]
+        if ins.id != 0 and operand.type == 2:
+            dest = operand.imm & ~1
+            if dest in target_by_addr:
+                xrefs[target_by_addr[dest]].append((ins.address, ins.mnemonic, ins.op_str))
+    lines.append("## Direct ARM-state call references with caller context")
+    method_starts = sorted({item[0] for item in in_text})
+    method_by_start = {item[0]: item for item in in_text}
+
     for name, address in targets.items():
         refs = xrefs.get(name, [])
         lines.append(f"### {name} @ 0x{address:08X}: {len(refs)} direct call(s)")
