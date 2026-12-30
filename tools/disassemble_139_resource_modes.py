@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Compare ARM and Thumb decoding for exact 1.39 resource-loader method ranges."""
 import sys
+import struct
 from capstone import Cs, CS_ARCH_ARM, CS_MODE_ARM, CS_MODE_THUMB, CS_MODE_LITTLE_ENDIAN
 from elftools.elf.elffile import ELFFile
 
@@ -46,11 +47,26 @@ def main(path, out):
         text_addr = int(sec["sh_addr"])
         raw = sec.data()
     code = bytes(b ^ 0x4B for b in raw)
+    def read_va(addr, size=16):
+        for seg in elf.iter_segments():
+            if seg["p_type"] == "PT_LOAD":
+                va = int(seg["p_vaddr"]); filesz = int(seg["p_filesz"]); off = int(seg["p_offset"])
+                if va <= addr and addr + size <= va + filesz:
+                    f.seek(off + addr - va)
+                    return f.read(size)
+        return None
     arm = Cs(CS_ARCH_ARM, CS_MODE_ARM | CS_MODE_LITTLE_ENDIAN)
     thumb = Cs(CS_ARCH_ARM, CS_MODE_THUMB | CS_MODE_LITTLE_ENDIAN)
     arm.skipdata = True
     thumb.skipdata = True
     lines = [f".text 0x{text_addr:08X}–0x{text_addr+len(code):08X}; XOR=0x4B"]
+    for addr in [0x02D1C400,0x02D171C8,0x02DFAE50,0x02DFADDC,0x02DF4BC0,0x02DF4AEC]:
+        blob = read_va(addr, 16)
+        if blob is None:
+            lines.append(f"VA 0x{addr:08X}: not file-backed")
+        else:
+            words = struct.unpack("<4I", blob)
+            lines.append(f"VA 0x{addr:08X}: {blob.hex()} words=" + ",".join(f"0x{x:08X}" for x in words))
     for name, start, end in METHODS:
         lines.append(f"\n## {name} 0x{start:08X}–0x{end:08X}")
         if not (text_addr <= start < text_addr+len(code)):
