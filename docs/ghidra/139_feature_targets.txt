@@ -55,3 +55,16 @@ BA GameSettingData_GetMemoryLevel 0x0126EF74
 
 # Trace the exact ROG-phone capability flag used to upgrade High FPS from 60 to 90.
 BB GameFacade__cctor 0x015FACF4
+
+
+# Trace how CONFIG_DEVICE_SPEC_WHITELIST resolves from ResourceID to a TextAsset/CSV payload.
+BC ConfigDataManager_LoadCsvText 0x020588B4
+BD ResourceManager_GetResource 0x01ABA538
+BE ResourceManager_GetResourceInternal 0x01AB9BBC
+BF ResourceManager_GetResourceInternalFull 0x01ABACCC
+BG ResourceManager_ParseResourceConf 0x01ABDCB8
+BH ResourceManager_ResourceConfig_GetPath 0x01ABA660
+BI ResourceManager_LoadAssetBundleFromCache 0x01ABB900
+BJ ResourceManager_GetResourceIDByName 0x01ABCBA0
+BK ResourceManager_GetResourceAbName 0x01ABA450
+BL ResourceManager_AddResourceMapping 0x01AB9710
