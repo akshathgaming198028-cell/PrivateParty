@@ -269,7 +269,7 @@ def main(lib_path, metadata_path, output_path, xor_key=0x4B):
     arm.detail = True
     # ARM code contains inline literal/data pools. Skip invalid 32-bit words
     # without losing instruction alignment or truncating later basic blocks.
-    def skip_arm_word(_code, _offset, _userdata):
+    def skip_arm_word(_code, _offset, _size, _userdata):
         return 4
     arm.skipdata_setup = ("data", skip_arm_word, None)
     arm.skipdata = True
