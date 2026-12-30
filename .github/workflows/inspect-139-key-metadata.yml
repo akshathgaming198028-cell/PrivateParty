@@ -33,5 +33,6 @@ jobs:
           path: |
             build/metadata.sha256
             build/139-key-string-literals.txt
+            build/key-sized-literals.txt
           if-no-files-found: error
           retention-days: 30
