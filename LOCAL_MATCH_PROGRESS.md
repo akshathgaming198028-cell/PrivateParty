@@ -302,3 +302,22 @@ No-root distinction:
 - A whitelist table packaged in the APK can potentially be extracted without root by pulling the installed APK via package-manager paths and inspecting its assets. If the table is remote, encrypted, or cached in private app storage, that route may not reveal the live row. Thus root is not inherently required to inspect packaged whitelist data, but the current UI observation alone cannot distinguish “no matched row” from “matched row flag false.” A runtime trace of the selected row is the definitive route.
 
 No graphics source, preferences, whitelist row, or APK was changed for Task 2. No graphics build is authorized or required. Run #174 remains the last device-tested APK; its graphics rows remain hidden as observed.
+
+
+## Final validation for first-login status split — run #177 (2026-12-30)
+
+The test-gated incremental candidate workflow completed successfully after its own protocol regression gate passed:
+- Workflow run #177, ID `52731531444`, source code commit `dd3c451cdb08b29593e9a0bcb64c540c3f741b06`.
+- Step 4 “Syntax and protocol regression tests”: success.
+- All remaining candidate stages passed: existing integrated APK download, login-host DEX redirect, capture extraction, reply-module generation, incremental embedded-server patch, nested Chaquopy verification, alignment/signing, final DEX verification, artifact upload.
+- Rebuilt base DEX gate: `classes.dex` old=0/new=1; `classes2.dex` through `classes5.dex` old=0/new=0; total old=0/new=1.
+- Final signed APK DEX gate: same counts; total old=0/new=1.
+- APK signature verification: v1/v2/v3 true; one signer.
+- Artifact: `legendary-barbosa-139-match-replay-candidate`, artifact ID `18232971997`, archive size 719,341,309 bytes, archive SHA-256 `1912a57696d45f0322965595deeca0edfc2fedd7a08327b9c1288d6758747853`.
+- This is the integrated candidate containing the new MajorLogin 404-vs-200 server logic. It has not been installed or tested on the Pad 6.
+
+Separate automation note: Build workflow run #30 (ID `52731284224`) also completed from earlier source commit `af2e9585f1aaaa8b6fbabc7adf7a4473672b6230`, uploaded `Barbosa139-srv-30` (artifact ID `18232981627`, archive SHA-256 `8d090188aed7e6823dd3a9351a06fdf5bf7b226354e6e7596c72e75eeba94738`) and published the `build139` release. It was auto-triggered by the source-file push before final tests passed, and is a separate fresh-base build, not the integrated run #177 candidate. Do not use it as the approved test candidate. Run #177 is the test-gated integrated candidate to use if/when device testing is approved.
+
+Task 1 status: **server implementation and both PC status cases pass**. Runtime confirmation on a first-install Pad 6 is still outstanding. Task 2 remains analysis-only; no graphics change or graphics build was made.
+
+Current checkpoint HEAD after these notes is expected to be updated by the two root Markdown commits. No new server code change is required before the first-install device test.
