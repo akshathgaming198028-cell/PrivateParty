@@ -1,0 +1,138 @@
+#!/usr/bin/env python3
+"""Fast ARM32 call-site trace for the 1.39 FPS startup arbitration."""
+import bisect
+import json
+import struct
+import sys
+from collections import defaultdict
+
+from capstone import Cs, CS_ARCH_ARM, CS_MODE_ARM, CS_MODE_LITTLE_ENDIAN
+from elftools.elf.elffile import ELFFile
+
+XOR_KEY = 0x4B
+TARGET_NAMES = (
+    "COWGameEntry_Awake",
+    "GameSettingData_SetHighFPSSetting",
+    "GameFacade_SetFrameRate",
+    "GameSettingData_IsHighFramerate",
+    "GameSettingData_HasHighFPSSetting",
+    "GameSettingData_GetHighFPSSetting",
+    "UISettingController_OnUIInit",
+    "UISettingController__OnUIInit_m__3",
+    "UISettingToggleGroup_OnValueChange",
+    "UISettingToggleGroup_SetToggleValue",
+)
+
+def sign_extend_24(value):
+    return value - 0x1000000 if value & 0x800000 else value
+
+def main(elf_path, metadata_path, output_path):
+    with open(metadata_path, encoding="utf-8") as f:
+        metadata = json.load(f)
+    definitions = metadata["addressMap"]["methodDefinitions"]
+    by_name = defaultdict(list)
+    method_rows = []
+    for item in definitions:
+        try:
+            address = int(item["virtualAddress"], 16) & ~1
+        except (KeyError, TypeError, ValueError):
+            continue
+        name = item.get("name", "")
+        method_rows.append((address, name, item.get("signature", "")))
+        by_name[name].append(address)
+    method_rows.sort()
+    starts = sorted(set(row[0] for row in method_rows))
+    name_at = {}
+    for address, name, _ in method_rows:
+        name_at.setdefault(address, name)
+
+    with open(elf_path, "rb") as f:
+        elf = ELFFile(f)
+        section = elf.get_section_by_name(".text")
+        if section is None:
+            raise RuntimeError("ELF has no .text section")
+        text_address = int(section["sh_addr"])
+        raw = section.data()
+    code = bytes(b ^ XOR_KEY for b in raw)
+    decoder = Cs(CS_ARCH_ARM, CS_MODE_ARM | CS_MODE_LITTLE_ENDIAN)
+    decoder.detail = False
+
+    targets = {}
+    for name in TARGET_NAMES:
+        candidates = by_name.get(name, [])
+        if candidates:
+            targets[name] = candidates[0]
+
+    calls = defaultdict(list)
+    # Scan 4-byte aligned ARM words and decode only BL immediate opcodes.
+    # This avoids the multi-minute full-section Capstone linear sweep.
+    for offset, (word,) in enumerate(struct.iter_unpack("<I", code[:len(code) // 4 * 4])):
+        if (word & 0x0F000000) != 0x0B000000:
+            continue
+        imm = sign_extend_24(word & 0x00FFFFFF)
+        callsite = text_address + offset * 4
+        destination = (callsite + 8 + (imm << 2)) & 0xFFFFFFFF
+        for name, address in targets.items():
+            if destination == address:
+                index = bisect.bisect_right(starts, callsite) - 1
+                caller_start = starts[index] if index >= 0 else text_address
+                caller_name = name_at.get(caller_start, "unknown")
+                calls[name].append((callsite, caller_start, caller_name))
+
+    def disassemble_range(start, end):
+        start_off = max(0, start - text_address)
+        end_off = min(len(code), end - text_address)
+        if start_off >= end_off:
+            return []
+        return list(decoder.disasm(code[start_off:end_off], start))
+
+    lines = [
+        "PrivateParty 1.39 FPS startup caller trace",
+        f".text VA=0x{text_address:08X}, bytes={len(code)}, XOR=0x{XOR_KEY:02X}",
+        "Call references are ARM-state BL immediate matches; Thumb/indirect calls are outside this scan.",
+        "",
+        "## Target method entries",
+    ]
+    for name in TARGET_NAMES:
+        address = targets.get(name)
+        lines.append(f"- {name}: " + (f"0x{address:08X}" if address else "NOT FOUND"))
+
+    lines.append("")
+    lines.append("## Direct caller inventory")
+    for target_name in ("GameFacade_SetFrameRate", "GameSettingData_SetHighFPSSetting"):
+        target = targets.get(target_name)
+        refs = calls.get(target_name, [])
+        lines.append(f"### {target_name} @ 0x{target:08X}: {len(refs)} direct BL caller(s)" if target else f"### {target_name}: target missing")
+        for callsite, caller_start, caller_name in refs:
+            lines.append(f"- call=0x{callsite:08X}; caller={caller_name} @ 0x{caller_start:08X}")
+
+    lines.append("")
+    lines.append("## Relevant method disassembly")
+    for name in TARGET_NAMES:
+        start = targets.get(name)
+        if start is None:
+            continue
+        idx = bisect.bisect_right(starts, start)
+        end = starts[idx] if idx < len(starts) else min(text_address + len(code), start + 0x2000)
+        end = min(end, start + 0x3000)
+        lines.append(f"### {name} @ 0x{start:08X} (next metadata method boundary 0x{end:08X})")
+        for ins in disassemble_range(start, end):
+            lines.append(f"0x{ins.address:08X}: {ins.mnemonic:8} {ins.op_str}".rstrip())
+        lines.append("")
+
+    lines.append("## Call-site register context")
+    for target_name in ("GameFacade_SetFrameRate", "GameSettingData_SetHighFPSSetting"):
+        for callsite, caller_start, caller_name in calls.get(target_name, []):
+            lines.append(f"### {target_name}: 0x{callsite:08X} from {caller_name} @ 0x{caller_start:08X}")
+            for ins in disassemble_range(max(caller_start, callsite - 32), callsite + 4):
+                lines.append(f"0x{ins.address:08X}: {ins.mnemonic:8} {ins.op_str}".rstrip())
+            lines.append("")
+
+    with open(output_path, "w", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
+    print(f"Wrote {output_path}; targets={len(targets)}; SetFrameRate callers={len(calls.get('GameFacade_SetFrameRate', []))}; SetHighFPSSetting callers={len(calls.get('GameSettingData_SetHighFPSSetting', []))}")
+
+if __name__ == "__main__":
+    if len(sys.argv) != 4:
+        raise SystemExit("usage: trace_139_fps_callers.py libil2cpp.v7a.so metadata.json output.txt")
+    main(*sys.argv[1:])
