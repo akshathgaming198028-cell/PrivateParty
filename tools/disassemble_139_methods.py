@@ -129,6 +129,10 @@ TARGETS = [
     "UISettingToggleGroup_OnValueChange", "UISettingToggleGroup_SetToggleValue",
     "GraphicQualityConfigData_LoadDataFromConfig", "GraphicQualityConfigData_GetCurrentConfig",
     "VibrateManager_Awake", "VibrateManager_isAsusRogPhone",
+    "PlatformUtility_Android_GetBuildDevice", "PlatformUtility_Android_GetBuildModel",
+    "PlatformUtility_Android_GetBuildManufacturer", "PlatformUtility_Android_GetBuildBrand",
+    "SystemInfo_get_deviceModel", "SystemInfo_get_deviceName", "SystemInfo_get_processorType",
+    "SystemInfo_get_graphicsDeviceName", "SystemInfo_get_systemMemorySize",
     "PlatformRegisterReq_set_nickname", "PlatformRegisterRes_get_success", "PlatformRegisterRes_get_reason", "PlatformGuestBindReq__ctor",
     "UIModelInventory_RequestBackpack", "UIModelInventory_ChooseLoadOut",
     "UIModelInventory_UpdateBackPackInfo", "UIModelCollection_RequestBackpackCollection",
@@ -364,17 +368,14 @@ def main(lib_path, metadata_path, output_path, xor_key=0x4B):
     for method_index, method_start in enumerate(method_addresses):
         method_end = method_addresses[method_index + 1] if method_index + 1 < len(method_addresses) else text_end
         method = method_by_start.get(method_start, (method_start, "unknown", ""))
-        # Target methods are scanned across their full bodies so generic
-        # MethodInfo and type-info references later than the prologue are not
-        # missed (e.g. PlayerSetup.RpcCreateChar's UMA component calls).
-        is_target_method = method[1] in TARGETS
-        snippet_end = min(method_end, method_start + (0x800 if is_target_method else 0x100))
+        # Scan each complete metadata-bounded method body. The earlier 0x100-byte /
+        # 48-instruction window missed late model-string and type-info references in
+        # long methods, which made a zero-hit result inconclusive.
         start_offset = method_start - text_addr
-        snippet = code[start_offset:snippet_end - text_addr]
+        snippet = code[start_offset:method_end - text_addr]
         literal_values = {}
         computed_offsets = {}
-        instruction_limit = 512 if is_target_method else 48
-        for instruction_index, ins in enumerate(arm.disasm(snippet, method_start, count=instruction_limit)):
+        for instruction_index, ins in enumerate(arm.disasm(snippet, method_start)):
             if ins.mnemonic.startswith('ldr') and len(ins.operands) >= 2:
                 mem = ins.operands[1]
                 if mem.type == 3 and ins.reg_name(mem.mem.base) == 'pc':
@@ -382,6 +383,17 @@ def main(lib_path, metadata_path, output_path, xor_key=0x4B):
                     loaded_word = read_word(literal_slot)
                     if loaded_word is not None:
                         literal_values[ins.operands[0].reg] = (loaded_word, literal_slot, ins.address, instruction_index)
+                        # Some builds load a literal pointer directly rather than
+                        # through the IL2CPP metadata-usage table. Record that form too.
+                        if loaded_word in special_addresses:
+                            label = special_addresses[loaded_word]
+                            if not (label.startswith(("MethodInfo:", "TypeInfo:")) and method[1] not in TARGETS):
+                                key = (method_start, loaded_word, ins.address)
+                                if key not in special_ref_seen:
+                                    special_ref_seen.add(key)
+                                    special_refs.append((method_start, method[1], label, literal_slot, loaded_word, ins.address))
+                                    if label == 'GameFacade__TypeInfo':
+                                        typeinfo_methods[method_start] = method
             if ins.mnemonic == 'add' and len(ins.operands) >= 3:
                 first, second, third = ins.operands[0], ins.operands[1], ins.operands[2]
                 if second.type == 1 and ins.reg_name(second.reg) == 'pc' and third.type == 1:
