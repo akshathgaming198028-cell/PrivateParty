@@ -1236,3 +1236,25 @@ The HighFPS key's runtime setting group is expected to supply m_SettingKey from 
 Run #10 did not resolve the debug-info prefab binding: debugInfoOverride+debugInfoDisplay enables the GameConfig debug-info panel, while HUDFPS.Update is a measured-FPS text component, but no evidence yet connects that component to the panel resource. No APK changes or build.
 
 Current branch HEAD at checkpoint: 9208f9d826697c94b9a68bcb9af166653faf2e30. Exact next tasks: resolve the user-prefix construction (including its separator and current-user identity source); identify the HighFPS m_SettingKey in an ordinary UI asset if available; trace whether the debug-info resource contains HUDFPS or another measured-FPS text binding; only then create the agreed single-change test build.
+
+## 2026-12-31 — User-key concatenation and login-path investigation
+
+Run #11 succeeded: ID 52857543511, artifact 139-fps-caller-disassembly ID 18284429908, SHA-256 721ae44ac904f98c268ed74d1cb5bf56db060acbfd276cc3d3caeb9fe82e5953. Added PlayerPrefsUtil static constructor and UIModelLogin successful-login methods to the focused disassembly.
+
+Run #12 succeeded: ID 52857699774, artifact 139-fps-caller-disassembly ID 18285455266, SHA-256 e63aa71f62493f654862fdf824eec174b816caa9f52d2867b750e600882448f4. Added ARM PC-relative literal inventory for GenKeyWithUserPrefix, PlayerPrefsUtil static constructor, and successful-login method.
+
+### Confirmed key format from GenKeyWithUserPrefix
+
+PlayerPrefsUtil.GenKeyWithUserPrefix (0x01A9B5CC) does not itself format a UID or open ID. For global=false it reads PlayerPrefsUtil.UserKey and appends the caller-supplied logical key to it using StringBuilder. The code first clears the shared StringBuilder via StringBuilder.get_Length (0x01C73E6C) and StringBuilder.Remove (0x01C74208), then appends the UserKey string at 0x01A9B750 (StringBuilder.Append_1 at 0x01C4FBC4), then appends the requested key at 0x01A9B77C (same Append_1). There is no delimiter inserted in this routine. If UserKey is empty/null, it returns the original key unchanged. Therefore the exact effective format is [PlayerPrefsUtil.UserKey][HighFPS], no separator; the stored value remains Int32.
+
+### Still unresolved: source/value of UserKey
+
+PlayerPrefsUtil declares public static string UserKey at static field offset 0 and private static StringBuilder m_KeyStringBuilder at offset 4 (types.cs TypeDefIndex 9618). Its static constructor at 0x01A9C3F8 initializes UserKey by reading a string field from another runtime static/singleton object; it then constructs the shared StringBuilder and stores it at static offset 4. The source object/type has not yet been conclusively identified from the ARM disassembly. The current literal trace records PC-relative displacement values, but the next workflow run #13 (ID 52857831874, queued) adds GOT-base/data-slot resolution to identify the source class and its value.
+
+UIModelLogin_ProcessSuccessfulLogin (0x00F5AB64) is a large login handler and calls PlayerPrefsUtil.SetInt at 0x00F5B844 for an unrelated login preference. The function receives LoginRes and MajorLoginRes, but the disassembly so far does not prove that the UserKey field is assigned from LoginRes.account_id, MajorLoginRes.account_id, UID, or OpenID. Types metadata confirms LoginRes and MajorLoginRes have account_id fields; neither MajorLoginRes nor LoginRes declares a field literally named uid. Do not substitute the sample server UID 824815179 until the source of PlayerPrefsUtil.UserKey is established.
+
+### Scope update
+
+Per latest user instruction, drop the FPS overlay from the planned test. The test candidate is now only: at server start write integer 0 under the verified effective HighFPS key, log exact key and written/read-back values, and change nothing else. Do not build until UserKey source and runtime key value are confirmed.
+
+Current branch HEAD: 7cc45a2884cd0f28d90b47329a819afae38ae7fe. Run #13 is analysis-only and will attempt to resolve the static source field address; no APK modifications or build.
