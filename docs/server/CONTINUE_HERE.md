@@ -669,3 +669,10 @@ Compared captured field-8 JWT claim keys/types. The observed set includes head_p
 ## V14 handoff — complete OAuth response schemas restored
 
 A field-name/type-only inspection of the captured OAuth response fixtures showed extra fields beyond the shorter Claude checklist. Grant now returns the full captured shape: code, uid, open_id, access_token, refresh_token, expiry_time, refresh_expiry_time, expires_in, token_type, main_active_platform, platform, create_time, scope. Inspect returns expiry_time, uid, open_id, main_active_platform, app_id, platform, create_time, scope, login_type, login_platform. Local store already has these fields; only the response projections needed restoring. Tests now assert exact sets. Never output captured token values.
+
+
+## V15 handoff — current complete APK artifact
+
+Latest successful full candidate is run #155 (commit cb81b9f279abb12cd1718dea897fbb2a884da396), artifact ID 18209366490. APK SHA-256 ddabe0ead0604970c0fb7438d7d6ca7bb4c45ce1f6af4951a5ba01ce401d691b, size 788M; v1/v2/v3 signature checks pass. Embedded manifest confirms guest_accounts.py (7,522 bytes, SHA-256 b2dd612d412bf4f2ee19aefd498f8e260099918c01659a3f7ba889cc029c89ef). It includes full captured OAuth grant/inspect response shapes and target 1.39.0 JWT claims.
+
+A later run #157 failed at base download because the build139 release asset was absent. Incremental workflow now prefers a successful build-139 workflow artifact and uses the release asset only as fallback; run #159 is checking this fix. Run #155 is still the latest completed full APK artifact.
