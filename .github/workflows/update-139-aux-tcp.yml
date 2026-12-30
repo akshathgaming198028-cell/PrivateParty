@@ -44,7 +44,7 @@ jobs:
       - name: Install APK signing tools
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q apksigner zipalign aapt
+          sudo apt-get install -y -q apksigner zipalign aapt apktool
 
       - name: Syntax and protocol regression tests
         run: |
@@ -76,6 +76,26 @@ jobs:
           fi
           test -s input/Barbosa139-srv.apk
           ls -lh input/Barbosa139-srv.apk
+
+      - name: Redirect hardcoded login host in client DEX
+        run: |
+          set -euo pipefail
+          apktool d -f -o build/redirect-dec input/Barbosa139-srv.apk
+          grep -rl 'https://connect.barbosasmobile.com' build/redirect-dec/smali* | tee build/redirected-smali-files.txt
+          test -s build/redirected-smali-files.txt
+          grep -rl 'https://connect.barbosasmobile.com' build/redirect-dec/smali* | xargs -r sed -i 's#https://connect.barbosasmobile.com#http://127.0.0.1:8088#g'
+          echo "redirected smali files: $(wc -l < build/redirected-smali-files.txt)"
+          if grep -R 'https://connect.barbosasmobile.com' build/redirect-dec/smali*; then
+            echo "ERROR: original login host remains in decoded smali" >&2
+            exit 1
+          fi
+          AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -1)
+          echo "aapt2: $AAPT2"
+          test -n "$AAPT2"
+          "$AAPT2" version
+          apktool b build/redirect-dec --use-aapt2 -o input/Barbosa139-srv-redirected.apk
+          test -s input/Barbosa139-srv-redirected.apk
+          echo "Rebuilt DEX-routed base: input/Barbosa139-srv-redirected.apk"
 
       - name: Extract captured 1.39 waiting and battle streams
         env:
@@ -152,6 +172,33 @@ jobs:
           unzip -Z1 Barbosa139-match-replay-candidate.apk | grep -E "^lib/[^/]+/[^/]+\\.so$" | cut -d/ -f2 | sort -u
           sha256sum Barbosa139-match-replay-candidate.apk
           ls -lh Barbosa139-match-replay-candidate.apk
+
+      - name: Verify login-host redirect in every final DEX
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import zipfile
+          apk = "Barbosa139-match-replay-candidate.apk"
+          old = b"https://connect.barbosasmobile.com"
+          new = b"http://127.0.0.1:8088"
+          total_old = total_new = 0
+          with zipfile.ZipFile(apk) as z:
+              dexes = sorted(n for n in z.namelist() if n.startswith("classes") and n.endswith(".dex"))
+              if not dexes:
+                  raise SystemExit("ERROR: no classes*.dex files found")
+              for name in dexes:
+                  data = z.read(name)
+                  old_count = data.count(old)
+                  new_count = data.count(new)
+                  total_old += old_count
+                  total_new += new_count
+                  print(f"{name}: old={old_count} new={new_count}")
+          print(f"TOTAL: old={total_old} new={total_new}")
+          if total_old:
+              raise SystemExit("ERROR: original connect host remains in final APK DEX")
+          if not total_new:
+              raise SystemExit("ERROR: redirected local host was not found in final APK DEX")
+          PY
 
       - uses: actions/upload-artifact@v4
         with:
