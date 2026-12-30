@@ -103,6 +103,25 @@ def main(path, out):
             lines.append(f"utf16le={blob.decode('utf-16le','ignore').split(chr(0),1)[0]!r}")
         except Exception:
             pass
+    # Decode metadata-usage source types and inspect adjacent string-literal slots.
+    usage_type_counts={}
+    usage_string=[]
+    for pair_index,(dest,src) in enumerate(pairs):
+        typ=src & 7; source_index=src >> 3
+        usage_type_counts[typ]=usage_type_counts.get(typ,0)+1
+        if typ==5 and source_index < lit_bytes//8:
+            length,data_index=struct.unpack_from("<II",data,lit_off+source_index*8)
+            raw=data[litdata_off+data_index:litdata_off+data_index+length]
+            value=raw.decode("utf-8","replace")
+            usage_string.append((dest,source_index,length,value))
+    lines.append("metadata usage type counts="+repr(usage_type_counts))
+    adjacent=[]
+    by_dest={x[0]:x for x in usage_string}
+    for dest,item in by_dest.items():
+        nxt=by_dest.get(dest+1)
+        if nxt and (item[2] in (8,10,14,16,24,32,40,64,128,176) or nxt[2] in (8,10,14,16,24,32,40,64,128,176)):
+            adjacent.append((dest,item,nxt))
+    lines.append("adjacent string literal usage pairs="+repr([(hex(d),(a[1],a[2],a[3][:100]),(b[1],b[2],b[3][:100])) for d,a,b in adjacent[:500]]))
     short_lines=[]
     for pos in range(lit_off,lit_off+lit_bytes,8):
         length,data_index=struct.unpack_from("<II",data,pos)
