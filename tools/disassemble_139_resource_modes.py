@@ -3,7 +3,7 @@
 import sys
 import struct
 from io import BytesIO
-from capstone import Cs, CS_ARCH_ARM, CS_MODE_ARM, CS_MODE_THUMB, CS_MODE_LITTLE_ENDIAN
+from capstone import Cs, CS_ARCH_ARM, CS_MODE_ARM, CS_MODE_THUMB, CS_MODE_LITTLE_ENDIAN, CS_OP_MEM, CS_REG_PC
 from elftools.elf.elffile import ELFFile
 
 METHODS = [
@@ -65,6 +65,28 @@ def main(path, out):
     arm.skipdata = True
     thumb.skipdata = True
     lines = [f".text 0x{text_addr:08X}–0x{text_addr+len(code):08X}; XOR=0x4B"]
+    lines.append("-- ELF load segments --")
+    for va, filesz, off in segments:
+        lines.append(f"PT_LOAD VA=0x{va:08X}..0x{va+filesz:08X} fileoff=0x{off:X} filesz=0x{filesz:X}")
+    lines.append("-- ELF data sections --")
+    for secx in elf.iter_sections():
+        if secx.name in (".data", ".bss", ".got", ".got.plt", ".data.rel.ro", ".rel.dyn", ".rela.dyn"):
+            lines.append(f"{secx.name}: VA=0x{int(secx['sh_addr']):08X} size=0x{int(secx['sh_size']):X} type={secx['sh_type']}")
+    # ARM literal-pool references in Key and decryption methods.
+    lines.append("-- Key/crypto PC-relative literal references --")
+    for name, start, end in METHODS:
+        if not any(t in name for t in ("Key.", "ResDecryption", "ResEncryption")):
+            continue
+        chunk = code[start-text_addr:end-text_addr]
+        for ins in arm.disasm(chunk, start):
+            if ins.mnemonic != "ldr" or len(ins.operands) < 2:
+                continue
+            op = ins.operands[1]
+            if op.type == CS_OP_MEM and op.mem.base == CS_REG_PC and op.mem.index == 0:
+                lit = (ins.address + 8 + op.mem.disp) & 0xFFFFFFFF
+                blob = read_va(lit, 4)
+                val = struct.unpack("<I", blob)[0] if blob else None
+                lines.append(f"{name}: insn=0x{ins.address:08X} {ins.op_str} literal=0x{lit:08X} value={('0x%08X'%val) if val is not None else 'not-file-backed'}")
     for addr in [0x02D25E1C,0x02D488F8,0x2202DD00,0x02DFAE50,0x02DFADDC,0x02DF4BC0,0x02DF4AEC]:
         blob = read_va(addr, 16)
         if blob is None:
