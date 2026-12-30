@@ -39,6 +39,7 @@ from ghidra.app.decompiler import DecompInterface
 from ghidra.util.task import ConsoleTaskMonitor
 from java.math import BigInteger
 from ghidra.program.model.address import AddressSet
+from ghidra.program.model.symbol import SourceType
 
 targets = []
 for line in open(targets_path):
@@ -79,29 +80,24 @@ with pyghidra.open_program(str(decrypted_path), project_location=proj_dir,
                         flat.disassemble(flat.toAddr(raw_addr))
                     except Exception:
                         pass
-                # These two Key methods tail-branch to a shared code block at 0x021E8718.
-                if name in ("Key_get_Keys_forced", "Key_cctor_forced"):
-                    for raw_addr in range(0x021E8718, 0x021E87D0, 4):
-                        try:
-                            flat.disassemble(flat.toAddr(raw_addr))
-                        except Exception:
-                            pass
             else:
                 flat.disassemble(addr)
             f = flat.getFunctionAt(addr)
-            if f is None:
+            if end_int is not None:
+                forced_body = AddressSet(addr, flat.toAddr(end_int - 1))
+                try:
+                    fm = program.getFunctionManager()
+                    if f is not None:
+                        fm.removeFunction(addr)
+                    f = fm.createFunction(name, addr, forced_body, SourceType.USER_DEFINED)
+                except Exception as body_error:
+                    out.append("forced function creation failed: %s" % body_error)
+                    f = flat.getFunctionAt(addr)
+            elif f is None:
                 f = flat.createFunction(addr, name)
             if f is None:
                 out.append("no function at this address")
                 continue
-            if end_int is not None:
-                forced_body = AddressSet(addr, flat.toAddr(end_int - 1))
-                if name in ("Key_get_Keys_forced", "Key_cctor_forced"):
-                    forced_body.add(flat.toAddr(0x021E8718), flat.toAddr(0x021E87D0))
-                try:
-                    f.setBody(forced_body)
-                except Exception as body_error:
-                    out.append("forced body set failed: %s" % body_error)
             body = f.getBody()
             out.append("function body: %s .. %s (%s addresses)" % (body.getMinAddress(), body.getMaxAddress(), body.getNumAddresses()))
             r = dec.decompileFunction(f, 60, mon)
