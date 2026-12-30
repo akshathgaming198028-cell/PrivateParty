@@ -1045,3 +1045,57 @@ No install or on-device test is needed yet. No APK patch, device spoof, PlayerPr
 - UnityPy TextAsset workflow run #3 (52794191398) failed with exit 139 after resolving assets/resources/config/bundle.bytes; treat as a parser crash, not absence of data. No artifact produced. Avoid broad UnityPy conversion.
 - V9 scope remains: no DES key/IV recovery, no protected-payload decryption, and no proprietary whitelist-row dumping. Continue only safe structural analysis and normal application behavior.
 - Next: trace callers of GameFacade.SetFrameRate and separately verify UI callback paths for the three GameSettingData gates. Stable 60 FPS/frame pacing remains the goal. No APK modification or device test performed.
+
+
+## 2026-12-31 — Combined HighFPS startup writers: exact ARM evidence
+
+Analysis run #2 (focused caller workflow), ID `52842369443`, job ID `163578992741`, completed successfully. Artifact ID `18277269999`, name `139-fps-caller-disassembly`, SHA-256 `cb4265a7b17c55fa202c543bd23507ac288dcb086cd22b0695a25b51afd55a34`. The artifact was generated from the exact Research ARMv7 library and the existing successful metadata artifact (analysis run #22). No APK build or binary modification.
+
+### COWGameEntry startup branch — confirmed
+
+Method entry: `COWGameEntry.Awake 0x01E3CE54`.
+
+1. Calls `GameSettingData.IsHighFramerate` at `0x01E3D7F8`.
+2. Moves the return value into r1 at `0x01E3D7FC`.
+3. Compares it with 1 at `0x01E3D804`.
+4. `bne 0x01E3D83C` at `0x01E3D810` selects the true branch.
+5. False path sets r1=60 (`mov r1, #0x3c`) at `0x01E3D834`, then branches to the shared call.
+6. True path sets r1=30 (`mov r1, #0x1e`) at `0x01E3D85C`.
+7. Both paths call `GameFacade.SetFrameRate` at `0x01E3D864`.
+
+This confirms the inverted mapping: IsHighFramerate=true -> 30; false -> 60. It is not a misread.
+
+### IsHighFramerate decision — confirmed
+
+Method `GameSettingData.IsHighFramerate 0x0126F0AC`:
+
+- `HasHighFPSSetting` call: `0x0126F124`; zero result branches to the no-saved-preference / whitelist path at `0x0126F12C`.
+- Saved-preference path calls `GetQuality` at `0x0126F160`; `cmp r0, #3` at `0x0126F168`; `bne 0x0126F224` at `0x0126F16C` returns false unless quality is exactly 3.
+- At quality 3, calls `GetHighFPSSetting` at `0x0126F19C`; `cmp r0, #0` at `0x0126F1A4`; `movweq r4, #1` at `0x0126F1A8` returns true only for saved On=0.
+- Without a saved preference, it obtains the selected whitelist row and reads byte offset `0x29` at `0x0126F218`. That value is the HighFPS default.
+
+### Setter and UI callback — confirmed, startup ordering still partly unresolved
+
+- `GameSettingData.SetHighFPSSetting 0x01270D98` compares enum input r4 with 0 at `0x01270DF0`. On=0 sets target 60 at `0x01270E4C`; Off=1 sets target 30 at `0x01270E28`. It tail-branches to `GameFacade.SetFrameRate` at `0x01270E58`.
+- `UISettingController__OnUIInit_m__3 0x0197C500` is the only direct BL caller of that setter, at `0x0197C598`. Its `r5 == 1` branch is `cmp r5,#1` at `0x0197C554` / `bne 0x0197C5A0` at `0x0197C558`; that path passes enum 1 (Off) in r1 at `0x0197C590`. The callback does not pass On=0 to this setter at that callsite.
+- `GameFacade.SetFrameRate` has one direct BL callsite from Awake at `0x01E3D864`; the setter's call is a tail B at `0x01270E58`. The initial fast report counted BL only, so it under-reported the second route in its direct-call inventory. The raw disassembly above independently confirms the tail branch. Update the tracer to count both BL and B.
+- The callback is a UI event handler created by the settings controller. The current disassembly does not yet establish whether its event fires automatically during first settings-view initialization. Do not claim it is definitely the last startup writer until the toggle-group registration/initialization path is traced.
+
+### Four requested cases
+
+1. No saved HighFPS key: IsHighFramerate reads whitelist byte `0x29`. If true, Awake requests 30; if false, Awake requests 60. Awake is the last *confirmed* writer inside the startup method. A later UI event may overwrite to 30 if the callback is emitted with r5=1; automatic emission at initialization is still unknown.
+2. Saved HighFPS=On (0), Quality=3: IsHighFramerate is true by the exact quality and enum comparisons; Awake requests 30. The observed callback branch also writes Off=1/30, not 60. Confirmed static result: this path does not yield 60 at startup.
+3. The inverted mapping is real: `cmp/bne` at `0x01E3D804/0x01E3D810`, false branch constant 60 at `0x01E3D834`, true branch constant 30 at `0x01E3D85C`. Confirmed.
+4. One saved key HighFPS=0 plus Quality=3 does not produce 60 without a native patch; it makes IsHighFramerate true and Awake requests 30. Confirmed.
+
+`GameFacade.SetFrameRate` accepts 30/60/90; 30 remains 30, while 60 is upgraded to 90 only when IsROGPhone is true. Pad 6 does not match the ASUS_Z01QD ROG branch.
+
+### Workflow and scope
+
+- The full Il2CppInspector/Ghidra feature workflow attempts #56 and #57 were interrupted by runner shutdown during metadata generation and produced no new artifacts. The focused lightweight workflow run #2 succeeded by reusing the already successful metadata artifact.
+- The new focused trace is static-only. No on-device test, PlayerPrefs edit, whitelist change, native patch, or APK build was performed.
+- Protected whitelist payload decryption remains out of scope.
+
+### Exact next action
+
+Trace `UISettingController.OnUIInit` callback registration and `UISettingToggleGroup` initialization to establish whether the m__3 event callback is automatically raised during first settings-view construction. Correct `tools/trace_139_fps_callers.py` to report the setter's B tail-call as well as BL references. Then update both Markdown checkpoints and re-verify branch HEAD.
