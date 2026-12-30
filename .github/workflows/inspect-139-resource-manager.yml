@@ -5,7 +5,7 @@ on:
       - feature/legendary-139-aux-tcp
     paths:
       - ".github/workflows/inspect-139-resource-manager.yml"
-      - "docs/ghidra/139_feature_targets.txt"
+      - "docs/ghidra/139_resource_targets.txt"
       - "docs/ghidra/run_map.py"
   workflow_dispatch:
 
