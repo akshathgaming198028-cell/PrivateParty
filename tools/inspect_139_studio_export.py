@@ -23,6 +23,12 @@ for info in z.infolist():
             snippets.append(f"--- {info.filename}:{i+1} ---\\n"+"\\n".join(f"{j+1}: {lines[j]}" for j in range(lo,hi)))
         hits.append("\\n".join(snippets))
 # Extract managed assemblies so we can determine whether original CIL bodies survived IL2CPP export.
+# Preserve exact Key and resource-decryption C# / IL export files for direct review.
+source_dir=out/"key-source"; source_dir.mkdir(exist_ok=True)
+for info in z.infolist():
+    base=Path(info.filename).name.lower()
+    if base in ("key.cs","resdecryption.cs","resencryption.cs","key.il","resdecryption.il","resencryption.il"):
+        (source_dir/Path(info.filename).name).write_bytes(z.read(info))
 managed=out/"managed"; managed.mkdir(exist_ok=True)
 managed_rows=[]
 for info in z.infolist():
