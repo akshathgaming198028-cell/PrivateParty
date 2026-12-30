@@ -2786,3 +2786,8 @@ This is a modified, signed, locally self-contained candidate, not a device-verif
 ## Latest branch verification (2026-12-30)
 
 Latest protocol CI run #525 passed on branch HEAD d698e0c126eac64dc047d4684c8e4373d79dc12d. This includes the current server, OAuth schema, JWT claim, PlatformRegister credential-binding, runtime fixture sanitizer, APK updater and mode-label tests. The latest complete sanitized APK remains run #169 / artifact 18209691818; subsequent branch changes are documentation/workflow/analysis only, not runtime server changes. Native string/type scan run #147 is still in progress to resolve the PlatformRegister path and GetLoginData response type details.
+
+
+## PlatformRegister native request type evidence (2026-12-30)
+
+Il2CppInspector metadata for the 1.39 client identifies `PlatformRegisterReq` with ordered properties: nickname, access_token, open_id, region, avatar_id, platform_type, platform_sdk_id, source; `PlatformRegisterRes` exposes success and reason. The local parser now reads nickname/access_token/open_id/avatar_id, and the handler accepts registration only when the access token is a current stored guest token and the supplied open_id matches that account. The full request-shaped PC test passes and verifies an unknown token cannot save a nickname. The type dump shows property order but not explicit ProtoMember tag integers, so field-number mapping remains an inference pending metadata/runtime confirmation. The endpoint path `/PlatformRegister` is also still pending confirmation; the retained lobby HAR did not contain that request. The new native string scan is running to search for the endpoint literal.
