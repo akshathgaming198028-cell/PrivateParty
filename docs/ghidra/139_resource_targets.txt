@@ -19,3 +19,5 @@ Q TextAsset_get_bytes 0x0231584C
 R AssetBundle_LoadAsset 0x01F49934
 S AssetBundle_LoadAllAssets 0x01F49EB8
 T Resources_Load 0x023B63A8
+U ResDecryption_cctor 0x01AA314C
+V ResourceManager_GetResFieldInfoByName 0x01ABDA68
