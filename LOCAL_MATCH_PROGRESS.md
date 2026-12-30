@@ -1151,3 +1151,15 @@ Inspect the actual UI prefab serialized `startsActive` values and verify which d
 
 - Follow-up asset availability check: the Research release asset listing has no standalone Unity prefab, scene, or asset-bundle file. Therefore the serialized `UIToggle.startsActive` values (field offset `0x24`) cannot be verified from the currently inspected release assets. Keep the final startup result conditional until an ordinary, unprotected UI asset containing that component data is available.
 - `tools/trace_139_fps_callers.py` now scans ARM B and BL immediate branches (including the SetHighFPSSetting tail-call) and its header documents that coverage. Indirect/Thumb call references remain outside the scan.
+
+
+### Correction — OnQualityChange also mirrors IsHighFramerate (not always Off)
+
+A closer read of `UISettingController_OnQualityChange` at `0x0197ABD0` corrects the shorthand above:
+
+- It calls `GameSettingData.IsHighFramerate` at `0x0197B15C`.
+- It compares the returned value with 1 at `0x0197B168`; `bne 0x0197B1A0` at `0x0197B174` selects the false path.
+- True path sets r1=0 (HighFPS On) at `0x0197B198` and tail-branches to `SetHighFPSSetting` at `0x0197B1CC`.
+- False path sets r1=1 (HighFPS Off) at `0x0197B1C0` and reaches the same tail branch.
+
+So OnQualityChange re-applies the current IsHighFramerate choice: true -> On=0 -> 60; false -> Off=1 -> 30. It is a quality-change event handler, not proven to run unconditionally during first startup. If it does run after UI selection, it reinforces the intended setting rather than always forcing Off.
