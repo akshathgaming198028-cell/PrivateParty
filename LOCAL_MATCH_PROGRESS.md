@@ -230,3 +230,32 @@ Files can establish formulas and preference keys. To determine HasHighFPSSetting
 ### Workflow/evidence boundary
 
 Corrected analysis workflow run #17 succeeded (run ID 52723312042, head d696057dd225efcfb3d35110a582119fa00df25a). It produced Capstone ARM disassembly and Il2CppInspector metadata/type output. Earlier Ghidra outputs with incorrect XOR/mode assumptions must not be used; the corrected Capstone ARM instruction report and custom-attribute generator prove the findings above. No APK build was started; #174 remains latest successful candidate. Purchase/account/economy work remains deferred until after the three investigation gates.
+
+
+## Clarification from corrected run #17 disassembly — 2026-12-30
+
+The earlier shorthand “404 means new user” needs an important qualification. This is a **client-side status-code branch**, not an account classifier.
+
+Evidence: artifact `139-feature-method-decompilation`, run #17 (ID `52723312042`, artifact ID `18229740765`, SHA-256 `e81e64d743466d9fff37b5debeb77ecaf8f1806f397558bbfb2fd53133930f82`), file `139-login-graphics-disassembly.txt`.
+
+- `UIModelLogin_ProcessMiddleLoginRes` at `0x00F59838` checks the HTTP error argument. When nonzero, it calls `UIModelLogin_ProcessLoginError` at `0x00F58AA8` with that error code. When zero (successful HTTP 200 path), it continues into response-body deserialization and the normal login-result processing path.
+- `ProcessLoginError` compares the error code with `0x194` (404) at `0x00F58F7C`. If equal, it sets `r1 = 4` and dispatches the virtual `UIBaseModel.NotifyDataChanged` call at `0x00F5913C`. Property ID 4 is `PropID_LoginRetNewUser`. If the error is not 404, it branches to the ordinary error handling path at `0x00F58FC8`.
+- The 404 branch does not inspect the MajorLogin protobuf body, nickname field, account ID, or a “nickname missing” flag before raising property 4. The status/error code is the discriminator. Therefore **any account** whose MajorLogin request receives HTTP 404 is sent down the New User UI path by this client code, including an existing account if the server mistakenly returns 404. The server must reserve 404 for accounts it intentionally wants the client to treat as new/unregistered.
+- The 404 branch does not deserialize or validate a special body. The response body is not the trigger; the body is not consumed by this branch before the property notification. The normal HTTP-200 path instead deserializes the response body.
+
+Status: **code path solved; real-world account policy/runtime behavior remains a hypothesis until a device run confirms the intended first-install flow.** Existing captures showing HTTP 200 are existing-account examples and do not contradict this code path; they do not demonstrate that a first-install account should receive 404. No APK was built and no patch was applied.
+
+### Graphics gate detail from the same corrected disassembly
+
+The corrected run #17 artifact confirms the gate formulas, but not the live Xiaomi Pad 6 return values:
+
+- `HasHighFPSSetting` (`0x0126F268`) calls the PlayerPrefs key-existence helper for `HighFPS`. It answers whether the preference exists, not whether the GPU supports high FPS.
+- `ShowHighFrameOption` (`0x0126F3F8`) first checks whether the matching whitelist row exists, then returns that row's `bShowHighFramerateUI` flag.
+- `IsHighFramerate` (`0x0126F0AC`) first calls `HasHighFPSSetting`. If true, it returns true only when quality equals 3 and the saved HighFPS enum is `On=0`; if false, it returns the matching row's `bEnableHighFramerateDefault`.
+- `ShowShadowOption` (`0x0126F4EC`) returns true immediately if the `ShowShadow` PlayerPrefs key exists. If it does not, it requires a matching whitelist row and returns `bEnableRTShadow`.
+- `GetShadowSetting` reads the saved ShowShadow enum when present; its no-key fallback is `Off=1`. Thus “shadow option visible” and “shadow enabled” are separate questions.
+- `IsHDGraphics` (`0x0126F648`) returns the matched row's `bEnableHDGraphics` flag.
+
+For Pad 6, actual values still require the app's current PlayerPrefs (key existence/value and quality), the actual best-matched whitelist row, or a runtime trace. The current repository does not contain that device-specific state. Do not report true/false values or force flags without it. No APK build or graphics patch was made.
+
+Latest branch checkpoint before this addendum: `9f64067f069b104273935c615f9a6da75e0974fc`. Analysis run #17 remains successful; run #174 remains the latest successful APK build.
