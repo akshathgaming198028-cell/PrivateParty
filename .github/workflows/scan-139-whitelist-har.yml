@@ -78,7 +78,9 @@ jobs:
                   # HAR stores the HTTP gzip transfer body. Unwrap it before UnityFS parsing.
                   if raw.startswith(b"\\x1f\\x8b"):
                       raw=gzip.decompress(raw)
-                  env=UnityPy.load(io.BytesIO(raw))
+                  unpacked=out/(p.stem+".unityfs")
+                  unpacked.write_bytes(raw)
+                  env=UnityPy.load(str(unpacked))
                   for obj in env.objects:
                       try:
                           data=obj.read()
