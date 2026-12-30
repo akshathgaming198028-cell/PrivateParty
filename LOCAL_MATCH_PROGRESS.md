@@ -1163,3 +1163,30 @@ A closer read of `UISettingController_OnQualityChange` at `0x0197ABD0` corrects 
 - False path sets r1=1 (HighFPS Off) at `0x0197B1C0` and reaches the same tail branch.
 
 So OnQualityChange re-applies the current IsHighFramerate choice: true -> On=0 -> 60; false -> Off=1 -> 30. It is a quality-change event handler, not proven to run unconditionally during first startup. If it does run after UI selection, it reinforces the intended setting rather than always forcing Off.
+
+
+## 2026-12-31 — FPS preference key, quality enum and debug-overlay gate (in progress)
+
+Branch verified before checkpoint update: feature/legendary-139-aux-tcp, prior HEAD 2fae649f06bfad9aa3f76dce1cf19ad1b36ab2d8. Latest Actions run checked: FPS caller workflow run #7, ID 52844829974, conclusion success, head d34585d39dac00547f951d3687b2d0907274857f; artifact 139-fps-caller-disassembly, ID 18279359171, archive SHA-256 c61e755aed98a334a084e05ecc3f818eea661cd83825eafce0bc840c3c1a8eab. Current branch HEAD is newer than that workflow head and was verified as 2fae649f06bfad9aa3f76dce1cf19ad1b36ab2d8.
+
+### Ordered Claude checks — results
+
+1. **HighFPS preference identity/type — confirmed from metadata + ARM disassembly.** Exact key string is HighFPS (metadata string literal VA 0x02E163C4). GameSettingData.HasHighFPSSetting at 0x0126F268 tail-calls PlayerPrefsUtil.HasKey at 0x0126F304 (target 0x01A9BA38). GameSettingData.GetHighFPSSetting at 0x0126F328 calls PlayerPrefsUtil.GetInt at 0x0126F3CC (target 0x01A9B8B8), whose metadata signature is Int32 GetInt(String key, Int32 defaultValue, Boolean global). The call sets default 1 in r2 at 0x0126F3A8; therefore the preference is an integer, with enum On=0 / Off=1. The actual string argument is HighFPS, not a guessed key.
+2. **Ultra -> Quality 3 — confirmed.** The exact build's enum jGlZrw_ in generated metadata defines High=0, Low=1, Lowest=2, Ultra=3, Total=4. GameSettingData.IsHighFramerate calls GetQuality at 0x0126F160 and compares the result to 3 at 0x0126F168 (cmp r0,#3); non-3 branches away at 0x0126F16C.
+3. **Debug overlay switch — partially confirmed; do not build yet.** LocalConfig has debugInfoOverride at field offset 0x27 and debugInfoDisplay at 0x28. GameConfig.get_DisplayDebugInfo entry 0x0255CA14 checks override at 0x0255CAF4 and reads display at 0x0255CB48. GameConfig.get_ShowDebugInfo at 0x0255C898 consults that nullable property, and UIDebugInfoController.OnUIInit at 0x013319E0 calls ShowDebugInfo at 0x01331B74 to toggle the debug UI. Therefore setting only debugInfoDisplay=true is insufficient unless debugInfoOverride=true is also set. This proves the debug-info panel gate, but does not yet prove that this panel includes the measured FPS counter.
+
+### FPS measurement evidence and remaining boundary
+
+Generated type metadata identifies HUDFPS.Update at 0x01B60160, with fields updateInterval, fpsTextOutput, accum, frames, and timeleft; this is a measured-FPS implementation candidate. It has not yet been linked to the debugInfoDisplay panel. The separate GCommon.FPSCounter maintains m_FpsAccumulator, m_FpsNextPeriod, and m_CurrentFps, with Update at 0x021E5E78 and GetCurrentFPS at 0x021E5EDC. Need trace the UI/prefab binding before claiming the selected debug overlay visibly reports measured FPS.
+
+### Build blocker — SharedPreferences write path
+
+Although the game-side preference is confirmed as integer HighFPS, the Android/Unity SharedPreferences backing-file name and key encoding have not yet been established, and the embedded server's Java boot-provider implementation is supplied from the hybrid APK DEX rather than a checked-in Java source file. Do not write a raw Android SharedPreferences entry or claim it reaches Unity PlayerPrefs until that storage mapping is verified. No APK changes or build have been made for this FPS experiment.
+
+### Exact next actions
+
+1. Trace the HUDFPS / FPSCounter UI binding and determine which overlay is actually surfaced by debugInfoOverride=true, debugInfoDisplay=true; confirm that it reports measured current FPS.
+2. Verify Unity PlayerPrefs Android storage mapping for this exact app/build, or use a proven game-side PlayerPrefs setter path, before implementing the server-start write.
+3. Only after both are confirmed, make the single agreed test build: write integer HighFPS=0, log key/value and readback, set both debug override/display true, change nothing else, then report run number, artifact and APK SHA-256. Device observation is still required to report the actual Pad 6 FPS.
+
+No APK patch, PlayerPrefs mutation, whitelist change, or device test has been performed.
