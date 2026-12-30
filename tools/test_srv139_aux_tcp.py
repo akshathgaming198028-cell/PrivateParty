@@ -151,6 +151,71 @@ class AuxiliaryTcpTests(unittest.TestCase):
             finally:
                 self.srv.ACCOUNT_STORE = old_store
 
+    def test_major_register_route_saves_identity_then_second_major_login_succeeds(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            old_store = self.srv.ACCOUNT_STORE
+            old_paths = self.srv.PROFILE_PATHS
+            account_path = Path(tmp) / "privateparty-profile.json"
+            store = self.srv.GuestAccountStore(account_path)
+            self.srv.ACCOUNT_STORE = store
+            self.srv.PROFILE_PATHS = [str(account_path)]
+            try:
+                grant = store.grant()
+                first_login = self._invoke_http(
+                    "/MajorLogin", method="POST", body=bytes(762),
+                    headers={"Content-Type": "application/octet-stream"})
+                self.assertEqual(first_login.status, 404)
+                self.assertEqual(first_login.wfile.getvalue(), b"")
+
+                def string_field(number, value):
+                    payload = value.encode("utf-8")
+                    return (self.srv._encode_varint((number << 3) | 2)
+                            + self.srv._encode_varint(len(payload)) + payload)
+
+                def varint_field(number, value):
+                    return (self.srv._encode_varint(number << 3)
+                            + self.srv._encode_varint(value))
+
+                register_body = b"".join((
+                    string_field(1, "OfflineGuest"),
+                    string_field(2, grant["access_token"]),
+                    string_field(3, grant["open_id"]),
+                    string_field(4, "BR"),
+                    varint_field(5, 7),
+                    varint_field(6, 4),
+                    varint_field(7, 0),
+                    varint_field(8, 0),
+                ))
+                registered = self._invoke_http(
+                    "/MajorRegister", method="POST", body=register_body,
+                    headers={"Content-Type": "application/octet-stream"})
+                self.assertEqual(registered.status, 200)
+                self.assertEqual(registered.wfile.getvalue(), b"\\x08\\x01")
+
+                second_login = self._invoke_http(
+                    "/MajorLogin", method="POST", body=bytes(762),
+                    headers={"Content-Type": "application/octet-stream"})
+                self.assertEqual(second_login.status, 200)
+                fields = self.srv.parse_proto_fields(second_login.wfile.getvalue())
+                self.assertEqual(
+                    next(v for f, w, v in fields if f == 1 and w == 0),
+                    grant["uid"])
+                session_token = next(
+                    v for f, w, v in fields if f == 8 and w == 2
+                ).decode("utf-8")
+                self.assertEqual(len(session_token.split(".")), 3)
+                payload_part = session_token.split(".")[1]
+                payload_part += "=" * (-len(payload_part) % 4)
+                claims = json.loads(base64.urlsafe_b64decode(payload_part))
+                self.assertEqual(claims["nickname"], "OfflineGuest")
+                self.assertEqual(
+                    next(v for f, w, v in fields if f == 10 and w == 2),
+                    b"http://127.0.0.1:8088/")
+                self.assertFalse(store.major_login()["needs_nickname"])
+            finally:
+                self.srv.ACCOUNT_STORE = old_store
+                self.srv.PROFILE_PATHS = old_paths
+
     def test_get_login_data_uses_fresh_local_identity_and_first_install_name(self):
         with tempfile.TemporaryDirectory() as tmp:
             old_store = self.srv.ACCOUNT_STORE
