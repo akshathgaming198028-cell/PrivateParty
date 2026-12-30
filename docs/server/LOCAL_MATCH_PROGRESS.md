@@ -2644,3 +2644,28 @@ First gate acceptance: (1) clean install starts the integrated offline candidate
 Important correction: Training is not present in the 1.39 target and is not a required mode. Remove it from all 1.39 product/acceptance priorities; Smokey training bot functions remain research references only. The 1.39 mode list and its original visual presentation take precedence.
 
 Current evidence boundary: srv_139.py has local HTTP/TCP/UDP endpoint rewrites and nickname/profile scaffolding, but its OAuth path still replays captured token strings with adjusted expiry fields. That does not prove a fresh guest identity or accepted login. HTTP responses are still largely selected by path and do not yet validate the actual request body/sequence. The next active investigation is therefore the first-install HTTP/OAuth -> MajorLogin -> GetLoginData chain: identify the exact failing request/response and client rejection point, then replace static identity replay with durable per-install local guest state. After the login/menu gate passes, continue with the existing waiting-island spawn/camera gate, then BR/CS match flow and Zombie PvE. No device pass is claimed in this update.
+
+
+## Gate 1 implementation — durable guest account and dynamic login responses (2026-12-30)
+
+Implemented directly in the 1.39 server path:
+
+- Added `docs/server/guest_accounts.py` and packaged it into `assets/chaquopy/app.imy` via `docs/server/build_139.py`.
+- `GuestAccountStore` persists an `account` object in the same per-install `privateparty-profile.json` file used by the existing profile/name/equipment/inventory state. It creates a random UID, 32-character open ID, 64-character access token, 64-character refresh token, 15-day access expiry and 30-day refresh expiry. Repeated grants are idempotent; expired credentials rotate while retaining the account UID/open ID.
+- `POST /oauth/guest/token/grant` now returns a generated JSON grant response. `GET`/`POST /oauth/token/inspect` reads a bearer token, query token or JSON/form token and accepts only the stored unexpired access token; invalid tokens receive a JSON 401 response.
+- Removed `refresh_oauth_response` and removed both captured OAuth route fixtures from the runtime lookup maps. No captured access/refresh token is returned by these routes.
+- `/MajorLogin` now requires a local account, rewrites response UID field 1, replaces captured session JWT field 8 with a per-account locally generated HS256 session JWT, and redirects server URL field 10 to the local HTTP service.
+- `/GetLoginData` rewrites the UID at top-level field 1 and the known nested UID in field 35, and always rewrites nickname field 4 from local profile state. An empty first-install nickname is intentional so the original client can show its own name-creation screen.
+- Existing `PlatformRegister` saves the chosen nickname through the same profile file. `GuestAccountStore.save_profile(purchases=...)` can persist purchase state in that file; the PC smoke test exercises this store operation. The actual 1.39 in-game purchase HTTP route/request schema is not yet mapped, so do not claim live purchase buttons are wired.
+
+### PC verification
+
+`tools/test_139_guest_login.py` exercises grant -> inspect valid token -> reject unknown token -> MajorLogin account/session generation -> nickname and purchase-state save -> instantiate a fresh store to simulate relaunch. It prints the account JSON with credentials redacted. Latest protocol CI run #462 passed: 42 server regression tests, 5 UNet wire tests, 2 analyzer tests, Python compilation, and the guest-login smoke script all succeeded.
+
+### Remaining Gate 1 proof
+
+No device login pass is claimed. The generated local HS256 session JWT has the captured 1.39 claim shape but uses a per-install local signing secret; whether the client accepts it (or expects a server-specific signature) must be verified on device. Also verify the real client request token placement and exact first-install HTTP order, name creation, and that the original 1.39 menu/mode list appears. The purchase storage helper is not a substitute for a verified in-game purchase endpoint.
+
+### APK CI
+
+The 1.39 build workflow now packages `guest_accounts.py`, uploads the signed candidate as a workflow artifact, and treats optional release-asset/status-push failures as non-fatal. Earlier build runs reached signing but release upload returned HTTP 404; new artifact-enabled build runs #19 and #20 are pending at the time of this note. Check workflow status/artifacts before claiming an APK is ready.
