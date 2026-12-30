@@ -2601,3 +2601,35 @@ Priority stays on the critical path, in this order:
 Claude's three suggested checks are accepted only as milestone shapes (spawn trace, saved new-account state, bot match with results). Its request for exact packet bytes is not an instruction to invent them: only publish bytes after the 1.39 serializer and framing are proven. A PC test kit may validate the local server during development, but the intended final runtime remains standalone/offline with no PC server dependency.
 
 No user installation is requested at this stage. No new device-side feature is claimed by this direction update.
+
+
+## Smokey bot/result function entry points extracted for both ABIs — 2026-12-30
+
+Downloaded and inspected the successful Smokey reference-analysis artifact `18201925932` (workflow run `52655502619`). The report contains the embedded ARM64 and ARMv7 `libmatchserver.so` files and the Go pclntab function maps. This provides reproducible function RVAs and source-file/line mappings even though `go tool nm` returned no useful symbols. The following are Go function entry RVAs from the embedded libraries, not process runtime addresses; add the library load base only when doing runtime instrumentation.
+
+| Smokey subsystem | ARM64 RVA | ARMv7 RVA | Source |
+|---|---:|---:|---|
+| PlayerJoin serializer | 0x00AE36C0 | 0x00AFB39C | message/playerjoin.go:162 |
+| BR bot spawn/fill | 0x00B006C0 | 0x00B2791C | br_bots.go:320 |
+| BR bot joins to clients | 0x00B014B0 | 0x00B28B30 | br_bots.go:480 |
+| BR bot equipment sync | 0x00B016C0 | 0x00B28D34 | br_bots.go:496 |
+| BR bot movement/AI tick | 0x00B0A9F0 | 0x00B34BCC | br_bots.go:1942 |
+| BR bot relay | 0x00B0FDA0 | 0x00B3C94C | br_bots.go:2808 |
+| BR bot target selection | 0x00B0A720 | 0x00B34818 | br_bots.go:1841 |
+| BR loot + death loot | 0x00B040A0 / 0x00B04C90 | 0x00B2BC40 / 0x00B2CB24 | br_bots.go:876 / 964 |
+| CS bot spawn | 0x00B18B00 | 0x00B48EF0 | cs_bots.go:137 |
+| CS bot round equipment | 0x00B19300 | 0x00B498B4 | cs_bots.go:234 |
+| CS bot joins/equipment sync | 0x00B19FB0 / 0x00B1A1E0 | 0x00B4A824 / 0x00B4AA58 | cs_bots.go:378 / 400 |
+| CS round reset | 0x00B1A8E0 | 0x00B4B0B8 | cs_bots.go:430 |
+| CS bot AI tick/relay | 0x00B1E2D0 / 0x00B21780 | 0x00B4FA8C / 0x00B54BC4 | cs_bots.go:961 / 1458 |
+| Rank-point calculation | 0x00B4AE00 | 0x00B8A138 | results.go:55/56 |
+| Match result publication | 0x00B4AF10 | 0x00B8A2A8 | results.go:82 |
+| Local result persistence | 0x00B4B9F0 | 0x00B8B4F0 | results.go:180 |
+| Training bot initialization | 0x00B59840 | 0x00B9D4E8 | training_bots.go:423 |
+| Training bot AI tick | 0x00B5C710 | 0x00BA0FD8 | training_bots.go:925 |
+
+Additional conversion-relevant functions were resolved in both ABIs: `prepareBRBotsForPlane`, `equipBRBotWeapon`, `setBotPathGoal`, `steerAlongBotPath`, `sendCSBotEquipsTo`, `resetCSBotsForNextRoundWithSnapshot`, `assignCSBotRoundRoute`, `csBotCombatMovement`, `trainingFindPath`, `stepTrainingBotLocomotion`, and `trainingBotCombatMovement`. The ARM64/ARMv7 entry RVAs differ as expected; do not reuse one ABI's offsets in the other.
+
+This is a meaningful conversion map: prioritize the common data/state algorithms and lifecycle (spawn roster -> PlayerJoin + equipment -> movement/combat -> death/retirement -> result/rank persistence), while translating every network-facing serializer/command through verified 1.39 wire definitions. Smokey's function names and line maps are evidence of implementation areas, not proof that its 1.70 payloads are accepted by 1.39. The actual Go source text is not present in this artifact; only symbols/addresses and the native binaries are available here. No direct binary transplant is planned.
+
+Next focused comparison: extract the 1.70 `message.PlayerJoin` field schema and serializer behavior from its native code, then compare field-by-field with the 1.39 `i_u0080u0080tuP` nested records and `UDPClientMessageBase` primitive virtuals. Keep the local-player Unity spawn/camera proof as the gate before declaring the waiting-island milestone complete.
