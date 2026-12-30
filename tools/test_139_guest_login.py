@@ -25,14 +25,21 @@ def main():
 
         login = store.major_login()
         assert login and login["uid"] == grant["uid"] and login["needs_nickname"]
-        print("MAJORLOGIN: uid=%d needs_nickname=%s nickname=%r" % (
-            login["uid"], login["needs_nickname"], login["nickname"]))
+        assert len(login["session_token"].split(".")) == 3
+        import base64
+        claims_part = login["session_token"].split(".")[1]
+        claims = json.loads(base64.urlsafe_b64decode(claims_part + "=" * (-len(claims_part) % 4)))
+        assert claims["uid"] == grant["uid"] and claims["nickname"] == ""
+        print("MAJORLOGIN: uid=%d needs_nickname=%s; local HS256 session JWT generated" % (
+            login["uid"], login["needs_nickname"]))
 
         store.save_profile(nickname="OfflineGuest", purchases={"coins": 250, "owned_items": [101]})
         saved = store.snapshot()
         safe = json.loads(json.dumps(saved))
         safe["account"]["access_token"] = "<redacted>"
         safe["account"]["refresh_token"] = "<redacted>"
+        safe["account"]["session_secret"] = "<redacted>"
+        safe["account"]["session_token"] = "<redacted>"
         print("ACCOUNT FILE:")
         print(json.dumps(safe, indent=2, sort_keys=True))
 
