@@ -115,7 +115,9 @@ class AuxiliaryTcpTests(unittest.TestCase):
                     body=b"uid=new&password=&response_type=token&client_type=2",
                     headers={"Content-Type": "application/x-www-form-urlencoded"})
                 self.assertEqual(new_hint.status, 200)
-                self.assertNotEqual(json.loads(new_hint.wfile.getvalue())["uid"], "new")
+                new_hint_uid = json.loads(new_hint.wfile.getvalue())["uid"]
+                self.assertIsInstance(new_hint_uid, int)
+                self.assertNotEqual(new_hint_uid, 10980827)
 
                 bad_shape = self._invoke_http(
                     "/oauth/guest/token/grant", method="POST",
