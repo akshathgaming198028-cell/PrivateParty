@@ -1,0 +1,41 @@
+name: Extract 1.39 captured config bundle TextAssets
+on:
+  push:
+    branches:
+      - feature/legendary-139-aux-tcp
+    paths:
+      - ".github/workflows/extract-139-config-bundle-textasset.yml"
+      - "tools/extract_139_config_textassets.py"
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Download previously captured 1.39 config traffic artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir -p input build
+          gh api "/repos/$GH_REPO/actions/artifacts/18254844457/zip" > input/captured-config-traffic.zip
+          unzip -q input/captured-config-traffic.zip -d input/captured
+          find input/captured -name "*.cab" -type f -print
+      - name: Extract TextAssets from captured CAB bundles
+        run: |
+          set -euo pipefail
+          pip install --quiet UnityPy
+          python3 tools/extract_139_config_textassets.py input/captured build/textassets
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 139-config-bundle-textassets
+          path: build/textassets
+          if-no-files-found: error
+          retention-days: 30
