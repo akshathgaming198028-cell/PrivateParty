@@ -159,27 +159,10 @@ jobs:
                           node_row={"file":p.name,"node":name,"node_size":size,
                                     "node_flags":nflags,"cab_output":str(member_path),
                                     "string_hits":[k.decode() for k in [b"DeviceSpecWhitelist",b"CONFIG_DEVICE_SPEC_WHITELIST",b"ASUS_Z01QD"] if k.lower() in member.lower()]}
-                          try:
-                              cab_env=UnityPy.load(str(member_path))
-                              node_row["cab_file_count"]=len(cab_env.files)
-                              obj_rows=[]
-                              for obj in cab_env.objects:
-                                  data_obj=obj.read()
-                                  entry={"type":obj.type.name,"path_id":obj.path_id}
-                                  if hasattr(data_obj,"m_Name"):
-                                      entry["name"]=str(data_obj.m_Name)
-                                  if obj.type.name=="TextAsset":
-                                      script=getattr(data_obj,"m_Script",b"")
-                                      text_bytes=script.encode() if isinstance(script,str) else bytes(script)
-                                      txt_path=out/(p.stem+"-"+str(getattr(data_obj,"m_Name","textasset")).replace("/","_")+".txt")
-                                      txt_path.write_bytes(text_bytes)
-                                      entry.update({"text_size":len(text_bytes),"text_output":str(txt_path)})
-                                      if any(k.lower() in text_bytes.lower() for k in [b"DeviceSpecWhitelist",b"CONFIG_DEVICE_SPEC_WHITELIST",b"ASUS_Z01QD"]):
-                                          entry["whitelist_string_hit"]=True
-                                  obj_rows.append(entry)
-                              node_row["objects"]=obj_rows
-                          except Exception as parse_error:
-                              node_row["cab_parse_error"]=str(parse_error)
+                          import re
+                          printable=re.findall(rb"[\\x20-\\x7e]{5,}",member)
+                          node_row["printable_strings"]=[x.decode("utf-8","replace") for x in printable
+                              if re.search(rb"device|spec|white|fps|graphic|quality|asus|whitelist",x,re.I)][:300]
                           rows.append(node_row)
                   # Inspect the bundle's immediate directory entries as well as parsed objects.
                   for outer_name, outer in getattr(env,"files",{}).items():
