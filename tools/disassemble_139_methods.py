@@ -313,52 +313,94 @@ def main(lib_path, metadata_path, output_path, xor_key=0x4B):
                 pass
 
     def read_word(va):
+        # Literal pools inside .text share the XOR transform; read their
+        # decrypted bytes from code rather than the raw mapped ELF section.
+        if text_addr <= va <= text_end - 4:
+            offset = va - text_addr
+            return int.from_bytes(code[offset:offset + 4], "little")
         for section_addr, section_data in mapped_sections:
             offset = va - section_addr
             if 0 <= offset <= len(section_data) - 4:
                 return int.from_bytes(section_data[offset:offset + 4], "little")
         return None
 
+    # Resolve PC-relative LDR + ADD PC sequences per method, not by decoding
+    # the mixed code/data .text section linearly. This preserves ARM alignment
+    # and resolves the relative literal value to its actual target VA.
     special_refs = []
-    for ins in arm.disasm(code, text_addr):
-        if not ins.mnemonic.startswith("ldr") or len(ins.operands) < 2:
-            continue
-        op = ins.operands[1]
-        if op.type != 3 or ins.reg_name(op.mem.base) != "pc":
-            continue
-        literal_slot = (ins.address + 8 + op.mem.disp) & 0xFFFFFFFF
-        loaded_word = read_word(literal_slot)
-        matches = []
-        if literal_slot in special_addresses:
-            matches.append((literal_slot, special_addresses[literal_slot]))
-        if loaded_word in special_addresses:
-            matches.append((loaded_word, special_addresses[loaded_word]))
-        for target_va, label in matches:
-            method_index = bisect.bisect_right(method_addresses, ins.address) - 1
-            method_start = method_addresses[method_index] if method_index >= 0 else text_addr
-            method = method_by_start.get(method_start, (method_start, "unknown", ""))
-            special_refs.append((ins.address, method[1], method_start, label, literal_slot, loaded_word))
+    special_ref_seen = set()
+    typeinfo_methods = {}
+    for method_index, method_start in enumerate(method_addresses):
+        method_end = method_addresses[method_index + 1] if method_index + 1 < len(method_addresses) else text_end
+        snippet_end = min(method_end, method_start + 0x100)
+        start_offset = method_start - text_addr
+        snippet = code[start_offset:snippet_end - text_addr]
+        recent_literals = {}
+        for instruction_index, ins in enumerate(arm.disasm(snippet, method_start, count=32)):
+            if ins.mnemonic.startswith("ldr") and len(ins.operands) >= 2:
+                mem = ins.operands[1]
+                if mem.type == 3 and ins.reg_name(mem.mem.base) == "pc":
+                    literal_slot = (ins.address + 8 + mem.mem.disp) & 0xFFFFFFFF
+                    loaded_word = read_word(literal_slot)
+                    if loaded_word is not None:
+                        recent_literals[ins.operands[0].reg] = (
+                            loaded_word, literal_slot, ins.address, instruction_index
+                        )
+            if ins.mnemonic == "add" and len(ins.operands) >= 3:
+                pc_operand = ins.operands[1]
+                source_operand = ins.operands[2]
+                if pc_operand.type == 1 and ins.reg_name(pc_operand.reg) == "pc" and source_operand.type == 1:
+                    source_reg = source_operand.reg
+                    prior = recent_literals.get(source_reg)
+                    if prior and instruction_index - prior[3] <= 6:
+                        loaded_word, literal_slot, load_address, _ = prior
+                        target_va = (ins.address + 8 + loaded_word) & 0xFFFFFFFF
+                        if target_va in special_addresses:
+                            label = special_addresses[target_va]
+                            key = (method_start, target_va, ins.address)
+                            if key not in special_ref_seen:
+                                special_ref_seen.add(key)
+                                method = method_by_start.get(method_start, (method_start, "unknown", ""))
+                                special_refs.append((
+                                    load_address, method[1], method_start, label,
+                                    literal_slot, loaded_word, ins.address, target_va
+                                ))
+                                if label == "GameFacade__TypeInfo":
+                                    typeinfo_methods[method_start] = method
+            # Expire stale literal loads to avoid accidental unrelated ADD matches.
+            for register, prior in list(recent_literals.items()):
+                if instruction_index - prior[3] > 6:
+                    del recent_literals[register]
 
-    lines.append("## ASUS / GameFacade static-data reference scan")
-    lines.append("References below are candidate xrefs from ARM PC-relative literal loads; confirm each in the emitted instruction context.")
+    lines.append("## Method-aware ASUS / GameFacade static-data reference scan")
+    lines.append(f"Scanned {len(method_addresses)} method starts for PC-relative LDR + ADD PC references.")
     if not special_refs:
-        lines.append("No direct PC-relative literal-slot references to the selected ASUS model strings or GameFacade type-info pointer were found.")
-    for source, method_name, method_start, label, slot, value in special_refs:
+        lines.append("No method-aware PC-relative references to the selected ASUS model strings or GameFacade type-info pointer were found.")
+    for source, method_name, method_start, label, slot, value, add_address, target_va in special_refs:
         lines.append(
-            f"- 0x{source:08X}: {label}; caller={method_name} @ 0x{method_start:08X}; "
-            f"literal_slot=0x{slot:08X}; loaded_word={('0x%08X' % value) if value is not None else 'unmapped'}"
+            f"- {label}: caller={method_name} @ 0x{method_start:08X}; "
+            f"LDR=0x{source:08X}; ADD=0x{add_address:08X}; "
+            f"literal_slot=0x{slot:08X}; value=0x{value:08X}; target=0x{target_va:08X}"
         )
-        # If a method references GameFacade's type-info pointer, report byte
-        # stores at static-field offset 0x78 as possible IsROGPhone writers.
-        if label == "GameFacade__TypeInfo":
-            next_methods = [x for x in method_addresses if x > method_start]
-            method_end = min(next_methods) if next_methods else min(text_end, method_start + 0x4000)
-            method_code = code[method_start - text_addr:method_end - text_addr]
-            for candidate in arm.disasm(method_code, method_start):
-                if candidate.mnemonic.startswith("strb") and len(candidate.operands) >= 2:
-                    mem = candidate.operands[1]
-                    if mem.type == 3 and mem.mem.disp == 0x78:
-                        lines.append(f"  possible IsROGPhone byte store: 0x{candidate.address:08X}: {candidate.mnemonic} {candidate.op_str}")
+
+    lines.append("## Methods referencing GameFacade__TypeInfo and offset-0x78 accesses")
+    if not typeinfo_methods:
+        lines.append("No GameFacade__TypeInfo references were resolved by the method-aware scan.")
+    for method_start, method in sorted(typeinfo_methods.items()):
+        next_index = bisect.bisect_right(method_addresses, method_start)
+        method_end = method_addresses[next_index] if next_index < len(method_addresses) else min(text_end, method_start + 0x4000)
+        instructions = disassemble_arm_function(arm, code, text_addr, method_start, method_end)
+        accesses = []
+        for candidate in instructions:
+            if not candidate.mnemonic.startswith(("str", "ldr")) or len(candidate.operands) < 2:
+                continue
+            mem = candidate.operands[1]
+            if mem.type == 3 and mem.mem.disp == 0x78:
+                accesses.append(candidate)
+        if accesses:
+            lines.append(f"### {method[1]} @ 0x{method_start:08X} ({method[2]})")
+            for candidate in accesses:
+                lines.append(f"- 0x{candidate.address:08X}: {candidate.mnemonic} {candidate.op_str}")
     for name, address in targets.items():
         offset = address - text_addr
         later = [candidate for candidate in method_addresses if candidate > address]
