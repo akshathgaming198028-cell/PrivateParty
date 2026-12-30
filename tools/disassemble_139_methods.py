@@ -102,7 +102,7 @@ TARGETS = [
     "UIModelLogin__ProcessLastLoginRes_m__6",
     "UIModelLogin__ProcessMiddleLoginRes_c__AnonStorey6___m__0",
     "UILoginController_OnDataChanged", "UILoginController_GetInterestedPropID",
-    "UIChangeNamePopupWindowController_OnDataChanged",
+    "UIChangeNamePopupWindowController_OnConfirmClick", "UIChangeNamePopupWindowController_RefreshViewData", "UIChangeNamePopupWindowController_OnDataChanged",
     "UIChangeNamePopupWindowController_GetInterestedPropID",
     "UIBaseModel_NotifyDataChanged", "UIBaseModel_Login", "UIBaseModel_LoginOffline",
     "UIModelLogin__RequestLogin_m__1", "UIModelLogin__RequestLogin_m__2",
