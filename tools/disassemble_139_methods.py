@@ -211,6 +211,11 @@ def main(lib_path, metadata_path, output_path, xor_key=0x4B):
     for item in in_text:
         by_name[item[1]].append(item)
     targets = {name: by_name[name][0][0] for name in TARGETS if by_name.get(name)}
+    # Include every method in the classes most likely to initialize or consume
+    # GameFacade.IsROGPhone, so field-writer candidates are not missed by a short list.
+    for name, entries in by_name.items():
+        if name.startswith(("GameFacade_", "PlatformUtility_", "VibrateManager_", "GameConfig_")):
+            targets[name] = entries[0][0]
 
     # A bool static field such as GameFacade.IsROGPhone may be written with
     # STRB [static_fields_base, #0x78]. Scan every method for that field offset
@@ -298,6 +303,26 @@ def main(lib_path, metadata_path, output_path, xor_key=0x4B):
         if not instructions:
             lines.append("(no reachable ARM instructions decoded)")
         lines.append("")
+
+    # Report stores to offset 0x78 in the ROG/device-related class methods.
+    # GameFacade.IsROGPhone is a static bool at offset 0x78; candidates still
+    # require checking the class static-fields base before being treated as writers.
+    lines.append("## ROG/device-related methods with stores to field offset 0x78")
+    rog_prefixes = ("GameFacade_", "PlatformUtility_", "VibrateManager_", "GameConfig_")
+    for name, address in targets.items():
+        if not name.startswith(rog_prefixes):
+            continue
+        offset = address - text_addr
+        later = [candidate for candidate in method_addresses if candidate > address]
+        end_address = min(later) if later else min(text_end, address + 0x1000)
+        end_address = min(end_address, address + 0x4000)
+        instructions = disassemble_arm_function(arm, code, text_addr, address, end_address)
+        stores = [ins for ins in instructions if ins.mnemonic.startswith("str") and "#0x78" in ins.op_str]
+        if stores:
+            lines.append(f"### {name} @ 0x{address:08X}")
+            for ins in stores:
+                lines.append(f"- 0x{ins.address:08X}: {ins.mnemonic} {ins.op_str}")
+    lines.append("")
 
     target_by_addr = {address: name for name, address in targets.items()}
     xrefs = defaultdict(list)
