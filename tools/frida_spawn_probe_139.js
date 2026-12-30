@@ -312,6 +312,19 @@ function install() {
             }
         });
 
+    attach(mod.base, 'NetworkMessageDispatcher.GetCmdType', 0x021FA254,
+        function(args) {
+            this.command = args[1].toUInt32();
+        }, function(retval) {
+            emit('NetworkMessageDispatcher.GetCmdType',
+                'cmd=' + this.command + ' type=' + retval);
+        });
+    attach(mod.base, 'NetworkMessageDispatcher.Invoke', 0x021FA324,
+        function(args) {
+            emit('NetworkMessageDispatcher.Invoke',
+                'cmd=' + args[1].toUInt32() + ' message=' + args[2]);
+        });
+
     attach(mod.base, 'NetworkMessageDispatcher.RegisterHandler', 0x01BACD10,
         function(args) {
             const command = args[1].toUInt32();
