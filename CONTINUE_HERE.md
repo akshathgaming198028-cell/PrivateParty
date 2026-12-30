@@ -818,3 +818,23 @@ Run #42 artifact metadata confirms exact boundaries:
 - UnityPy's top-level bundle parsing crashed the Actions runner (exit code 139), so the current workflow removes that parser path and manually unpacks UnityFS block/directory metadata, extracts the CAB member, and scans printable strings. New run #17, ID `52785131432`, is queued; do not duplicate it.
 - Earlier runs #14 and #15 failed during the UnityPy inspection step; these were tool/parser crashes, not APK or source-build failures. Run #17 uses the manual extraction path.
 - No install or on-device test is needed yet. Continue static analysis; ask for testing only when a concrete test build and precise procedure are ready.
+
+
+## V8.6 exact APK resource index and remote payload gap (2026-12-30)
+
+- Parsed the exact APK's embedded `resconf` TextAsset (not just the 1.39.5 HAR copy). It has `res.startID = 1000`, `12,544` members, and `res.members[9625] = { name: "CONFIG_DEVICE_SPEC_WHITELIST", url: "Config/DeviceSpecWhitelist" }`. The candidate numeric resource ID from startID + index is `10625`; this arithmetic is a candidate mapping until checked against ResourceID initialization/lookup code. The 1.39.5 HAR resconf has the same member at index 9625, though its member count is 13,052.
+- Exact APK inventory shows only the config `resconf` bundle under `assets/android/gameassetbundles/config`; no separate DeviceSpecWhitelist file is packaged there. The full APK string scan finds the resource name/type strings in metadata, not the actual device rows.
+- HAR run #17 successfully manually unpacked five gzip-wrapped UnityFS CAB members. The `config/bundle` CAB contains an AssetBundle container entry for only `assets/resources/config/bundle.bytes`; its TextAsset `Bundle` payload is binary (80,656 bytes), and direct printable-string search did not find the whitelist names or Pad 6/ASUS model strings. The generic bundle payload may be a packed/encrypted config archive; its format is not yet decoded.
+- HAR/local server archive scan run #18, ID `52785726984`, completed SUCCESS. Artifact ID `18254844457`, SHA-256 `7714b96ddf79998b08713997a9a79188c0cf84ece36ac78b1e0055d8d29c6dc1`. It found zero occurrences of `DeviceSpecWhitelist`, `CONFIG_DEVICE_SPEC_WHITELIST`, `Config/DeviceSpecWhitelist`, `ASUS_Z01QD`, or the high-FPS whitelist field names in `2022.Server.stuff.zip` and `nextdata.zip`.
+- Existing 1.39.5 HAR captures contain `fileinfo`, `resconf`, cosmetic config bundles and `config/bundle`, but no direct HTTP request to `Config/DeviceSpecWhitelist`. This is an absence in these captures only, not proof that the resource is never downloaded.
+- New Ghidra workflow run #47, ID `52786017535`, is in progress. Added exact method targets for `ConfigDataManager.LoadCsvText`, `ResourceManager.GetResource`, `GetResourceInternal`, `GetResourceInternalFull`, `ParseResourceConf`, `ResourceConfig.GetPath`, `LoadAssetBundleFromCache`, `GetResourceIDByName`, `GetResourceAbName`, and `AddResourceMapping`. These should establish how the ResourceID maps to the binary config payload.
+
+### Current user action
+
+- No install or on-device test is needed. Keep investigating statically; no test APK has been prepared, and no APK/device/preferences changes have been made.
+
+### Next steps
+
+1. Finish run #47 and inspect the ResourceManager/ConfigDataManager call chain to identify the exact source/asset path and any custom bundle decoder.
+2. Decode the 80,656-byte `config/bundle.bytes` payload if the call chain confirms it contains CSV resources; otherwise locate the separate live resource endpoint and matching version/hash.
+3. Recover the actual `Config/DeviceSpecWhitelist` rows, verify the Pad 6 match using the row's device/CPU/GPU/RAM constraints, and only then decide whether any user test is needed.
