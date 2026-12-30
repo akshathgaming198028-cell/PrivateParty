@@ -77,3 +77,18 @@ The same locally selected and equipped player identity must be used by the main-
 ### Validation rule
 
 A main-menu acceptance pass must exercise the listed screens and state changes, force-stop/relaunch, and verify that the same guest/profile/equipment/progression returns. Match validation is a separate gate: the same selected character must appear and remain controllable in waiting island and full match. A successful login or a visually complete menu alone is not a completed test.
+
+
+## First gate clarified: working guest entry + real 1.39 mode selection — 2026-12-30
+
+This is the first release gate, ahead of waiting-island and bot-match work. A candidate does not pass merely because it is a rebuilt/unmodified APK, opens to a network error, or displays a login shell. The first gate requires:
+
+1. A clean first install launches the integrated candidate and reaches the local/offline login path without an external network-connection error.
+2. Guest registration/login completes, first-time nickname creation is accepted, and the same guest profile is retained after force-stop/relaunch.
+3. The actual 1.39 main menu loads, and its intended mode list is visible and selectable: Classic BR, Ranked BR (where the 1.39 client exposes it), Clash Squad, and the separate Zombie PvE / Death Uprising entry. Mode names and routes must come from 1.39 UI/assets and verified metadata, not a modernized replacement menu.
+4. Selecting each mode must produce the correct local route/bootstrap response. PvP modes use the waiting-island flow; Zombie PvE starts its own direct PvE flow. A visible button without a functioning route does not pass.
+5. The candidate is validated on a compatible device with external connectivity disabled. CI build/signature checks are supporting evidence only.
+
+Training is not a 1.39 target mode and must not appear as a required feature or acceptance gate. Smokey's training code is reference-only and is not a reason to add a training menu entry to this restoration.
+
+The current HTTP/OAuth implementation is not yet proven to satisfy this gate: it replays captured OAuth token strings with rolling expiry timestamps, and the current HTTP dispatcher is primarily path-based rather than request-aware. The local MajorLogin/GetLoginData endpoint rewrites and profile scaffolding are implementation groundwork, not proof of successful guest login. Next login work must establish the actual first-install request sequence, client acceptance/rejection point, and a durable per-install guest identity/profile. The current mode router recognizes verified metadata for Classic BR, Clash Squad and Zombie PvE; Ranked's exact 1.39 request/notification tuple must be established before it is claimed as routed.
