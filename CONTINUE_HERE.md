@@ -1080,3 +1080,15 @@ Focused disassembly run #8 completed successfully: ID 52850570575, job 163606878
 Run #9, ID 52850842697, is in progress (job 163607797409). Added PlayerPrefsUtil.GenKeyWithUserPrefix, Unity PlayerPrefs SetInt/GetInt/HasKey, and related methods to the focused disassembly targets. Inspect its output to determine the exact key transformation and whether a user-independent/global route exists. Current branch HEAD at time of this checkpoint: 711aab5f1bcd9cc0c3934c9c03e56eccd88ef7c4.
 
 No APK changes or build have been made. Next build remains blocked until the effective preference key/write path and the debug-info-to-measured-FPS UI binding are confirmed.
+
+## 2026-12-31 — PlayerPrefs key-prefix logic and caller inventory
+
+Focused run #9 succeeded: ID 52850842697, job 163607797409; artifact 139-fps-caller-disassembly ID 18281038360, SHA-256 c27ad3b8108d46c5cddaf659c455f44fa2c145994e45f2ae7ebb9d6dfe158a38.
+
+PlayerPrefsUtil.GenKeyWithUserPrefix at 0x01A9B5CC takes the logical key and a global flag. Its global=true path returns the original key. For global=false it checks the current-user context and may generate a user-prefixed key; when the user context/key is absent it can return the original key. GameSettingData.GetHighFPSSetting passes global=false (r3=0) to PlayerPrefsUtil.GetInt. Thus HighFPS is definitely the logical key and Int32 value, but the physical Unity PlayerPrefs key can depend on whether a current user exists at read/write time. This is why writing a raw SharedPreferences key without proving timing and prefix state would be unsafe.
+
+PlayerPrefsUtil.SetInt at 0x01A9BF48 uses the same GenKeyWithUserPrefix helper before calling Unity PlayerPrefs.SetInt. GameSettingData.SetHighFPSSetting at 0x01270D98 only selects the target frame rate and calls GameFacade.SetFrameRate; it does not persist the HighFPS preference. Need identify the actual HighFPS writer and its caller rather than treating the frame-rate setter as a preference setter.
+
+Added direct caller inventory for PlayerPrefsUtil_SetInt/GetInt/HasKey to tools/trace_139_fps_callers.py. Focused workflow run #10, ID 52851119471, was queued at last check. It is analysis-only. Current branch HEAD: 78e6b3118cfc9e9cc45c8e8e0cdc0f04f9645d24.
+
+No APK changes or build. Remaining blockers: identify the exact HighFPS write callsite and its global flag/user context; verify how the app's Android SharedPreferences backing maps to Unity PlayerPrefs; establish that debugInfoDisplay's panel includes the HUDFPS measured-FPS label. Only then implement the agreed minimal test APK.
