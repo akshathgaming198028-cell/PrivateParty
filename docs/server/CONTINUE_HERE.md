@@ -652,3 +652,10 @@ Caveat for quick matchmaking: the current implementation replays captured timing
 Retained lobby HAR analysis #7 (artifact 18208427991) contains 72 entries. The post-auth lobby sequence begins POST /MajorLogin (762-byte body, 629-byte protobuf response), POST /GetLoginData (762-byte body, 296-byte protobuf response), POST /LoginGetDesc, GET /LoginGetProfile, POST /LoginGetSplash, POST /LoginGetBroadcast. MajorLogin and GetLoginData handlers are now covered with the captured 762-byte request size and Authorization header in the HTTP tests.
 
 Important gap: this HAR contains no /oauth/guest/token/grant or /oauth/token/inspect entries, so it does not prove the guest OAuth request order or exact body/query. Those are covered against the handoff-supplied shape only. Also, HAR CDN paths show 1.39.5 while the rebuilt APK is 1.39.0, so treat this as protocol-shape evidence, not exact-build validation. Next: identify where the actual 1.39.0 client performs guest OAuth (likely outside this retained lobby HAR), then confirm first-install order and session acceptance on a compatible device.
+
+
+## V12 handoff — name creation now tested through HTTP
+
+Protocol CI #493 passed the expanded HTTP suite. The first-install test now posts a protobuf-shaped PlatformRegisterReq (nickname field 1, avatar ID field 5) to the candidate /PlatformRegister route, checks the success response, then confirms the next 762-byte GetLoginData response contains the saved nickname. This tests the actual local HTTP handler and shared account file, not just a direct persistence helper.
+
+Caveat: the HAR did not capture PlatformRegister, so the path itself is still a candidate pending device/native call-path confirmation. First-install client acceptance of the local JWT and OAuth grant/inspect order also remain device/trace gates.
