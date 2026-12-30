@@ -203,6 +203,22 @@ class AuxiliaryTcpTests(unittest.TestCase):
                 rejected_fields = self.srv.parse_proto_fields(rejected.wfile.getvalue())
                 self.assertEqual(next(v for f, w, v in rejected_fields if f == 1 and w == 0), 0)
 
+                wrong_open_id_body = b"".join((
+                    string_field(1, "ShouldNotSave"),
+                    string_field(2, grant["access_token"]),
+                    string_field(3, "different-open-id"),
+                    string_field(4, "BR"),
+                    varint_field(5, 7), varint_field(6, 4),
+                    varint_field(7, 0), varint_field(8, 0),
+                ))
+                wrong_open_id = self._invoke_http(
+                    "/PlatformRegister", method="POST", body=wrong_open_id_body,
+                    headers={"Content-Type": "application/octet-stream",
+                             "Authorization": "Bearer local-test-session"})
+                self.assertEqual(wrong_open_id.status, 200)
+                wrong_open_fields = self.srv.parse_proto_fields(wrong_open_id.wfile.getvalue())
+                self.assertEqual(next(v for f, w, v in wrong_open_fields if f == 1 and w == 0), 0)
+
                 still_blank = self._invoke_http(
                     "/GetLoginData", method="POST", body=bytes(762),
                     headers={"Content-Type": "application/octet-stream",
