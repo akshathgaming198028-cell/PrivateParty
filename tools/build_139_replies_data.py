@@ -76,6 +76,11 @@ def build_replies_data(replies_path: Path, login_data_path: Path,
     major_without_captured_jwt = clear_protobuf_length_field(major, 8)
     data[major_key]["b64"] = base64.b64encode(major_without_captured_jwt).decode("ascii")
 
+    for route, entry in data.items():
+        payload = base64.b64decode(entry["b64"])
+        if b"eyJ" in payload:
+            raise ValueError("JWT-like token remains in runtime reply fixture: " + route)
+
     lines = [
         "DATA = " + repr(data),
         "LOGIN_DATA_B64 = " + repr(login_data_path.read_text(encoding="utf-8").strip()),
