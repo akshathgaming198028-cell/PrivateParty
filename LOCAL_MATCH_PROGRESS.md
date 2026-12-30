@@ -606,3 +606,11 @@ Latest branch HEAD before this docs checkpoint: 40e07a190ddc4ca073aa9a22fbec1395
 - Analysis run #35: ID 52771150537, source commit ab407836afd532d10529fa566cbac12879d92d69. It was still in progress at checkpoint time; verify final status and artifact before drawing conclusions.
 - This is analysis-only. No game source, APK, native patch, device identity, or PlayerPrefs has been modified.
 - Current next step: inspect run #35 output for (a) whether VibrateManager.isAsusRogPhone and GameFacade.SetFrameRate resolve to the same GameFacade__TypeInfo pointer, and (b) any methods storing to GameFacade static offset 0x78. If none, investigate native/SDK field initialization or conclude the 90-FPS flag may be externally set/unset.
+
+## Method-aware scan refinement — 2026-12-30
+
+- Run #35 completed successfully: ID 52771150537, source commit ab407836afd532d10529fa566cbac12879d92d69, artifact ID 18248538402, SHA-256 1e3b487d91b1f3e79d73d208525fe1847cc8b10f42f8da4b4b4ed74da736567e.
+- It scanned 160,794 method starts, but found no references. This result was inconclusive: the ARM pattern uses a PC-relative offset plus a separately loaded global metadata base (LDR offset; LDR base; ADD PC+offset; LDR [base,offset]). The first method-aware scan computed only PC+offset and did not add the global base.
+- Corrected in script commit 0fc84055191fdcb63abe08bfc2603f6e3ccfce67: the new scanner resolves both the PC-relative offset and the separately loaded global base, then checks the resulting metadata slot and its loaded pointer against GameFacade__TypeInfo and ASUS string-literal addresses. It inspects methods referencing GameFacade type info for reads/writes at offset 0x78.
+- Analysis run #37, ID 52772024234, source commit 0fc84055191fdcb63abe08bfc2603f6e3ccfce67, is in progress. Inspect its artifact before drawing conclusions.
+- No game patch, device spoof, PlayerPrefs edit, or graphics APK build has been performed.
