@@ -322,6 +322,25 @@ function install() {
                     ' methodInfo=' + args[3]);
             }
         });
+    attach(mod.base, 'RobotClient_GameBase.Start', 0x02401354,
+        function(args) {
+            emit('RobotClient.GameBase.Start', 'this=' + args[0]);
+        });
+    attach(mod.base, 'RobotClient_GameBase.Send', 0x02401E60,
+        function(args) {
+            emit('RobotClient.GameBase.Send',
+                'cmd=' + args[1].toUInt32() +
+                ' message=' + args[2] +
+                ' flags=' + args[3].toUInt32());
+        });
+    attach(mod.base, 'RobotClient_GameBase.OnConnected', 0x024020E4,
+        function(args) {
+            emit('RobotClient.GameBase.OnConnected', 'this=' + args[0]);
+        });
+    attach(mod.base, 'RobotClient_GameBase.OnDisconnected', 0x024020E8,
+        function(args) {
+            emit('RobotClient.GameBase.OnDisconnected', 'this=' + args[0]);
+        });
     // 1.39's game-specific RUDP message handlers (separate from Unity UNet IDs).
     attach(mod.base, 'RobotClient_GameBase.OnMsgJoinMatchRes', 0x02402158,
         function(args) {
