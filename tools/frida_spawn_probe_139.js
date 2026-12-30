@@ -1643,11 +1643,19 @@ function install() {
         }, function() {
             try {
                 if (!this.spawnMessage.isNull()) {
+                    const msg = this.spawnMessage;
+                    const payload = msg.add(0x28).readPointer();
+                    let payloadLength = 0;
+                    if (!payload.isNull()) payloadLength = payload.add(0x0c).readU32();
                     emit('ObjectSpawnMessage.Deserialize',
-                        'net_id=' + this.spawnMessage.add(0x08).readU32());
+                        'net_id=' + msg.add(0x08).readU32() +
+                        ' position=(' + msg.add(0x1c).readFloat().toFixed(2) +
+                        ',' + msg.add(0x20).readFloat().toFixed(2) +
+                        ',' + msg.add(0x24).readFloat().toFixed(2) + ')' +
+                        ' payload_len=' + payloadLength);
                 }
             } catch (e) {
-                emit('ObjectSpawnMessage.Deserialize', 'net_id=unreadable');
+                emit('ObjectSpawnMessage.Deserialize', 'fields=unreadable');
             }
         });
     attach(mod.base, 'ClientScene.OnLocalClientObjectSpawn', 0x00EE7ED8,
