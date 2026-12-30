@@ -936,3 +936,25 @@ No install or on-device test is needed yet. No APK patch, device spoof, PlayerPr
 5. Continue the separate graphics capability/UI callback trace from run #52; do not change APK/device settings until the evidence identifies a safe configuration and a test build is ready.
 
 No install or on-device test is needed yet. No APK patch, device spoof, PlayerPrefs edit, or device setting change has been performed.
+
+
+## V8.10 Key/IV source strings resolved; key derivation shape mapped (2026-12-30)
+
+- The Key static constructor's two adjacent GOT indirection cells map exactly to consecutive entries in the runtime string-literal pointer array: `0x02E1DCEC` corresponds to literal index 7354 and `0x02E1DCF0` to index 7355 (base pointer-array address inferred as `0x02E16A04`). The Studio export's `strings.json` confirms:
+  - literal 7354 = `StartCrouchImd` (14 ASCII bytes), used as the source string for `m_InitVectorKeys`.
+  - literal 7355 = `StartCrouch` (11 ASCII bytes), used as `m_Keys`.
+- `Key.get_InitVectorKeys` returns the static byte-array field at Key static-fields offset `0x50`; the static constructor initializes that field with UTF-8 bytes from `StartCrouchImd`. The getter itself does not trim the array. The DES block size is 8 bytes. Historical Mono `SymmetricTransform` code copies only `min(BlockSizeByte, rgbIV.Length)` from an overlong IV, so the effective IV is likely the first eight bytes `StartCro`; this remains a runtime-version-dependent inference until the recovered plaintext validates it. (Reference: Mono patch showing the bounded IV copy.)
+- `Key.get_Keys` is not a direct copy of `StartCrouch`. Its raw ARM CFG shows it derives an intermediate string using the `m_Keys` string, a numeric constant `0x9B5` (2485), string operations, and collection/dictionary helpers. It then builds an 8-character string by taking one-character substrings from an intermediate string, starting at index 3 and updating the index with `index = index * 17 + 34`, wrapping to the intermediate string length, for eight iterations; it UTF-8 encodes the result to the DES key byte array. Exact intermediate string and resulting key bytes remain unresolved.
+- A trial brute force of all 8-character permutations of `StartCrouch` and a separate test of 8-character subsequences of `StartCrouch2485`, using candidate IV `StartCro`, did not yield plausible plaintext. This confirms the key getter performs a nontrivial transformation; do not substitute a guessed key.
+- The Studio export's `Key.cs` / `Key.il` and `ResDecryption.il` are NativeIntrinsics placeholder stubs (e.g., methods return null in the managed stub); they do not contain the original CIL. Native ARM remains the source of truth.
+- Added forced-range Ghidra decompilation support to `docs/ghidra/run_map.py` and targets `Key_get_Keys_forced` (`0x021F2330–0x021F2B50`) and `Key_cctor_forced` (`0x021F2B50–0x021F2C64`). First attempts failed due a literal escaped-newline syntax error; fixed in commit `57547694cdf5a300a7434047a85b6b283cf75ffa`. A further change now removes the too-small auto-created function and creates a function with the explicit range; run #21 is pending.
+- Ghidra continues to misidentify the shared tail-call target at `0x021E8718` as bad instruction data even though Capstone decodes it as ARM instructions. Treat the Capstone CFG as primary evidence for this region; the metadata mapping calls it `GameEngine_LoadGameProcess_c_Iterator3_MoveNext`, but its use as a tail-call target from Key paths is not yet explained.
+
+### Next actions
+
+1. Inspect the forced-body Ghidra output from run #21; if it still fails, rely on the raw CFG and continue register/data-flow tracing of the Key getter's object/array construction and final String.Concat_6 arguments.
+2. Confirm whether the Key getter's intermediate string is built from `StartCrouchImd`, `StartCrouch`, and the numeric seed, then reproduce the 8-character selection algorithm exactly.
+3. Recover the DES key bytes, test decryption of the 80,656-byte ciphertext, verify the plaintext is exactly 80,653 bytes and valid CSV, and locate the device whitelist rows.
+4. Verify the Pad 6 match and graphics gate only after the actual CSV and device/build fields are known. Continue the separate 1.39 graphics capability analysis; stable 60 FPS remains the target.
+
+No install or on-device test is needed yet. No APK patch, device spoof, PlayerPrefs edit, or device setting change has been performed.
