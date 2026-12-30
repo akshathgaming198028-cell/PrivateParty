@@ -1032,3 +1032,16 @@ No install or on-device test is needed yet. No APK patch, device spoof, PlayerPr
 4. Verify the Pad 6 match and graphics gate only after the actual CSV and device/build fields are known. Continue the separate 1.39 graphics capability analysis; stable 60 FPS remains the target.
 
 No install or on-device test is needed yet. No APK patch, device spoof, PlayerPrefs edit, or device setting change has been performed.
+
+
+## V9.2 IsROGPhone reader cross-check and bundle extraction status — 2026-12-31
+
+- Confirmed managed reads of GameFacade.IsROGPhone (same GameFacade static-fields block, offset 0x78) in exactly these two methods in the current method-aware xref report:
+  - GameFacade.SetFrameRate(int) at 0x015FA1AC: 60-to-90 upgrade gate; then calls Unity Application.set_targetFrameRate.
+  - VibrateManager.isAsusRogPhone() at 0x01A58034: getter returning the same bool. No evidence that this getter feeds High-FPS option visibility, shadow visibility, or High-FPS default state.
+- No IsROGPhone dependency was identified in GameSettingData.ShowHighFrameOption (0x0126F3F8), ShowShadowOption (0x0126F4EC), or IsHighFramerate (0x0126F0AC). These remain separate whitelist/PlayerPrefs/quality gates.
+- The build's relevant ASUS literal is ASUS_Z01QD; ASUS_I001D and SM-G975F are absent. COWGameEntry.Awake compares SystemInfo.get_deviceModel() using String.Contains("ASUS_Z01QD"); on match it sets GameFacade.IsROGPhone=1 at 0x01E3D790 and GameFacade.EnableDTS=1 at offset 0x79 (0x01E3D7A0).
+- Key metadata run #9 (52794034437) succeeded; artifact 18259177543, SHA-256 c20071edffdd4486033093fc14fc56d181affad16ea5550b562b447db792d0e8. Metadata input SHA-256: 2ebe1be70c2fdd452001dc189197eb896d4c23696062b6bc11e63de8e0153385. Artifact report not independently inspected; no new key/IV conclusion.
+- UnityPy TextAsset workflow run #3 (52794191398) failed with exit 139 after resolving assets/resources/config/bundle.bytes; treat as a parser crash, not absence of data. No artifact produced. Avoid broad UnityPy conversion.
+- V9 scope remains: no DES key/IV recovery, no protected-payload decryption, and no proprietary whitelist-row dumping. Continue only safe structural analysis and normal application behavior.
+- Next: trace callers of GameFacade.SetFrameRate and separately verify UI callback paths for the three GameSettingData gates. Stable 60 FPS/frame pacing remains the goal. No APK modification or device test performed.
