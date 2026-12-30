@@ -125,3 +125,41 @@ Step 2 remains untested on device. tools/patches/barbosa_skip_serverstatus.json 
 Step 3 return values cannot be inferred from static source alone. Exact per-device results for HasHighFPSSetting, ShowShadowOption and IsHighFramerate require a runtime trace on the Xiaomi Pad 6. Static analysis may identify their call chain and device-capability predicates once run #9 output is valid. Mark any unavailable value as requiring device trace; do not invent true/false results.
 
 Run #174 remains the latest successful APK build. No APK build was started by this investigation. Purchase, wallet, attendance, gacha and other account-state implementation remains deferred.
+
+
+## Ordered investigation results — steps 1 and 3 resolved; step 2 awaits device test (2026-12-30)
+
+### 1) Exact new-user/name-creation trigger — resolved from 1.39 code
+
+The name-creation trigger is not a protobuf field or nickname byte. The first RequestLogin flow posts a MajorLoginRes request (HttpManager.RequestPost<MajorLoginRes>; call at 0x00F54D4C). If the request returns HttpErrorCode == 404 (decimal 404 / 0x194), UIModelLogin.ProcessLoginError (0x00F58AA8; compare at 0x00F58F7C) calls the virtual UIBaseModel.NotifyDataChanged with property ID 4 (PropID_LoginRetNewUser). UILoginController_OnDataChanged (0x00C6D968) and UIChangeNamePopupWindowController_OnDataChanged (0x01756A98) listen for property ID 4 and enter the name-creation UI path. The first-install /MajorLogin response therefore needs HTTP status 404, not HTTP 200 with a blank nickname, for this client branch. The body is not the signal; the transport-level error code is.
+
+Important decoy: LoginRes.nickname really is protobuf field number 4. Its protobuf key is 0x22 (field 4, wire type 2); an explicitly encoded empty string would be 22 00. But this is not the new-user trigger. That is why blanking GetLoginData nickname field 4 did not open name creation. needs_nickname=True remains server-side bookkeeping only.
+
+No patch was made. Before implementing this flow, map the post-404 registration/retry sequence against the actual server routes and then device-test it. RequestPlatformRegister(String nickname, UInt32 avatar_id) and PlatformRegisterRes(success, reason) are the client registration contract.
+
+### 2) Server-status patch — static trace complete; device result pending
+
+UIModelLogin.RequestServerStatus at RVA 0x00F53BE4 issues a managed HttpManager.RequestGet<UIModelLogin.ServerStatusInfo> call at 0x00F541C8; ServerStatusInfo contains code and billboard_msg. This is a C#/Unity HTTP GET, not a direct native TCP connect. The existing barbosa_skip_serverstatus.json void stub would suppress this GET and its callback. Whether it removes the offline network error cannot be established from static code or srv139.log; it requires a one-variable device test plus Android/Unity logcat. A failed request may never reach the local Python server, so absence from srv139.log does not prove no connection attempt.
+
+The existing patch spec currently names OG.Reference.apk as its source. That is not a valid isolation test for the run #174 build: a test must derive from the integrated run #174 candidate (preserving its localhost redirect and embedded server) and apply only this RequestServerStatus stub. No test APK has been built. The user explicitly asked not to propose an APK before the three investigations are answered; keep this deferred until the required test is approved.
+
+### 3) Graphics gates — logic resolved; Pad 6 return values need device state
+
+Static 1.39 code establishes:
+- HasHighFPSSetting() is PlayerPrefsUtil.HasKey("HighFPS"). It checks whether a saved preference exists, not whether the hardware supports high FPS.
+- ShowHighFrameOption() requires a matching DevSpecWhitelistData row with bShowHighFramerateUI=true.
+- IsHighFramerate() if the HighFPS preference exists: returns true only when GetQuality()==3 and GetHighFPSSetting()==EHighFPS.On (0). If no preference exists, it uses the matching row's bEnableHighFramerateDefault.
+- ShowShadowOption() returns true if the ShowShadow PlayerPrefs key exists; otherwise it requires a matching row with bEnableRTShadow=true.
+- GetShadowSetting() reads the saved ShowShadow setting when present; the no-saved-key default is EShowShadow.Off (1).
+- IsHDGraphics() reads the matching row's bEnableHDGraphics.
+- GetMemoryLevel() separately reads SystemInfo.systemMemorySize and compares it with the game's memory thresholds.
+
+The whitelist row contains strDeviceName, strOS, strCPU, strGPU, uRAMRange, eQualityLevel, eGraphicLevel, bShowHighFramerateUI, bEnableHighFramerateDefault, bEnableRTShadow and bEnableHDGraphics. DevSpecWhitelistDataManager.OnInit reads current device model, OS, processor type, graphics device name and system memory, scores matching rows through SetupSortPriority, and stores the best match.
+
+File-checkable: the code formulas and the exact preference keys (HighFPS, ShowShadow); if the current app PlayerPrefs XML is available, key existence/value and current Quality can be read from it. The actual matching whitelist row must also be extracted from the client data. The current repository contains the schema and matching logic, not the Pad 6's matched row or live preference file. Exact Pad 6 booleans therefore remain unmeasured until the current preferences + row are available or a runtime trace is captured.
+
+The device check can be satisfied by a correctly matched Xiaomi Pad 6 whitelist row (device model, Android OS, Snapdragon 870 CPU, Adreno 650 GPU, 8 GB RAM range) with the relevant UI/default flags. This only exposes settings and selects defaults; it does not prove every graphics feature will render stably. Do not force a capability flag without validating the actual rendering path.
+
+### Current stopping point
+
+Step 1 is answered from code; step 3's gate logic and file-vs-device boundary are answered, but live Pad 6 return values are not known. Step 2's static call path is answered, but the offline result and connection trace require a single-change device test. No APK build was started. Run #174 remains the latest successful APK. Purchase/account/economy work remains deferred.
