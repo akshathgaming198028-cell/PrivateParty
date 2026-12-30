@@ -56,3 +56,4 @@ AG Key_get_Keys_impl 0x021F2154
 AH Key_get_Keys_core 0x021F21C8
 AI KeyHelper_EncodingGetBytes 0x02618BE4
 AJ KeyHelper_EncodingToString 0x02618C74
+AK Key_get_Keys_shared_impl 0x01D16D7C
