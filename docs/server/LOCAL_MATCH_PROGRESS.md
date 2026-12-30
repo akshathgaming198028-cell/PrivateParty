@@ -2889,3 +2889,16 @@ Added a full request/response regression test for the client-observed sequence: 
 An isolated GitHub Actions workflow `.github/workflows/test-majorregister-route.yml` runs only on this test branch and executes the PC Python protocol suite. The production incremental APK workflow is branch-filtered to `feature/legendary-139-aux-tcp`, so this isolated validation does not start an APK build. No APK was built.
 
 Status at checkpoint: implementation committed to the isolated test branch; await the new PC workflow result before promoting the route change to the active integration branch. If tests fail, fix and rerun here. If they pass, next step is to merge/promote only the tested source, test, and checkpoint changes to `feature/legendary-139-aux-tcp`; that promotion may trigger its APK workflow and must remain separate from this PC-only validation. Device verification of the actual Pad 6 `/MajorRegister` request is still required after a later approved candidate build.
+
+
+## MajorRegister PC test result — 2026-12-30
+
+The isolated PC validation passed on GitHub Actions:
+- Workflow: `Test isolated MajorRegister route`, run #1, ID `52742172897`.
+- Tested commit: `9e6c3255e569cae4d7af02d17e09e715a731e788` on `test/majorregister-route`.
+- Job `protocol`, ID `163237868339`: SUCCESS. Compile step passed; `python tools/test_srv139_aux_tcp.py` reported `Ran 44 tests in 0.076s` and `OK`.
+- The new test exercised the exact three-request sequence: first `POST /MajorLogin` returned 404 with an empty body; `POST /MajorRegister` returned HTTP 200 with protobuf success bytes `08 01`; second `POST /MajorLogin` returned HTTP 200 with the same UID, a valid three-part local session JWT containing nickname `OfflineGuest`, and local HTTP server URL `http://127.0.0.1:8088/`.
+- The legacy `/PlatformRegister` path remains supported. Existing invalid-token/open-ID rejection coverage remains in the suite.
+- This was a PC-only test workflow on the isolated branch. The production APK workflow did not run; no APK was built and no device was tested.
+
+Next: promote the tested server and regression-test changes from `test/majorregister-route` to `feature/legendary-139-aux-tcp` only when ready to allow that branch's automatic APK-candidate workflow. The Pad 6 must later confirm that the client actually sends `/MajorRegister` and that registration now exits the name screen into the main lobby.
