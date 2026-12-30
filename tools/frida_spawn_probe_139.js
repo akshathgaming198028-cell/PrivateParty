@@ -51,6 +51,8 @@ let followCameraPointerByPlayer = Object.create(null);
 let cameraByController = Object.create(null);
 let playerCreateFlagTrueCalls = 0;
 let playerCreateFlagFalseCalls = 0;
+let playerSetupCmdDepth = 0;
+let playerSetupRpcDepth = 0;
 let playerNetworkCtorInsideCreateCalls = 0;
 const activeCreateDepth = Object.create(null);
 let createdPlayerObjects = Object.create(null);
@@ -1716,15 +1718,66 @@ function install() {
         });
     attach(mod.base, 'PlayerSetup.CallCmdCreateChar', 0x01B61748,
         function(args) {
+            playerSetupCmdDepth++;
             emit('PlayerSetup.CallCmdCreateChar',
-                'this=' + args[0] + ' saved_player=' + args[1] +
+                'this=' + args[0] + ' saved_player_len=' + safeReadU32(args[1], 0x08) +
                 ' avatar_id=' + args[2].toUInt32());
+        }, function() {
+            playerSetupCmdDepth = Math.max(0, playerSetupCmdDepth - 1);
         });
     attach(mod.base, 'PlayerSetup.CallRpcCreateChar', 0x01B619F4,
         function(args) {
+            playerSetupRpcDepth++;
             emit('PlayerSetup.CallRpcCreateChar',
-                'this=' + args[0] + ' saved_player=' + args[1] +
+                'this=' + args[0] + ' saved_player_len=' + safeReadU32(args[1], 0x08) +
                 ' avatar_id=' + args[2].toUInt32());
+        }, function() {
+            playerSetupRpcDepth = Math.max(0, playerSetupRpcDepth - 1);
+        });
+
+    attach(mod.base, 'NetworkWriter.WritePackedUInt32', 0x00EF2560,
+        function(args) {
+            if (playerSetupCmdDepth || playerSetupRpcDepth) {
+                emit('PlayerSetup.WritePackedUInt32',
+                    'context=' + (playerSetupCmdDepth ? 'Cmd' : 'Rpc') +
+                    ' value=' + args[1].toUInt32());
+            }
+        });
+    attach(mod.base, 'NetworkWriter.WriteNetworkInstanceId', 0x00F09F98,
+        function(args) {
+            if (playerSetupCmdDepth || playerSetupRpcDepth) {
+                emit('PlayerSetup.WriteNetworkInstanceId',
+                    'value=' + args[1].toUInt32());
+            }
+        });
+    attach(mod.base, 'NetworkWriter.WriteSavedPlayerString', 0x00F358F4,
+        function(args) {
+            if (playerSetupCmdDepth || playerSetupRpcDepth) {
+                emit('PlayerSetup.WriteSavedPlayerString',
+                    'length=' + safeReadU32(args[1], 0x08));
+            }
+        });
+    attach(mod.base, 'NetworkBehaviour.SendCommandInternal', 0x00EF4C7C,
+        function(args) {
+            emit('NetworkBehaviour.SendCommandInternal',
+                'name=' + safeIl2CppString(args[3]) +
+                ' channel=' + args[2].toInt32() +
+                ' writer=' + args[1]);
+        });
+    attach(mod.base, 'NetworkBehaviour.SendRPCInternal', 0x00EF5180,
+        function(args) {
+            emit('NetworkBehaviour.SendRPCInternal',
+                'name=' + safeIl2CppString(args[3]) +
+                ' channel=' + args[2].toInt32() +
+                ' writer=' + args[1]);
+        });
+    attach(mod.base, 'NetworkServer.OnCommandMessage', 0x00F31E10,
+        function(args) {
+            emit('NetworkServer.OnCommandMessage', 'message=' + args[1]);
+        });
+    attach(mod.base, 'ClientScene.OnRPCMessage', 0x00EE86E4,
+        function(args) {
+            emit('ClientScene.OnRPCMessage', 'message=' + args[1]);
         });
     attach(mod.base, 'PlayerSetup.InvokeCmdCmdCreateChar', 0x01B6233C,
         function(args) {
