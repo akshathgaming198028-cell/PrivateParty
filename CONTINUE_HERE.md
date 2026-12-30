@@ -451,3 +451,30 @@ No graphics patch, device spoof, PlayerPrefs modification, or APK build has been
 4. Only after evidence is complete, propose the minimal visibility change and a separate activation test. No patch, preference edit, spoof, or APK build without explicit approval.
 
 No game source or APK was modified. The new script change is research tooling only. The run #29 analysis result is pending.
+
+
+## ROG flag investigation update — run #26 and scanner repair
+
+Run #26 completed successfully:
+- Run ID `52767467723`, source commit `8332173e2dce2cc84c2569d4f762f8efc16b187e`.
+- Artifact ID `18248207808`, SHA-256 `14ed4b2e9d109f5d175476ed3d6eaa2fc5da3268a2c05fe46619be91b105893a`.
+
+New exact method findings:
+- `VibrateManager.Awake()` at `0x01A57958` only stores the current VibrateManager instance into its own static `m_Instance` field at offset `0x00`. It does not set GameFacade.IsROGPhone.
+- `VibrateManager.isAsusRogPhone()` at `0x01A58034` does not call SystemInfo, compare a model string, or perform device detection. It reads a boolean from a class static-fields block at offset `0x78` and returns it. Since `GameFacade.IsROGPhone` is also at offset `0x78`, this is likely a getter for that flag, but the class type-info pointer used by this method still needs confirmation.
+- Therefore `isAsusRogPhone()` is not the missing model-detection/setter path. The actual writer of `GameFacade.IsROGPhone` remains unknown.
+- The method inventory includes `PlatformUtility_Android_GetBuildDevice` at `0x01A97360` and metadata string literal `ASUS_Z01QD`; the ROG model comparison path still needs exact reference resolution. `ASUS_I001D` was not found in the run #25 metadata.
+
+Scanner workflow status:
+- Run #29 (`52768498543`) failed because the new global offset-`0x78` scan used `arm` before the Capstone decoder was initialized.
+- Run #30 (`52768742989`) failed for the same ordering issue.
+- Fixed in script commit `0fc262a4b162a6de46d406aa70a557ab943d9714`: moved the global store scan after ARM decoder setup and method-index initialization.
+- Run #31, ID `52769374430`, is the validation run for that fix and was in progress at checkpoint time. Check its conclusion and artifact. This is analysis-only; no APK build.
+
+Next:
+1. Inspect run #31's global `STRB/STR` offset-`0x78` method list.
+2. Confirm which class static-fields block `VibrateManager.isAsusRogPhone()` reads by resolving its PC-relative type-info reference.
+3. Identify any actual writer to GameFacade.IsROGPhone, then inspect its device-model logic and the `ASUS_Z01QD` literal reference.
+4. Keep High FPS UI visibility, HighFPS preference, and the ROG 90-FPS upgrade as separate gates. Do not spoof, patch, change preferences, or build until the user explicitly approves.
+
+No native patch or graphics APK build has been applied.
