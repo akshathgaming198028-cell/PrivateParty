@@ -1,0 +1,74 @@
+name: Locate 1.39 device whitelist resource payload
+on:
+  push:
+    branches:
+      - feature/legendary-139-aux-tcp
+    paths:
+      - ".github/workflows/scan-139-whitelist-resource.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download exact 1.39 APK release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir -p input build
+          gh release download build139 --pattern "Barbosa139-srv.apk" --dir input --repo "$GH_REPO"
+          sha256sum input/Barbosa139-srv.apk | tee build/apk.sha256
+          ls -lh input/Barbosa139-srv.apk
+      - name: Inventory APK entries and locate whitelist-related payloads
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, re, zipfile
+          from pathlib import Path
+          apk = Path("input/Barbosa139-srv.apk")
+          out = Path("build")
+          patterns = re.compile(r"(device.?spec|whitelist|config|table|streamingassets|\.bundle$|\.assets$|\.resource$|\.bytes$|\.dat$|\.csv$|\.json$|\.txt$)", re.I)
+          needles = [b"CONFIG_DEVICE_SPEC_WHITELIST", b"DEVICE_SPEC_WHITELIST", b"DevSpecWhitelistData", b"ASUS_Z01QD"]
+          rows, hits = [], []
+          with zipfile.ZipFile(apk) as z:
+              for info in z.infolist():
+                  name = info.filename
+                  row = {"path": name, "size": info.file_size, "compressed": info.compress_size}
+                  if patterns.search(name):
+                      rows.append(row)
+                  # Only inspect reasonably sized entries in this first pass. Likely Unity
+                  # resource bundles are inventoried for a targeted second pass.
+                  if info.file_size <= 24 * 1024 * 1024 and info.file_size > 0:
+                      try:
+                          data = z.read(info)
+                      except Exception as exc:
+                          hits.append({"path": name, "error": str(exc)})
+                          continue
+                      for needle in needles:
+                          pos = data.find(needle)
+                          if pos >= 0:
+                              hits.append({"path": name, "needle": needle.decode(), "offset": pos,
+                                           "context_hex": data[max(0,pos-32):pos+len(needle)+64].hex()})
+          (out / "apk-entry-inventory.json").write_text(json.dumps(rows, indent=2))
+          (out / "whitelist-string-hits.json").write_text(json.dumps(hits, indent=2))
+          print("candidate entries:", len(rows), "literal hits:", len(hits))
+          for row in rows[:250]:
+              print(row["path"], row["size"])
+          print("literal hits:", json.dumps(hits, indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 139-device-whitelist-resource-inventory
+          path: |
+            build/apk.sha256
+            build/apk-entry-inventory.json
+            build/whitelist-string-hits.json
+          if-no-files-found: error
+          retention-days: 30
