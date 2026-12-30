@@ -76,7 +76,7 @@ jobs:
               try:
                   raw=p.read_bytes()
                   # HAR stores the HTTP gzip transfer body. Unwrap it before UnityFS parsing.
-                  if raw.startswith(b"\\x1f\\x8b"):
+                  if raw.startswith(bytes([0x1f,0x8b])):
                       raw=gzip.decompress(raw)
                   unpacked=out/(p.stem+".unityfs")
                   unpacked.write_bytes(raw)
