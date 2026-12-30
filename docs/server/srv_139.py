@@ -56,6 +56,72 @@ def log(msg):
         except Exception:
             pass
 
+
+def _highfps_android_context(start_args=()):
+    """Get the app Context used by Unity's Android PlayerPrefs backend."""
+    for candidate in start_args:
+        try:
+            if candidate is not None and candidate.getSharedPreferences is not None:
+                return candidate.getApplicationContext()
+        except Exception:
+            pass
+    try:
+        from java import jclass
+        context = jclass('android.app.ActivityThread').currentApplication()
+        if context is not None:
+            return context.getApplicationContext()
+    except Exception as exc:
+        log('HighFPS probe Android Context unavailable (%s)' % type(exc).__name__)
+    return None
+
+
+def _write_highfps_probe(stage, account=None, start_args=()):
+    """Write the three candidate Int32 keys into Unity's own Android PlayerPrefs file."""
+    try:
+        context = _highfps_android_context(start_args)
+        if context is None:
+            log('HighFPS probe skipped stage=%s: no Android Context' % stage)
+            return False
+        package_name = str(context.getPackageName())
+        prefs_name = package_name + '.v2.playerprefs'
+        prefs = context.getSharedPreferences(prefs_name, 0)
+        keys = ['HighFPS']
+        if isinstance(account, dict):
+            uid = account.get('uid')
+            open_id = account.get('open_id')
+            if uid is not None and str(uid):
+                keys.append(str(uid) + 'HighFPS')
+            if isinstance(open_id, str) and open_id:
+                keys.append(open_id + 'HighFPS')
+        # Preserve order while avoiding duplicate writes if an identity is malformed.
+        keys = list(dict.fromkeys(keys))
+        editor = prefs.edit()
+        for key in keys:
+            editor.putInt(key, 0)
+        committed = bool(editor.commit())
+        for key in keys:
+            value = int(prefs.getInt(key, -2147483648))
+            log('HighFPS probe stage=%s file=%s key=%s write=0 readback=%d commit=%s' % (
+                stage, prefs_name, key, value, committed
+            ))
+        if not isinstance(account, dict) or not account.get('uid') or not account.get('open_id'):
+            log('HighFPS probe stage=%s: UID/OpenID keys deferred until MajorLogin identity exists' % stage)
+        return committed and all(int(prefs.getInt(key, -2147483648)) == 0 for key in keys)
+    except Exception as exc:
+        log('HighFPS probe failed stage=%s (%s)' % (stage, type(exc).__name__))
+        return False
+
+
+def _stored_highfps_account():
+    """Return the persisted guest identity at boot without minting a new session token."""
+    try:
+        account = ACCOUNT_STORE._read().get('account')
+        if ACCOUNT_STORE._valid_account(account) and int(account.get('expiry_time', 0)) > int(time.time()):
+            return account
+    except Exception as exc:
+        log('HighFPS probe boot identity lookup failed (%s)' % type(exc).__name__)
+    return None
+
 log('srv139 module loaded')
 if MODE_TCP_SCHEDULES_IMPORT_ERROR is None:
     log('loaded mode TCP schedules: %s' % sorted(MODE_TCP_SCHEDULES))
@@ -1473,6 +1539,7 @@ class H(http.server.BaseHTTPRequestHandler):
                 log('HTTP MajorLogin account rewrite failed (%s)' % type(exc).__name__)
                 self._reply(b'', code=502)
                 return
+            _write_highfps_probe('MajorLogin', account)
             self._reply(body, content_type='application/octet-stream')
             log('HTTP MajorLogin served local uid=%d needs_nickname=%s' % (
                 account['uid'], account['needs_nickname']))
@@ -1722,6 +1789,7 @@ def start(*args, **kwargs):
             return _START_REGISTRY.get('http_server')
         _START_REGISTRY['attempted'] = True
         log('start() called, args=%d' % len(args))
+        _write_highfps_probe('server_boot', _stored_highfps_account(), args)
         try:
             _HTTP_SERVER = http.server.ThreadingHTTPServer(('127.0.0.1', 8088), H)
             _START_REGISTRY['http_server'] = _HTTP_SERVER
