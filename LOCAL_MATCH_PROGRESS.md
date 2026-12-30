@@ -1296,3 +1296,31 @@ The probe uses the Unity Android PlayerPrefs SharedPreferences file: `<package>.
 Added a fake-SharedPreferences regression test in `tools/test_srv139_aux_tcp.py`; it verifies the exact three keys, Int32 value 0, Unity preference filename, and readback logs. The existing protocol test workflow run #543 (ID 52859235212) passed; its AuxiliaryTcpTests suite ran 44 tests including the new HighFPS probe test. The build workflow was triggered by the server change as run #32 (ID 52859202594), source commit `b3697b401db2e08541df51fb5c1136323c1aa179`; at checkpoint time it was still in progress at manifest rebuild. No artifact SHA-256 is available until the signed APK artifact is uploaded and downloaded for hashing.
 
 No FPS overlay was added. No unrelated server, login, mode, or graphics logic was intentionally changed. The static UserKey UID/OpenID question remains unresolved; this build is a controlled black-box preference-key experiment, not a claim that any candidate is the true key. Next: wait for run #32, verify artifact upload/signature, download the APK artifact, compute SHA-256, and report it. Then the user tests feel on device and identifies which candidate works, if any.
+
+
+## Match runtime packaging repair — 2026-12-31
+
+### Device feedback and preserved FPS item
+- User reports run #33 feels smooth / approximately 60 FPS on Xiaomi Pad 6.
+- HighFPS three-key write remains unchanged.
+- High FPS and Shadow settings toggles remain hidden. This is an open investigation: the effective PlayerPrefs key read by the game is still unproven, and whether the settings visibility gate can be unhidden remains unresolved. Do not change the preference probe or graphics/UI gates during match-data packaging work.
+
+### Why run #33 lacked match data
+- The build step in `.github/workflows/build-139.yml` generated only `replies_data.py` and passed that one generated data module to `docs/server/build_139.py`.
+- The transplant script wrote only `alpha_srv.py`, `replies_data.py`, and `guest_accounts.py` into `assets/chaquopy/app.imy`.
+- Separate extraction workflows generated data in temporary CI workspaces, but the main APK build did not run those extractors or consume their outputs. The mode-capture workflow's artifact also did not supply the exact module names imported by the server; the TCP schedule workflow uploaded only a summary.
+- Consequently, the embedded server could not import `mode_streams_data`, `udp_capture_data`, or `mode_tcp_schedule_data`. In addition, the optional `mode_routing` and `matchmaking_protocol` helpers were not transplanted, disabling those runtime helpers.
+
+### Packaging fix committed; CI verification pending
+- `docs/server/build_139.py` now accepts and embeds the five runtime modules in the Chaquopy app archive:
+  - `mode_streams_data.py`
+  - `udp_capture_data.py`
+  - `mode_tcp_schedule_data.py`
+  - `mode_routing.py`
+  - `matchmaking_protocol.py`
+- The main build workflow now downloads the Research `PCAPdroid.zip`, generates the mode-indexed UDP module, legacy UDP capture module, and per-mode TCP schedules, validates the schedules, then passes all five modules into the APK transplant.
+- Added `tools/verify_139_apk_runtime_modules.py`. It opens the built APK, lists the embedded app.imy files, imports the embedded server and modules from that exact archive, and asserts all three mode IDs (1, 15, 101) loaded for TCP schedules and mode-indexed UDP streams, with routing helpers available.
+- Build workflow commit: `08591655350e956c9d0fec7bacf51d39d8a3df89`.
+- Earlier implementation commits: `d92e83bb7ce92933259bd0520c6aa094f8986cb6`, `213acbdfc7d5d30b11639a774599324719d61619`, `7cab52a6aa5fdb238866693dccfe45c2e48bafc3`, `a89e3683635386818adb399a239b500c196ee3f2`.
+- No install candidate is approved yet. Wait for the build run and require the APK-inspection/import verification step to pass before asking the user to install.
+- Exact next action: inspect the build triggered by commit `08591655350e956c9d0fec7bacf51d39d8a3df89`; review its prep, transplant verification, signing, and artifact steps. If successful, report the run number, artifact name, exact embedded Python file list, and runtime import assertions. If failed, inspect logs and fix only the concrete packaging failure.
