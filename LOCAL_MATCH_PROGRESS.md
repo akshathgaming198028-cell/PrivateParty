@@ -1099,3 +1099,51 @@ Method `GameSettingData.IsHighFramerate 0x0126F0AC`:
 ### Exact next action
 
 Trace `UISettingController.OnUIInit` callback registration and `UISettingToggleGroup` initialization to establish whether the m__3 event callback is automatically raised during first settings-view construction. Correct `tools/trace_139_fps_callers.py` to report the setter's B tail-call as well as BL references. Then update both Markdown checkpoints and re-verify branch HEAD.
+
+
+## 2026-12-31 — UI initialization and all FPS setter callers (B + BL corrected)
+
+Focused trace run #6: workflow ID `52844294431`, job `163585536362`, success. Artifact `139-fps-caller-disassembly` ID `18278713567`, SHA-256 `89793c32fb594e82cd6e3f984c52354353de2cac2514292020ef3dde2b9a8a61`.
+
+### Corrected full setter caller inventory
+
+The first focused report counted BL instructions only. The tracer now scans both ARM immediate B and BL instructions, so tail calls are included.
+
+- `GameFacade.SetFrameRate`:
+  - BL from `COWGameEntry.Awake` at `0x01E3D864`.
+  - Tail B from `GameSettingData.SetHighFPSSetting` at `0x01270E58`.
+- `GameSettingData.SetHighFPSSetting`:
+  - Tail B from `UISettingController_OnQualityChange` at `0x0197B1CC`; registers pass enum 1 (Off).
+  - BL from `UISettingController__OnUIInit_m__3` at `0x0197C598`; its `r5==1` branch passes enum 1 (Off).
+  - Tail B from `UISettingController__OnUIInit_m__E` at `0x0197D594`; registers pass enum 0 (On).
+- Setter mapping itself remains confirmed: On=0 -> 60; Off=1 -> 30.
+
+### UI-init selection path
+
+- `UISettingController_OnUIInit` entry `0x01973FF4` obtains `IsHighFramerate` at callsite `0x01975CD0`.
+- It computes `r1 = r0 XOR 1` at `0x01975CE8` and calls `UISettingToggleGroup_SetToggleValue` at `0x01975CF4`.
+- `UISettingToggleGroup_SetToggleValue` at `0x01CAAC30` calls `UIToggle_set_value` at `0x01CAACE4`.
+- `UIToggle_set_value` at `0x0250FCEC` checks `mStarted` (object byte offset `0x4D`). When the toggle is already started and a value change is required, it sets notify=1 and branches to `UIToggle_Set` at `0x0250FD24`.
+- `UIToggle.Start` at `0x02510E5C` sets `mStarted=1` at `0x02510EF4`, calls `UIToggle_Set` using the serialized `notifyChangeOnStart` field at `0x02510F08`, and clears `mInitSet` at `0x02510F10`.
+- `UIToggle_Set` dispatches its event delegate through `blx r3` at `0x025101B4` when notification is requested and the state changes.
+
+The two generated OnUIInit callback methods map to the two setting values:
+- `UISettingController__OnUIInit_m__E` tail-calls SetHighFPSSetting with enum 0 (On), yielding 60.
+- `UISettingController__OnUIInit_m__3` calls SetHighFPSSetting with enum 1 (Off) only on its `r5==1` branch, yielding 30.
+
+### Correct combined result and confidence
+
+The Awake branch is definitely inverted: IsHighFramerate true -> 30; false -> 60. UISettingController.OnUIInit later selects the opposite-index toggle based on that same boolean, and a changed, already-started UIToggle can dispatch the selected callback, which corrects the requested FPS to the intended On/Off value.
+
+However, the event only dispatches if the selected toggle state differs from its serialized current state. The exact prefab `startsActive` values are not in the IL2CPP disassembly/metadata artifact, and the direct delegate registration binding has not yet been resolved. Therefore:
+
+1. No saved key: Awake requests 30 when whitelist default is true, 60 when false. If UI-init event fires, the final request is corrected to 60 for true/On or 30 for false/Off. Final cold-start writer/value is conditional on prefab state.
+2. Saved HighFPS=0 + Quality=3: IsHighFramerate=true; Awake requests 30. UI init selects On and may invoke m__E to request 60 if the On toggle changes. 60 is possible with no patch or whitelist change, but it is not yet proven unconditional.
+3. The inverted true->30 / false->60 branch is confirmed, not a misreading.
+4. A single saved HighFPS=0 key plus Quality=3 does not by itself guarantee 60 from the startup method. It yields 60 only if the UI On callback is emitted; otherwise the Awake request of 30 remains.
+
+The quality-change callback `UISettingController_OnQualityChange` is separate and forces Off=1/30 on its relevant branch; do not mistake it for the initial UI-selection callback.
+
+### Next investigation
+
+Inspect the actual UI prefab serialized `startsActive` values and verify which delegates are bound to the On and Off toggle events. Use only the unprotected ordinary UI asset if available; do not decrypt protected whitelist/config payloads. No device test, PlayerPrefs edit, whitelist modification, native patch, or APK build was performed.
