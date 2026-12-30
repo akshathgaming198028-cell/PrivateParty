@@ -1028,3 +1028,6 @@ The tracer now counts B and BL branches and includes UI toggle methods. No APK m
 
 - The focused tracer `tools/trace_139_fps_callers.py` now counts ARM B and BL immediate branches; indirect/Thumb calls remain outside scope.
 - Research release inventory has no standalone Unity prefab/scene/asset-bundle file, so serialized `UIToggle.startsActive` values are not yet available. Preserve the conditional conclusion about whether UI init emits a callback.
+
+
+Correction: `UISettingController_OnQualityChange` does not always force Off. It calls `IsHighFramerate` at `0x0197B15C`, compares with 1 at `0x0197B168`, and branches at `0x0197B174`. True passes enum 0 (On) at `0x0197B198`; false passes enum 1 (Off) at `0x0197B1C0`; both tail-call the setter at `0x0197B1CC`. If this quality-change event runs after Awake, it reinforces the current HighFPS choice: true -> 60, false -> 30. It is not proven to fire unconditionally on cold startup.
