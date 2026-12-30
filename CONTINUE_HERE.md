@@ -640,3 +640,36 @@ Latest branch HEAD before this docs checkpoint: 40e07a190ddc4ca073aa9a22fbec1395
 - Run #42 artifact includes the exact metadata and full report; whitelist data rows themselves are not present in this artifact. Need locate the resource/CSV payload from the Research release or app resource pack before asserting a Pad 6 match.
 - Follow-up research-only commit `c7506e7aa36f27c9415655b279cd80203ec426fe` adds `COWGameEntry_Awake`, `DevSpecWhitelistData_ParseData`, and `DevSpecWhitelistData_SetupSortPriorityForItems` as explicit disassembly targets. Its workflow run #44 (ID `52778899594`) is in progress; do not start a duplicate scan. Related spawn inspection run #179 is also in progress.
 - No APK build, game patch, device spoof, PlayerPrefs edit, or graphics setting change has been performed. Primary performance target remains stable 60 FPS; do not pursue a 90-FPS modification unless device eligibility and stability are established from the whitelist and code path.
+
+
+## 2026-12-30 follow-up — MenuScript recipe handoff and final ROG cross-check
+
+### Saved-player recipe source is now identified
+
+- Spawn run #177 (ID `52778004905`, artifact `18252263561`, SHA-256 `9875d21b6d607b3a1b67a8c67892ec0776b5ee0950d5c82ff8a568490156dd82`) completed successfully.
+- `MenuScript` has static string `umaString` at offset `0x00` and static `this` at offset `0x1C`.
+- `MenuScript.Start` (`0x01B60A58`) finds/caches the MenuScript instance in the static field at `0x1C`.
+- `MenuScript.Update` (`0x01B60B18`) handles the menu/start condition and calls `MenuScript.SaveAndStart` (`0x01B60D5C`).
+- `SaveAndStart(selectedChar)` gets `UMAAvatarBase` from the selected character, creates `UMADynamicCharacterAvatarRecipe`, loads it using the avatar's UMA recipe and context, reads the resulting recipe string at recipe offset `0x3C`, and stores it into `MenuScript.umaString` at static offset `0x00`. It then calls the network manager start method through the cached MenuScript instance.
+- `PlayerSetup.OnStartLocalPlayer` reads `MenuScript.umaString` and passes it as `savedPlayer` into `CallCmdCreateChar`. This is the same value later copied into the remote/local player's UMA recipe.
+- Therefore the saved recipe is not produced by the waiting-room network record. It is prepared by the menu's selected-character `SaveAndStart` path. If that method never runs, or if its selected avatar/context/recipe is invalid, `MenuScript.umaString` can be null/empty; `UMADynamicCharacterAvatarRecipe.Load` explicitly returns early for an empty recipe string. This is now the leading testable hypothesis for the missing character, not yet a confirmed runtime cause.
+- The exact generic instantiation in `SaveAndStart` is `GameObject.GetComponent<UMAAvatarBase>()` (MethodInfo `GameObject_GetComponent_190`), confirming it serializes the selected avatar's base recipe.
+
+### UMA prerequisites confirmed from native flow
+
+- `UMAAvatarBase.Initialize` attempts to obtain `UMAContext` through `UMAContext.FindInstance`, ensures a `UMAData` component exists, and resolves an `UMAGeneratorBase`. Missing context/data/generator takes an error path.
+- `UMAContext.Start` resolves race, slot, and overlay libraries and sets `UMAContext.Instance`; `UMAContext.ValidateDictionaries` checks the libraries. `UMAContext.dynamicCharacterSystem` is a separate required field used by packed DCS recipe loading.
+- `UMADynamicCharacterAvatarRecipe.Load` checks its serialized recipe string length, handles wardrobe-set metadata, calls `UMATextRecipe.PackedLoadDCSInternal(context)`, then unpacks the packed recipe into the UMA recipe. An empty string or missing DynamicCharacterSystem prevents a valid avatar recipe from being loaded.
+- `UMAGeneratorBase.FindInstance` locates/caches the generator; the `UMAAvatarBase.Initialize` result and recipe-load context are now captured by the updated Frida probe.
+
+### Updated runtime probe
+
+- `tools/frida_spawn_probe_139.js` now records `MenuScript.SaveAndStart` entry/exit and the length of `MenuScript.umaString`, then compares it with `PlayerSetup.OnStartLocalPlayer` and `CallCmdCreateChar` saved-player lengths.
+- It also hooks `UMAAvatarBase.Initialize`, `UMAContext.FindInstance/Validate`, `UMADynamicAvatar.Awake`, `UMADynamicCharacterAvatarRecipe.Load`, `UMAData.add_OnCharacterCreated`, and the UMA completion event. It logs only pointers, booleans, and string lengths for these new gates—not recipe contents.
+- The probe's new static-field reader uses MenuScript type-info slot `0x02DFBC04`, Il2CppClass static-fields pointer at `+0x50`, and `umaString` static offset `0x00`.
+- Spawn run #178 (ID `52778087100`) is validating the latest probe and target set. Do not ask for another device capture until its validation finishes.
+
+### ROG cross-check
+
+- Graphics run #40 (ID `52775486590`, artifact `18252265306`, SHA-256 `a74a81d1fecdc8b01541584b8c1523d0d81fbee6099b0b1b405036419f4e4fff`) completed. Its GameFacade-TypeInfo cross-check found reads of `IsROGPhone` at static offset `0x78` in `GameFacade.SetFrameRate` and `VibrateManager.isAsusRogPhone`, but no corresponding store in methods referencing GameFacade type info. The ROG flag setter remains unidentified; no model spoof or patch is justified.
+- No APK build or game patch has been run.
