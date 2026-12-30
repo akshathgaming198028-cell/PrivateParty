@@ -130,7 +130,7 @@ def main(elf_path, metadata_path, output_path):
     lines = [
         "PrivateParty 1.39 FPS startup caller trace",
         f".text VA=0x{text_address:08X}, bytes={len(code)}, XOR=0x{XOR_KEY:02X}",
-        "Call references are ARM-state BL immediate matches; Thumb/indirect calls are outside this scan.",
+        "Call references are ARM-state B/BL immediate matches; Thumb/indirect calls are outside this scan.",
         "",
         "## Target method entries",
     ]
