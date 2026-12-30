@@ -2,6 +2,7 @@
 """Compare ARM and Thumb decoding for exact 1.39 resource-loader method ranges."""
 import sys
 import struct
+from io import BytesIO
 from capstone import Cs, CS_ARCH_ARM, CS_MODE_ARM, CS_MODE_THUMB, CS_MODE_LITTLE_ENDIAN
 from elftools.elf.elffile import ELFFile
 
@@ -41,21 +42,23 @@ METHODS = [
 ]
 
 def main(path, out):
-    with open(path, "rb") as f:
-        elf = ELFFile(f)
-        sec = elf.get_section_by_name(".text")
-        if sec is None:
-            raise RuntimeError("missing .text")
-        text_addr = int(sec["sh_addr"])
-        raw = sec.data()
+    file_data = open(path, "rb").read()
+    elf = ELFFile(BytesIO(file_data))
+    sec = elf.get_section_by_name(".text")
+    if sec is None:
+        raise RuntimeError("missing .text")
+    text_addr = int(sec["sh_addr"])
+    raw = sec.data()
     code = bytes(b ^ 0x4B for b in raw)
+    segments = []
+    for seg in elf.iter_segments():
+        if seg["p_type"] == "PT_LOAD":
+            segments.append((int(seg["p_vaddr"]), int(seg["p_filesz"]), int(seg["p_offset"])))
     def read_va(addr, size=16):
-        for seg in elf.iter_segments():
-            if seg["p_type"] == "PT_LOAD":
-                va = int(seg["p_vaddr"]); filesz = int(seg["p_filesz"]); off = int(seg["p_offset"])
-                if va <= addr and addr + size <= va + filesz:
-                    f.seek(off + addr - va)
-                    return f.read(size)
+        for va, filesz, off in segments:
+            if va <= addr and addr + size <= va + filesz:
+                start = off + addr - va
+                return file_data[start:start+size]
         return None
     arm = Cs(CS_ARCH_ARM, CS_MODE_ARM | CS_MODE_LITTLE_ENDIAN)
     thumb = Cs(CS_ARCH_ARM, CS_MODE_THUMB | CS_MODE_LITTLE_ENDIAN)
