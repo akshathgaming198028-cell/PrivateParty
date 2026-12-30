@@ -1,0 +1,38 @@
+name: Inspect 1.39 Key metadata literals and export
+on:
+  push:
+    branches:
+      - feature/legendary-139-aux-tcp
+    paths:
+      - ".github/workflows/inspect-139-key-literals.yml"
+      - "tools/inspect_139_key_metadata.py"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Download exact 1.39 metadata and IL2CPP export
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir -p input build
+          gh release download Research --pattern "global-metadata.dat" --pattern "il2cpp.Studio.Export.1.39.zip" --dir input --repo "$GH_REPO"
+          sha256sum input/global-metadata.dat input/il2cpp.Studio.Export.1.39.zip > build/input-sha256.txt
+          python3 tools/inspect_139_key_metadata.py input/global-metadata.dat input/il2cpp.Studio.Export.1.39.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 139-key-metadata-literals
+          path: |
+            build/input-sha256.txt
+            build/key-string-literals.txt
+            build/export-archive-inventory.txt
+          if-no-files-found: error
+          retention-days: 30
