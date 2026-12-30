@@ -664,3 +664,8 @@ Caveat: the HAR did not capture PlatformRegister, so the path itself is still a 
 ## V13 handoff — MajorLogin JWT schema matched to target APK
 
 Compared captured field-8 JWT claim keys/types. The observed set includes head_pic and client_version, but no open_id (open_id remains in local account and OAuth grant/inspect JSON). Added head_pic to the local token and aligned client_version from 1.39.5 to the actual rebuilt APK's 1.39.0. Smoke test CI #497 passed. This is structural alignment only; client signature/claim acceptance is still unproven until device trace.
+
+
+## V14 handoff — complete OAuth response schemas restored
+
+A field-name/type-only inspection of the captured OAuth response fixtures showed extra fields beyond the shorter Claude checklist. Grant now returns the full captured shape: code, uid, open_id, access_token, refresh_token, expiry_time, refresh_expiry_time, expires_in, token_type, main_active_platform, platform, create_time, scope. Inspect returns expiry_time, uid, open_id, main_active_platform, app_id, platform, create_time, scope, login_type, login_platform. Local store already has these fields; only the response projections needed restoring. Tests now assert exact sets. Never output captured token values.
