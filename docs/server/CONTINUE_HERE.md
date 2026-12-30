@@ -18,7 +18,7 @@ Restore original Barbosa Free Fire 1.39 as a standalone offline game: first-inst
 
 ## Current status — 2026-12-30
 
-- Latest branch HEAD checked: `d18f0d27d472d0f25113ed7652ef3329762b78d4` on `feature/legendary-139-aux-tcp`. Always recheck before work; commits are still moving.
+- Latest branch HEAD checked at the 2026-12-30 V4 checkpoint: `4c7efb665745a7d413f567e7d2ef333274a817dc` on `feature/legendary-139-aux-tcp`. Always recheck before work; commits are still moving.
 - Latest signed APK candidate remains artifact `18179643312` from workflow `52603572396`, built from commit `6575f7690769fe6fa8e7841c7074b9abbb8b8c58`. SHA-256: `71ca63b2f9f7d0751551be4071572f18c3c90f11ee9a7f2cde994dd01777ca14`. It is a diagnostic candidate, not a feature-complete install.
 - Protocol regression workflow `52608166313` passed on commit `95e7b15d8695f9a04e663ee72dc0becf7b904031`. A newer metadata/spawn inspection workflow `52608166179` was still running at the last check; the current branch head is newer than both, so recheck its latest checks.
 - No candidate has been validated on a physical device. No guest login, chosen nickname persistence, billboard display, mode visibility, local character spawn, gacha spin, cosmetics, matchmaking or full gameplay is device-confirmed.
@@ -565,3 +565,10 @@ The exact serializer/deserializer entry points are now added to the native disas
 - The exact PlayerJoin class and nested types are identified; the three-Int32 `My_x_u0081o` subrecord is confirmed in native serialization order. The larger nested `x_ya_u0080F` and `NaLeUvx` records still need ordered wire-field extraction and virtual-slot resolution.
 - Latest protocol regression workflow at the prior checkpoint: `52657475339`, run 439, passed on `bb5fa157f117833fffa9f55a1991f0cd0d70a1a6`. The ledger update itself is a newer commit; always recheck HEAD and checks.
 - Immediate next task: resolve `UDPClientMessageBase` virtual serializer slots and extract the complete ordered PlayerJoin field schema. Then trace the production custom RUDP registration/handler separately from the RobotClient stress-test path. Do not fabricate cmd=101 or Unity ObjectSpawn/Owner frames.
+
+
+## V4 product-direction checkpoint — 2026-12-30
+
+The user's explicit direction is to restore a complete playable 1.39 offline experience by reusing/converting Smokey 2022's proven logic where compatible, not to port a broken shell or rebuild everything from scratch. Keep the 1.39 visual identity and unique Zombie PvE / Death Uprising mode. Recovered Smokey Go match-server maps already identify BR/CS/training bot systems and match-result/rank settlement; adapt those behaviors through verified 1.39 schemas rather than copying 1.70 packets/binaries. Priority: guest account + persistent profile; 1.39 local-player waiting-island spawn/camera; BR bots and full results; CS rounds/bots; profile progression/rewards/skins/gacha/incubator; then Zombie PvE and optional training. PC kit is development validation only; final runtime is standalone offline. See the latest matching section in `LOCAL_MATCH_PROGRESS.md` for details and caveats.
+
+At V4 checkpoint, branch HEAD before these handoff updates was `4c7efb665745a7d413f567e7d2ef333274a817dc`; protocol workflow #441 passed. The new product-direction ledger update follows in the next commit. Recheck HEAD/checks before coding.
