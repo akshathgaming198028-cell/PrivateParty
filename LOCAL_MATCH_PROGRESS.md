@@ -648,3 +648,35 @@ Latest branch HEAD before this docs checkpoint: 40e07a190ddc4ca073aa9a22fbec1395
 - Commit `ce3efadaf6a11f76122cf8891cfacca92bd66848` adds `PlayerSetup`, `ArenaPlayerManager`, `ArenaNPCPlayer`, `EPPlayerInfo`, and UMA type layouts to the selected type extractor.
 - At this checkpoint, analysis run #38 (ID `52773276371`), spawn run #169 (ID `52773276350`), and spawn run #170 (ID `52773303030`) are in progress/queued against those commits. Check status and inspect artifacts before launching another duplicate.
 - No APK build, game patch, PlayerPrefs edit, or device-model spoof has been performed.
+
+
+## 2026-12-30 continuation checkpoint — spawn chain and generic UMA resolution
+
+### Completed spawn analyses
+
+- Run #169 (ID `52773276350`, artifact `18249364238`, SHA-256 `dde0e404bc213edeb72aaf70c728bc487f7fd052edf12fdbe25c9b63172eba24`) completed. It added disassembly for `ArenaPlayerManager.Start`, `OnUmaDCReady`, `ArenaNPCPlayer.UpdateTopPlayerAvatar`, and `RerenderAfterUMAChanged`.
+- Run #170 (ID `52773303030`, artifact `18250662903`, SHA-256 `c66e7fb9ddcf911c29a7cc3e4a55b9c4773b082f8da5aedad0660b26530cd8e9`) completed and extracted the missing PlayerSetup/UMA layouts.
+- Run #171 (ID `52774621608`, artifact `18251201311`, SHA-256 `be150c3fb5b4b653d001acc1c35ddd79be8b73cf04d47cd06016d520a1438dde`) completed. Generic MethodInfo resolution confirms `PlayerSetup.UMAFinished` uses `GameObject.GetComponent<UMADynamicAvatar>()` and `GameObject.AddComponent<CharacterController>()`. The generic call body address alone is shared by many types; use the MethodInfo resolution, not the first generic-method label from metadata.
+
+### Exact type and event details
+
+- `PlayerSetup` (TypeDefIndex 9269): `animController` field `0x1C`, `thisUMA` GameObject field `0x20`, command hash `0x00`, RPC hash `0x04`.
+- `PlayerSetup.RpcCreateChar` creates a GameObject and stores it in `thisUMA` at `[this+0x20]`. It adds a dynamic UMA avatar component, calls `UMAAvatarBase.Initialize`, assigns `animController`, creates `UMADynamicCharacterAvatarRecipe`, loads the supplied saved-player recipe, and registers the `UMAFinished` callback on UMA data. The shared generic AddComponent/GetComponent instantiations in this method are not yet fully resolved; run #172 expands the scan past the first 0x100 bytes.
+- `PlayerSetup.UMAFinished` first checks `thisUMA != null`; it then gets the `UMADynamicAvatar`, adds a `CharacterController`, sets radius/height/center from UMA data, enables the relevant behaviour, and instantiates/parents the visual resource. If `thisUMA` is null or the UMA completion event never fires, this callback exits or never runs.
+- `UMAData.CharacterCreated` event is at instance offset `0x44`; UMA data also has `umaRoot` at `0x50`, `umaRecipe` at `0x54`, and renderer at `0x0C`.
+- `UMAContext.Instance` is static offset `0x00`; its `dynamicCharacterSystem` field is `0x0C`, race library `0x10`, slot library `0x14`, overlay library `0x18`. Metadata contains explicit UMA failure strings for missing UMAData, missing generator/recipe/race, empty recipe slots, absent DynamicCharacterSystem, and missing race data. These are candidate failure signatures, not evidence that any one occurred at runtime.
+- `ArenaPlayerManager` has `m_Created` at `0x0C` and `m_SpawnPoints` at `0x10`. `Start` resets the guard and registers `OnUmaDCReady` with `BaseGame.GameEventDispatcher` for event ID `0x250`. `OnUmaDCReady` returns if already created; otherwise sets `m_Created = true` and branches directly to `CreatePlayers`. This creates arena NPCs from `EPPlayerInfo`, not the local network player's PlayerSetup avatar.
+- `EPPlayerInfo` fields: userID `0x08`, playerID `0x10`, playerName `0x14`, badgeCount `0x18`, isAI `0x1C`, avatarData `0x20`.
+- `PlayerRoundSpawnPoints` stores RoundId `0x0C`, TeamIndex `0x10`, RoundSpawnPoints list `0x14`, and spawn-type enum `0x18` (PVE/CS/None). `PlayerSpawnPoint` itself has no fields and only an 8-byte trivial constructor; absence of that constructor in an earlier Frida trace is weak evidence and must not be treated as proof that no spawn point exists.
+- `WaitingResponseHandler` only tracks pending string IDs; its constructor/Init firing is not proof that a network player GameObject was spawned.
+
+### Next diagnostic gates
+
+1. Confirm owner resolution and `NetworkIdentity.SetLocalPlayer` actually lead to `PlayerSetup.OnStartLocalPlayer`.
+2. Record the saved-player string length and network ID passed from `OnStartLocalPlayer` into `CallCmdCreateChar`.
+3. Confirm client command reaches server, server invokes `CallRpcCreateChar`, and client enters `RpcCreateChar`.
+4. Confirm `thisUMA` is assigned, UMAData exists, and `OnCharacterCreated` fires into `UMAFinished`.
+5. If UMA completion fires but the model remains invisible, compare `PlayerNetwork.InitProperties`, avatar property sync, and visibility/camera state.
+
+- Run #172 (ID `52775486577`) extends generic MethodInfo and type-info scanning across the full target-method bodies; it is still in progress at this checkpoint. Run #40 (ID `52775486590`) is the parallel graphics-analysis run. Do not launch another duplicate until they report.
+- No APK build, game patch, PlayerPrefs edit, or device-model spoof has been performed.
