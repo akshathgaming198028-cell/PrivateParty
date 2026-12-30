@@ -758,3 +758,36 @@ Run #42 artifact metadata confirms exact boundaries:
 - `MatchingDevSpecWhitelistData` getter is simply `ldr r0, [r0, #0x0C]`; the manager's chosen row is held at instance offset `0x0C`.
 - Run #42's C# metadata confirms the whitelist schema fields: device name, OS, CPU, GPU, RAM range, quality, graphics level, UI visibility, default high-FPS enablement, RT shadow and HD graphics. Actual row data still needs to be recovered.
 - Run #44 (ID `52778899594`) was still at metadata generation on the last poll. No result artifact yet.
+
+
+## V8 graphics investigation checkpoint — run #44 (2026-12-30)
+
+### Verified ROG flag writer
+
+- Research-only commit: `c7506e7aa36f27c9415655b279cd80203ec426fe` — “Trace 1.39 ROG flag writer and whitelist matching methods”.
+- Workflow run #44, ID `52778899594`, completed SUCCESS. All 15 job steps completed, including full method analysis and artifact upload.
+- Artifact: `139-feature-method-decompilation`, ID `18253196056`, GitHub digest SHA-256 `2e8231c3ef404573e1ad9ff439d86d332bdebae57a108692f7e05631a5d54112`. Downloaded locally as `/mnt/data/139-feature-method-decompilation-run44.zip` for inspection.
+- The full raw ARM disassembly of `COWGameEntry.Awake` proves the earlier candidate store's base register. At `0x01E3D748–0x01E3D784`, the code resolves `GameFacade__TypeInfo`, dereferences its Il2CppClass and loads its static-fields pointer at `+0x50`; at `0x01E3D790`, it executes `strb r2, [r0, #0x78]` with `r2=1`. Therefore `GameFacade.IsROGPhone` at static offset `0x78` is explicitly set true on this branch. This closes the prior “unknown writer” question.
+- The branch condition is the return from `0x1C611A0` at `0x01E3D730`; it is checked against 1 before the store. The ASUS_Z01QD literal is referenced in this same method. The comparison helper's exact semantics should still be confirmed before claiming every detail of the match predicate.
+- The same branch writes byte 1 to another static field at offset `0x79` (instruction `0x01E3D7A0`) after resolving a second type-info object. Its declaring class/field identity still needs resolving.
+- Immediately afterward, the method calls `GameSettingData.IsHighFramerate` at `0x0126F0AC`, then calls `GameFacade.SetFrameRate` at `0x015FA1AC`. The literal arguments in this path are 30 when the getter returns 1 and 60 otherwise. Do not infer this means the ROG branch enables 60 FPS: runtime semantics and surrounding setting state still need confirmation.
+
+### Whitelist loader/parser evidence
+
+- `DevSpecWhitelistData.ParseData` raw ARM instructions at `0x01E4B7C8–0x01E4BB48` populate the row object. Confirmed offsets include device name 0x0C, OS 0x10, CPU 0x14, GPU 0x18, RAM range 0x1C, quality 0x20, graphics level 0x24, UI visibility 0x28, default high-FPS enablement 0x29, RT shadow 0x2A and HD graphics 0x2B.
+- `DevSpecWhitelistDataManager.OnInit` (`0x01E4C160–0x01E4C600`) loads a resource-backed config list, builds runtime device information, iterates candidate rows and runs matching/sort-priority logic. The selected row is exposed by `MatchingDevSpecWhitelistData`, whose getter reads manager instance offset `0x0C`.
+- `SetupSortPriority` (`0x01E4BD18–0x01E4BE38`) calculates a priority score and calls `SetupSortPriorityForItems` (`0x01E4BE38–0x01E4C09C`) to test row constraints. Ghidra's C-like decompilation for parts of these methods is unreliable, but the raw ARM disassembly is present in the run #44 artifact and is the evidence source.
+- Actual whitelist rows are still not in the artifact. Need identify the resource ID/file and extract the shipped table before asserting Pad 6's match, graphics tier, or 90-FPS eligibility.
+
+### Related spawn scan and exact current status
+
+- Spawn workflow run #179, ID `52778899766`, completed SUCCESS. Artifact `139-spawn-method-addresses`, ID `18252032831`, size 6,774,379 bytes, digest SHA-256 `069e8ea0da1aafa400145590135be6a70981763e7346fbca8109ef992f4d6232`. It contains method report, raw disassembly, stack map, type layouts and metadata. It is an address/type-inspection artifact, not a new device runtime trace.
+- Branch at last verification: `feature/legendary-139-aux-tcp`, HEAD `214b76341a5719f085ffa7424e04803d8b0442c2`.
+- No APK build, game patch, device spoof, PlayerPrefs edit or device setting change was performed.
+
+### Exact next action
+
+1. Resolve the resource ID used by `DevSpecWhitelistDataManager.OnInit` and locate its actual 1.39 payload in the existing Research/release asset or packaged resource archive.
+2. Extract the whitelist rows and evaluate the Pad 6's real device/build identifiers against the matching constraints. Keep the UI-visible flag separate from the default-high-FPS flag.
+3. Resolve the second static field at offset 0x79 and the comparison helper at 0x1C611A0; then inspect `GameSettingData.IsHighFramerate`/frame-rate selection semantics.
+4. Only after those results, decide whether the stock client can expose a supported 60-FPS setting. Stable 60 FPS remains the goal; 90 FPS is not assumed.
