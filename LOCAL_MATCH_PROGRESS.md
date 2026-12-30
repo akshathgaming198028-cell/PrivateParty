@@ -449,3 +449,33 @@ Analysis run #23 succeeded:
 - Run #25: ID `52765799945`, source commit `16dfb140dc40c0bd6a1cd0c96e2b4627357509a4`, in progress at checkpoint time; includes the static-constructor target in Capstone disassembly. Use this run's artifact for exact instructions.
 
 No native patch, device spoof, PlayerPrefs modification, or graphics APK build has been applied. Next step is inspect GameFacade static-constructor logic, confirm whether ASUS_I001D triggers IsROGPhone, and then recover/check the DevSpec whitelist row needed to expose the High FPS UI.
+
+
+## High FPS / ROG detection checkpoint — 2026-12-30 (run #25 reviewed)
+
+- Current investigation branch: `feature/legendary-139-aux-tcp`.
+- Branch HEAD before this documentation checkpoint: `0c0833cc56201851f397bd420c05744319881dbe` (two docs-only checkpoint commits after the analysis source commit).
+- Analysis run #25: ID `52765799945`, source commit `16dfb140dc40c0bd6a1cd0c96e2b4627357509a4`, conclusion SUCCESS.
+- Artifact: `139-feature-method-decompilation`, artifact ID `18247597766`, SHA-256 `d61bb60caadf01aa22fc95b1eb432404d498a1636071b9a08dfc339e952ee817`.
+- Artifact was downloaded and inspected. It contains `139-login-graphics-disassembly.txt`, `types.cs`, and `metadata.json`; no raw APK or native ELF is in this artifact.
+
+### New exact findings
+- `GameFacade__cctor` at RVA `0x015FACF4` was disassembled from run #25. It initializes GameFacade static state, but the complete function contains no store to `IsROGPhone` at field offset `0x78`. Therefore the static constructor does **not** establish the ROG flag in this build; the previous plan to infer model matching from this constructor is disproven.
+- `GameFacade.SetFrameRate(60)` at `0x015FA1AC` reads `GameFacade.IsROGPhone` at static field offset `0x78`: false applies 60; true upgrades to 90; then calls Unity `Application.set_targetFrameRate` at `0x01F487FC`.
+- `GameSettingData.SetHighFPSSetting` at `0x01270D98`: enum On=0 selects 60 (then possibly 90 through IsROGPhone); Off=1 selects 30.
+- `GameFacade.IsROGPhone` is a static bool field at offset `0x78` in TypeDefIndex 3473. Its writer/initializer is still unidentified.
+- Metadata contains the string literal `ASUS_Z01QD` at virtual address `0x02E14C10`; no `ASUS_I001D` literal was found in the run #25 metadata. This is evidence that the binary knows the ASUS_Z01QD model string, but **not** proof that it controls `IsROGPhone` or that the 2019 ROG Phone II model will qualify.
+- `DevSpecWhitelistData.SetupSortPriority` at `0x01E4BD18` rejects a row when its final priority is zero. An empty device-model field is not a universal wildcard: the empty-name fallback still requires a positive final score after optional CPU/GPU/RAM constraints.
+
+### High FPS state, kept separate
+- High FPS row visibility is controlled by the matching whitelist row's `bShowHighFramerateUI` at offset `0x28`; a missing PlayerPrefs key does not hide the row.
+- When HighFPS preference exists, actual enabled state requires Quality enum 3 (Ultra) and HighFPS enum On=0. If the preference is absent, the matched row's `bEnableHighFramerateDefault` at offset `0x29` supplies the default.
+- The Pad 6 observation remains: Ultra selected, High FPS row absent. The exact matched whitelist row and live preference state are not recovered, so no Pad 6 runtime return values are claimed.
+
+### Exact next work
+1. Locate all code references to the `ASUS_Z01QD` string literal and identify the method that writes `GameFacade.IsROGPhone`; do not assume the static constructor does it.
+2. Recover the `CONFIG_DEVICE_SPEC_WHITELIST` CSV/config resource and inspect actual candidate rows, especially Pad 6 and ASUS models. The row schema and matching logic are known, but no row has yet been recovered.
+3. Trace whether the 2019 ROG Phone II profile can make the ROG flag true; do not recommend spoofing until both the flag-setting code and whitelist row are confirmed.
+4. Keep the eventual visibility fix separate from actual FPS activation. Do not patch, spoof, change PlayerPrefs, or build an APK without explicit user approval.
+
+No source/game code was changed, no native patch was applied, and no APK build was started in this checkpoint. The only pending repository changes are these Markdown progress updates.
