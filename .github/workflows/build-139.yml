@@ -2,7 +2,7 @@ name: Build 1.39 offline (Barbosa + local server + config)
 
 on:
   push:
-    branches: [claude-139-plan]
+    branches: [claude-139-plan, feature/legendary-139-aux-tcp]
     paths:
       - ".github/workflows/build-139.yml"
       - "docs/server/**"
@@ -98,7 +98,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -e
-          gh release view build139 -R "${{ github.repository }}" >/dev/null 2>&1 || gh release create build139 -R "${{ github.repository }}" --title "1.39 offline build" --notes "Barbosa 1.39 + local server + config" --target claude-139-plan
+          gh release view build139 -R "${{ github.repository }}" >/dev/null 2>&1 || gh release create build139 -R "${{ github.repository }}" --title "1.39 offline build" --notes "Barbosa 1.39 + local server + config" --target "$GITHUB_SHA"
           gh release upload build139 Barbosa139-srv.apk --clobber -R "${{ github.repository }}"
           echo "https://github.com/${{ github.repository }}/releases/download/build139/Barbosa139-srv.apk"
 
@@ -122,4 +122,4 @@ jobs:
           git config user.email "dump-bot@users.noreply.github.com"
           git add docs/build-logs/build139-status.txt
           git commit -m "build139 status for run ${GITHUB_RUN_ID}" || echo "nothing to commit"
-          git push origin HEAD:claude-139-plan
+          git push origin "HEAD:${GITHUB_REF_NAME}"
