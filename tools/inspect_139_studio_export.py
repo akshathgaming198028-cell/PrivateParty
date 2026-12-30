@@ -32,6 +32,11 @@ wanted=("_artifacts/metadata/metadata-report.json",
         "_artifacts/metadata/sections/stringLiteral.bin",
         "_artifacts/metadata/sections/stringLiteralData.bin",
         "_artifacts/metadata/sections/methods.bin",
+        "_artifacts/metadata/sections/string.bin",
+        "_artifacts/metadata/sections/typeDefinitions.bin",
+        "_artifacts/metadata/sections/fields.bin",
+        "_artifacts/metadata/sections/fieldDefaultValues.bin",
+        "_artifacts/metadata/sections/fieldAndParameterDefaultValueData.bin",
         "_artifacts/strings/strings.json")
 for info in z.infolist():
     norm=info.filename.replace("\\\\","/")
