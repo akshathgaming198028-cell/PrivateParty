@@ -29,6 +29,8 @@ TARGET_NAMES = (
     "UIToggle_set_value",
     "UIToggle_Set",
     "UIToggle_OnClick",
+    "UIToggle_Start",
+    "UIToggle_OnEnable",
 )
 
 def sign_extend_24(value):
