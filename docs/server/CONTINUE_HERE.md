@@ -525,3 +525,8 @@ The disassembler and type-layout extractor now include these five methods and th
 ## 1.39 RUDP registration/send path added to trace — 2026-12-30
 
 The 1.39 metadata also exposes `RobotClient_GameBase.Send(UInt32, UDPClientMessageBase, Byte)` at `0x02401E60`, plus `Start` (`0x02401354`), `OnConnected` and `OnDisconnected`. The disassembler now includes the GameBase constructor/start/send/lifecycle methods, where the cmd-to-handler registrations are expected to be initialized. Frida now logs outgoing RUDP command numbers and flags, and connection lifecycle events, in addition to the five receive handlers. This should let us verify the exact cmd=101 -> `OnMsgPlayerJoin` mapping and observe whether the local server's response causes the client to construct/own the local identity.
+
+
+## Go pclntab extraction CI verified for both Smokey ABIs — 2026-12-30
+
+The CI artifact `18200517903` confirms the new standard-library parser works on both embedded match-server libraries: ARM64 recovered 17,129 Go function entries; ARMv7 recovered 17,258. Both expose 105 source-file paths, including the full `libmadoka/match-server` tree. The report includes function address ranges, names, source files and line numbers, so the bot/CS/training/result routines can be selected reproducibly without the ELF symbol table. The extracted binaries are retained only inside the research artifact; no native 1.70 code has been inserted into the 1.39 APK.
