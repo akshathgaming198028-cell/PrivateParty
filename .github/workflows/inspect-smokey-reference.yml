@@ -9,6 +9,7 @@ on:
       - "tools/inspect_smokey_reference.py"
       - "tools/extract_reference_source.py"
       - "tools/inspect_smokey_matchserver.py"
+      - "tools/go_pclntab_dump.go"
 
 permissions:
   contents: read
@@ -26,13 +27,6 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: 'stable'
-      - name: Build GoReSym for stripped Go symbol recovery
-        run: |
-          set -euo pipefail
-          git clone --depth 1 https://github.com/mandiant/GoReSym.git /tmp/GoReSym
-          (cd /tmp/GoReSym && go build -o "$HOME/go/bin/GoReSym" .)
-          echo "$HOME/go/bin" >> "$GITHUB_PATH"
-          "$HOME/go/bin/GoReSym" -about
       - name: Download Smokey 2022 reference APKs
         env:
           GH_TOKEN: ${{ github.token }}
