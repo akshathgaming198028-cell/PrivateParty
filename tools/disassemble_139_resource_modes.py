@@ -37,6 +37,7 @@ METHODS = [
     ("Key.get_Keys_thunk", 0x021F2330, 0x021F23C0),
     ("Key..cctor", 0x021F2B50, 0x021F2C64),
     ("Key.get_Keys_shared_impl_target", 0x01D16D7C, 0x01D17100),
+    ("Key.shared_tailcall_target", 0x021E8718, 0x021E87D0),
     ("KeyHelper_EncodingGetBytes", 0x02618BE4, 0x02618C74),
     ("KeyHelper_EncodingToString", 0x02618C74, 0x02618D20),
     ("ResEncryption.Encryption", 0x01AA5368, 0x01AA598C),
