@@ -214,12 +214,27 @@ def main(lib_path, metadata_path, output_path, xor_key=0x4B):
             dest = operand.imm & ~1
             if dest in target_by_addr:
                 xrefs[target_by_addr[dest]].append((ins.address, ins.mnemonic, ins.op_str))
-    lines.append("## Direct ARM-state call references")
+    lines.append("## Direct ARM-state call references with caller context")
+    method_starts = sorted({item[0] for item in in_text})
+    method_by_start = {item[0]: item for item in in_text}
     for name, address in targets.items():
         refs = xrefs.get(name, [])
         lines.append(f"### {name} @ 0x{address:08X}: {len(refs)} direct call(s)")
-        for source, mnemonic, operand in refs[:100]:
-            lines.append(f"- 0x{source:08X}: {mnemonic} {operand}")
+        for source, mnemonic, operand in refs[:150]:
+            caller_index = bisect.bisect_right(method_starts, source) - 1
+            caller_start = method_starts[caller_index] if caller_index >= 0 else text_addr
+            caller = method_by_start.get(caller_start, (caller_start, "unknown", ""))
+            context_start = max(text_addr, source - 32)
+            context_offset = context_start - text_addr
+            context_bytes = code[context_offset:context_offset + (source - context_start) + 4]
+            context_ins = list(arm.disasm(context_bytes, context_start))
+            context = " | ".join(
+                f"{ins.mnemonic} {ins.op_str}".strip() for ins in context_ins[-9:]
+            )
+            lines.append(
+                f"- 0x{source:08X}: caller={caller[1]} @ 0x{caller_start:08X} "
+                f"({caller[2]}) :: {context}"
+            )
     with open(output_path, "w", encoding="utf-8") as stream:
         stream.write("\n".join(lines) + "\n")
     print(f"Disassembled {len(targets)} targets; indexed {len(in_text)} method entries")
