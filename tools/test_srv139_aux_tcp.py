@@ -190,7 +190,7 @@ class AuxiliaryTcpTests(unittest.TestCase):
                     "/MajorRegister", method="POST", body=register_body,
                     headers={"Content-Type": "application/octet-stream"})
                 self.assertEqual(registered.status, 200)
-                self.assertEqual(registered.wfile.getvalue(), b"\\x08\\x01")
+                self.assertEqual(registered.wfile.getvalue(), b"\x08\x01")
 
                 second_login = self._invoke_http(
                     "/MajorLogin", method="POST", body=bytes(762),
