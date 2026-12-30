@@ -36,10 +36,11 @@ class GuestAccountStore:
         with _LOCK:
             data = self._read()
             account = data.get("account")
-            if not self._valid_account(account):
+            account_is_valid = self._valid_account(account)
+            if not account_is_valid or int(account.get("expiry_time", 0)) <= current:
                 account = {
-                    "uid": secrets.randbelow(800000000) + 100000000,
-                    "open_id": secrets.token_hex(16),
+                    "uid": account["uid"] if account_is_valid else secrets.randbelow(800000000) + 100000000,
+                    "open_id": account["open_id"] if account_is_valid else secrets.token_hex(16),
                     "access_token": secrets.token_hex(32),
                     "refresh_token": secrets.token_hex(32),
                     "session_secret": secrets.token_hex(32),
@@ -96,7 +97,8 @@ class GuestAccountStore:
         with _LOCK:
             data = self._read()
             account = data.get("account")
-            if not self._valid_account(account):
+            if (not self._valid_account(account)
+                    or int(account.get("expiry_time", 0)) <= int(time.time())):
                 return None
             profile = data.get("profile") if isinstance(data.get("profile"), dict) else {}
             nickname = data.get("nickname", profile.get("nickname", ""))
