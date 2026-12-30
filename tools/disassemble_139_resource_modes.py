@@ -55,11 +55,11 @@ def main(path, out):
             lines.append("OUTSIDE .text")
             continue
         chunk = code[start-text_addr:min(end-text_addr,len(code))]
-        lines.append(f"bytes={len(chunk)} first64={chunk[:64].hex()}")
+        lines.append(f"bytes={len(chunk)} first64={chunk[:64].hex()} tail64={chunk[-64:].hex()}")
         arm_ins=list(arm.disasm(chunk,start))
         lines.append(f"-- ARM: {len(arm_ins)} decoded instruction/data item(s) across full method --")
         for x in arm_ins:
-            lines.append(f"0x{x.address:08X}: {x.mnemonic:8} {x.op_str}")
+            lines.append(f"0x{x.address:08X}: {x.bytes.hex():8} {x.mnemonic:8} {x.op_str}")
         thumb_ins=list(thumb.disasm(chunk[:min(len(chunk),0x80)],start))
         lines.append(f"-- THUMB: {len(thumb_ins)} decoded item(s) in first 0x80 bytes (control comparison) --")
         for x in thumb_ins[:32]:
