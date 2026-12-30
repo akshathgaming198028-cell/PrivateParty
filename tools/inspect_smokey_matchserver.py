@@ -52,14 +52,25 @@ def inspect_apk(apk: Path, workdir: Path) -> list[dict]:
             # stripped binaries where the ELF symbol table has been removed.
             goresym_report = {"available": False}
             try:
-                gr = subprocess.run(
-                    ["GoReSym", "-p", "-t", "-strings", str(binary)],
-                    capture_output=True, text=True, timeout=300,
-                )
+                attempts = []
+                gr = None
+                for extra in ([], ["-v", "go1.27.0"]):
+                    gr = subprocess.run(
+                        ["GoReSym", *extra, "-p", "-t", "-strings", str(binary)],
+                        capture_output=True, text=True, timeout=300,
+                    )
+                    attempts.append({
+                        "args": extra,
+                        "returncode": gr.returncode,
+                        "stdout": gr.stdout[:20_000],
+                        "stderr": gr.stderr[:20_000],
+                    })
+                    if gr.returncode == 0:
+                        break
                 goresym_report = {
                     "available": True,
                     "returncode": gr.returncode,
-                    "stderr": gr.stderr[:20_000],
+                    "attempts": attempts,
                 }
                 if gr.returncode == 0:
                     parsed = json.loads(gr.stdout)
