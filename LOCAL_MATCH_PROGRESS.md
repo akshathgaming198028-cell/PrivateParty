@@ -982,3 +982,9 @@ No install or on-device test is needed yet. No APK patch, device spoof, PlayerPr
 ### Continuity note
 
 - The earlier V8 notes about the ROG flag writer, parser offsets, and whitelist row layout remain valid. This V9 section supersedes only the former plan to recover the DES key and decrypt the protected config payload.
+
+
+### V9.1 workflow status correction — 2026-12-30
+
+- The separate `Extract 1.39 captured config bundle TextAssets` run #1, ID `52793281712`, has now **FAILED**. No extracted artifact was available or inspected. Do not rerun it; it is outside the safe graphics-gate path.
+- Feature-analysis runs #48 (`52793267934`) and #49 (`52793276841`) are both active in the Il2CppInspector build step; spawn/waiting-room run #183 (`52793276973`) is also active. Poll existing runs; do not start duplicates.
