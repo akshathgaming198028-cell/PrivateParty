@@ -30,7 +30,8 @@ def main():
         claims_part = login["session_token"].split(".")[1]
         claims = json.loads(base64.urlsafe_b64decode(claims_part + "=" * (-len(claims_part) % 4)))
         assert claims["uid"] == grant["uid"] and claims["nickname"] == ""
-        print("MAJORLOGIN: uid=%d needs_nickname=%s; local HS256 session JWT generated" % (
+        assert claims["client_version"] == "1.39.0" and "head_pic" in claims
+        print("MAJORLOGIN: uid=%d needs_nickname=%s; 1.39.0 HS256 session JWT generated" % (
             login["uid"], login["needs_nickname"]))
 
         store.save_profile(nickname="OfflineGuest", purchases={"coins": 250, "owned_items": [101]})
