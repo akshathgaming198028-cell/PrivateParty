@@ -1416,6 +1416,7 @@ class H(http.server.BaseHTTPRequestHandler):
                 return
             try:
                 body = rewrite_protobuf_varint_field(body, 1, account['uid'])
+                body = rewrite_protobuf_string_field(body, 8, account['session_token'])
                 body = rewrite_major_login_server_url(body)
             except Exception as exc:
                 log('HTTP MajorLogin account rewrite failed (%s)' % type(exc).__name__)
