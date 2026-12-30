@@ -92,3 +92,8 @@ This is the first release gate, ahead of waiting-island and bot-match work. A ca
 Training is not a 1.39 target mode and must not appear as a required feature or acceptance gate. Smokey's training code is reference-only and is not a reason to add a training menu entry to this restoration.
 
 The local OAuth implementation now generates a durable per-install UID, Open ID, access token, refresh token and local session secret; validates the form-encoded grant shape and stored-token inspect shape; and no longer replays captured OAuth credentials. MajorLogin/GetLoginData rewrite local identity/session and nickname fields. HTTP-level CI covers grant, inspect, invalid-token rejection, MajorLogin, first-install blank nickname, nested UID and saved-name reload. This is PC/code-level evidence only: the actual first-install request order and acceptance of the locally signed MajorLogin session JWT still require device validation. The current mode router recognizes verified metadata for Classic BR, Clash Squad and Zombie PvE; Ranked's exact 1.39 request/notification tuple must be established before it is claimed as routed.
+
+
+### Captured 1.39 mode list evidence — 2026-12-30
+
+Two captured GameOpeningInfoRes notifications repeat the same three mode-name entries: ID 1 `MODO CLASSICO`, ID 15 `Contra Squad`, and ID 101 `Revolta Mortal`. These align with the verified Classic BR, Clash Squad and Zombie PvE metadata routes. The protobuf property-tag mapping remains a candidate pending the 1.39 ValueMember/runtime probe, but this is the strongest current evidence for the original 1.39 visible mode list. No separate Training or Ranked menu row appears in the captured list. Training is excluded; a separate Ranked entry remains unverified and must not be invented.
