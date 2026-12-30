@@ -37,7 +37,20 @@ jobs:
           G=$(find "$RUNNER_TEMP/gh" -maxdepth 1 -type d -name "ghidra_*" | head -1)
           echo "GHIDRA_INSTALL_DIR=$G" >> "$GITHUB_ENV"
           pip install --quiet "$G/Ghidra/Features/PyGhidra/pypkg" pyelftools
-      - name: Download exact 1.39 native library
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            9.0.x
+      - name: Build Il2CppInspector
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --recurse-submodules --shallow-submodules https://github.com/djkaty/Il2CppInspector.git "$RUNNER_TEMP/il2i"
+          CSPROJ=$(find "$RUNNER_TEMP/il2i" -name '*.csproj' | grep -i 'cli' | head -1)
+          dotnet publish "$CSPROJ" -c Release -r linux-x64 --self-contained false -o "$RUNNER_TEMP/iinsp"
+          curl -fL -o "$RUNNER_TEMP/plugins.zip" https://github.com/djkaty/Il2CppInspectorPlugins/releases/latest/download/plugins.zip
+          unzip -q -o "$RUNNER_TEMP/plugins.zip" -d "$RUNNER_TEMP/iinsp"
+      - name: Download exact 1.39 native library and metadata
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -45,7 +58,20 @@ jobs:
           set -euo pipefail
           mkdir -p input build
           gh release download Research --pattern "libil2cpp.v7a.so" --dir input --repo "$GH_REPO"
-          ls -lh input/libil2cpp.v7a.so
+          gh release download Research --pattern "global-metadata.dat" --dir input --repo "$GH_REPO"
+          ls -lh input
+      - name: Generate Il2CppInspector type and method metadata
+        env:
+          DOTNET_ROLL_FORWARD: Major
+        run: |
+          set -euo pipefail
+          CLI="$RUNNER_TEMP/iinsp/Il2CppInspector"
+          chmod +x "$CLI"
+          "$CLI" -i input/libil2cpp.v7a.so -m input/global-metadata.dat \
+            -c build/types.cs -o build/metadata.json -p build/il2cpp.py -d build/dll \
+            > build/inspector.log 2>&1
+          test -s build/types.cs
+          test -s build/metadata.json
       - name: Decompile registration inventory and gacha paths
         run: |
           set -euo pipefail
