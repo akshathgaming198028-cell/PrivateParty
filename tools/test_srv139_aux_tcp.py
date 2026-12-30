@@ -77,7 +77,8 @@ class AuxiliaryTcpTests(unittest.TestCase):
                 grant = json.loads(granted.wfile.getvalue())
                 self.assertEqual(set(grant), {
                     "code", "uid", "open_id", "access_token", "refresh_token",
-                    "expiry_time", "refresh_expiry_time", "expires_in"})
+                    "expiry_time", "refresh_expiry_time", "expires_in", "token_type",
+                    "main_active_platform", "platform", "create_time", "scope"})
                 self.assertEqual(grant["code"], 0)
                 self.assertNotEqual(grant["uid"], 10980827)
                 self.assertGreater(grant["expiry_time"], 0)
@@ -90,7 +91,8 @@ class AuxiliaryTcpTests(unittest.TestCase):
                 self.assertEqual(inspected["uid"], grant["uid"])
                 self.assertEqual(set(inspected), {
                     "expiry_time", "uid", "open_id", "main_active_platform",
-                    "app_id", "platform", "create_time", "scope"})
+                    "app_id", "platform", "create_time", "scope", "login_type",
+                    "login_platform"})
 
                 invalid = self._invoke_http(
                     "/oauth/token/inspect?token=not-stored")
