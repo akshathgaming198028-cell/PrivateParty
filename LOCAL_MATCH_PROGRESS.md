@@ -169,3 +169,31 @@ Enums: EHighFPS.On=0, Off=1; EShowShadow.On=0, Off=1. Pad 6 runtime return value
 ### Evidence boundary and next actions
 
 The raw srv139.log was not accessible as an attachment in this chat; the above is based on the user's detailed summary and current source/metadata. Request the raw log before claiming an exact route sequence or per-request body/status comparison. Next: inspect raw log + paired logcat; trace login result/new-user branch and registration command; isolate RequestServerStatus/offline path; then replace replay identity and add account-backed progression mutations. Run #174 is still the latest successful APK; this feedback does not yet pass nickname creation, fully offline, persistent economy, local player spawn, or playable mode acceptance.
+
+
+## Ordered login/offline/graphics investigation — 2026-12-30
+
+User-approved order:
+1. Trace the login callback after login result and identify exact reply field, value and bytes for PropID_LoginRetNewUser. Report only; no patch.
+2. Test only UIModelLogin_RequestServerStatus stub and report whether offline error remains and whether native connection attempts are logged.
+3. Determine HasHighFPSSetting, ShowShadowOption and IsHighFramerate values and their device-check dependencies; separate static file evidence from Pad 6 runtime trace.
+Purchase and account-state work is explicitly deferred until these three questions are answered.
+
+Research targets added in docs/ghidra/139_feature_targets.txt:
+- Login: RequestLogin 0x00F54744, CreateLoginReqInfoData 0x00F55D64, ProcessSuccessfulLogin 0x00F5AB64, RequestPlatformRegister 0x00F56F20, registration callback 0x00F605BC, after-register callbacks 0x00F61398 and 0x00F6156C.
+- Offline: RequestServerStatus 0x00F53BE4.
+- Graphics: ShowHighFrameOption 0x0126F3F8, HasHighFPSSetting 0x0126F268, ShowShadowOption 0x0126F4EC, IsHighFramerate 0x0126F0AC, IsHDGraphics 0x0126F648, GetGraphicQuality 0x0126EE40, SetQuality 0x0126E884, GameFacade.SetFrameRate 0x015FA1AC.
+
+Ghidra workflow debugging:
+- The Research libil2cpp .text is XOR-encoded with key 0x4B. run_map.py now decrypts a temporary copy before Ghidra import.
+- These method RVAs are ARM-state; run_map.py now selects TMode=0, not Thumb.
+- The first attempt to publish login metadata failed because build/metadata.json and build/types.cs were never generated. The workflow was amended to download global-metadata.dat, build Il2CppInspector, generate both metadata files, then publish login method/type candidates and decompilation.
+- Current corrected run #9 is ID 52718488751 on branch feature/legendary-139-aux-tcp, head 0ff09a958a8efbd0aedafe869fc87f3e6cedbb33; in progress at last check. Runs #7/#8 failed due missing metadata generation; run #6's output remains unreliable despite success because it decoded target addresses in the wrong instruction mode. Ignore those pseudocode results.
+
+Do not mistake PropID_LoginRetNewUser=4 for a protobuf field tag or literal byte. That enum is currently only a candidate client result/property identifier. The actual callback branch, response message member/tag and encoded bytes remain to be proven from the generated metadata and corrected decompilation. needs_nickname is server-side logging only.
+
+The server-status test must be applied as a single change to the run #174 integrated candidate. Existing tools/patches/barbosa_skip_serverstatus.json targets only RVA 0xF53BE4, but its source_asset is OG.Reference.apk; that would not preserve the #174 localhost redirect/local server and therefore is not a valid isolation test. No APK has been built. A proper test needs a run-174-derived base with only this stub applied, followed by the user's offline/online device test and logcat/native trace. The user must report the on-device result; CI cannot prove the error disappeared.
+
+No exact gate return values can be obtained from the files without a runtime trace. Corrected static analysis should identify dependencies/call paths; Pad 6 values for HasHighFPSSetting, ShowShadowOption and IsHighFramerate still require a device trace. No device probe or APK patch has been applied.
+
+Run #174 remains the latest successful APK build. Purchase/economy/progression implementation is deferred until all three requested investigations are answered.
