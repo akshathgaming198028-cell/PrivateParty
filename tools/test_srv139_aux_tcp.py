@@ -65,7 +65,8 @@ class AuxiliaryTcpTests(unittest.TestCase):
     def test_guest_grant_inspect_and_major_login_http_flow(self):
         with tempfile.TemporaryDirectory() as tmp:
             old_store = self.srv.ACCOUNT_STORE
-            self.srv.ACCOUNT_STORE = self.srv.GuestAccountStore(Path(tmp) / "account.json")
+            test_store = self.srv.GuestAccountStore(Path(tmp) / "account.json")
+            self.srv.ACCOUNT_STORE = test_store
             try:
                 grant_body = b"uid=&password=&response_type=token&client_type=2"
                 granted = self._invoke_http(
@@ -114,7 +115,7 @@ class AuxiliaryTcpTests(unittest.TestCase):
                 self.assertEqual(bad_shape.status, 400)
                 self.assertIn("application/json", bad_shape.response_headers["Content-Type"])
 
-                self.srv.ACCOUNT_STORE = old_store
+                self.srv.ACCOUNT_STORE = test_store
                 login = self._invoke_http("/MajorLogin", method="POST")
                 self.assertEqual(login.status, 200)
                 login_fields = self.srv.parse_proto_fields(login.wfile.getvalue())
