@@ -14,6 +14,9 @@ on:
       - "tools/extract_139_udp_stream.py"
       - "tools/extract_139_tcp_schedule.py"
       - "tools/validate_139_tcp_schedule.py"
+      - "tools/verify_139_apk_runtime_modules.py"
+      - "docs/server/mode_routing.py"
+      - "docs/server/matchmaking_protocol.py"
       - "tools/build_139_replies_data.py"
       - "tools/test_build_139_replies_data.py"
       - "docs/server/build_139.py"
@@ -117,7 +120,8 @@ jobs:
         run: |
           set -e
           python3 -m py_compile docs/server/srv_139.py docs/server/guest_accounts.py \
-            docs/server/build_139.py build/runtime/mode_streams_data.py \
+            docs/server/build_139.py docs/server/mode_routing.py \
+            docs/server/matchmaking_protocol.py build/runtime/mode_streams_data.py \
             build/runtime/udp_capture_data.py build/runtime/mode_tcp_schedule_data.py
           python3 tools/test_srv139_aux_tcp.py -v
 
