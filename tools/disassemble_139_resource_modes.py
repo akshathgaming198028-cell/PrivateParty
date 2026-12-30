@@ -92,13 +92,18 @@ def main(path, out):
                 blob = read_va(lit, 4)
                 val = struct.unpack("<I", blob)[0] if blob else None
                 lines.append(f"{name}: insn=0x{ins.address:08X} {ins.op_str} literal=0x{lit:08X} value={('0x%08X'%val) if val is not None else 'not-file-backed'}")
-    for addr in [0x02D25E1C,0x02D488F8,0x026B4C80,0x02D1C408,0x02D171D0,0x026DD95C,0x02DFAE50,0x02DFADDC,0x02DF4BC0,0x02DF4AEC]:
+    for addr in [0x02D25E1C,0x02D488F8,0x02D1C408,0x02D16FD0,0x02D48BF8,0x02D171D0,0x026B4C80,0x026DD95C,0x02DF4BC0,0x02DF4AEC]:
         blob = read_va(addr, 16)
         if blob is None:
             lines.append(f"VA 0x{addr:08X}: not file-backed")
         else:
             words = struct.unpack("<4I", blob)
             lines.append(f"VA 0x{addr:08X}: {blob.hex()} words=" + ",".join(f"0x{x:08X}" for x in words))
+            for target in words[:2]:
+                child = read_va(target, 16)
+                if child is not None:
+                    child_words = struct.unpack("<4I", child)
+                    lines.append(f"  -> VA 0x{target:08X}: {child.hex()} words=" + ",".join(f"0x{x:08X}" for x in child_words))
     for name, start, end in METHODS:
         lines.append(f"\n## {name} 0x{start:08X}–0x{end:08X}")
         if not (text_addr <= start < text_addr+len(code)):
