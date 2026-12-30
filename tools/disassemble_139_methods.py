@@ -120,6 +120,7 @@ TARGETS = [
     "UISettingToggleGroup_OnEnable", "UISettingToggleGroup_SetTogglesGroup",
     "UISettingToggleGroup_OnValueChange", "UISettingToggleGroup_SetToggleValue",
     "GraphicQualityConfigData_LoadDataFromConfig", "GraphicQualityConfigData_GetCurrentConfig",
+    "VibrateManager_Awake", "VibrateManager_isAsusRogPhone",
     "PlatformRegisterReq_set_nickname", "PlatformRegisterRes_get_success", "PlatformRegisterRes_get_reason", "PlatformGuestBindReq__ctor",
     "UIModelInventory_RequestBackpack", "UIModelInventory_ChooseLoadOut",
     "UIModelInventory_UpdateBackPackInfo", "UIModelCollection_RequestBackpackCollection",
