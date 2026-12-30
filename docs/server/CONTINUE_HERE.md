@@ -590,3 +590,16 @@ Priority order is now explicit: first fix the first-install offline login/networ
 Current evidence: local endpoint rewrites and profile scaffolding exist in srv_139.py, but OAuth currently replays captured token strings with adjusted expiry fields; this is not a fresh durable guest identity and end-to-end login remains unproven. HTTP routing is still largely path-based. The current verified mode metadata tuples are Classic BR (1,1,1), Clash Squad (1,15,1), and Zombie PvE (6,101,1); Ranked's exact 1.39 tuple remains unverified. See the new first-gate sections in docs/server/139_ACCEPTANCE_SCOPE.md and docs/server/LOCAL_MATCH_PROGRESS.md.
 
 Immediate technical task: trace the first-install HTTP/OAuth -> MajorLogin -> GetLoginData request sequence against the actual 1.39 capture and client response handling; identify the precise request or returned field that triggers the network/login error. Replace static captured identity replay with per-install local guest identity and durable profile state. Keep the client UI and mode list original; don't invent Ranked metadata. Then validate clean-install login/menu on a compatible device with external connectivity disabled. No device pass is claimed yet.
+
+
+## V6 handoff — Gate 1 guest account implementation landed (2026-12-30)
+
+The first gate is still first: clean install -> local guest grant/inspect -> MajorLogin/GetLoginData -> original 1.39 name creation -> real main menu/mode routes. Training is not part of 1.39.
+
+New implementation: `docs/server/guest_accounts.py` is packaged in app.imy by `docs/server/build_139.py`. It writes generated UID/open ID/access/refresh credentials and expiries into the same `privateparty-profile.json` used by profile state. Grant is idempotent; inspect validates only the stored unexpired access token and returns JSON; captured OAuth grant/inspect fixtures and timestamp-refresh logic are removed from runtime. MajorLogin now rewrites UID and replaces the captured field-8 session JWT with a locally generated per-account HS256 JWT; GetLoginData rewrites UID and nickname, leaving first-install nickname empty. PlatformRegister persists name into the same file.
+
+PC smoke test `tools/test_139_guest_login.py` passes through grant, valid/invalid inspect, MajorLogin identity/session token, nickname and purchase-state persistence, then fresh-store relaunch continuity. Protocol CI run #462 passed (42 server regression tests + 5 UNet tests + 2 analyzer tests + compile checks + smoke script).
+
+Caveats: this is PC/code-level proof, not device proof. The generated session JWT uses a per-install local signing secret; client acceptance is unknown until device validation. The purchase persistence helper is tested but the actual 1.39 in-game purchase endpoint has not yet been identified/wired. Verify real first-install request ordering/token placement and client response acceptance before claiming Gate 1 passed.
+
+APK workflow changes now package the account module and upload the signed APK as a workflow artifact. Build runs #19 and #20 were pending at the time this handoff was written; previous runs reached signing but failed optional release upload with HTTP 404. Check latest run/artifact status next. Then continue with actual first-install login/menu verification, not waiting-island work until Gate 1 passes.
