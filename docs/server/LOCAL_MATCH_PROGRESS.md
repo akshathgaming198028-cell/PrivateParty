@@ -2755,3 +2755,10 @@ The local generator previously omitted head_pic and used client_version 1.39.5 e
 ## OAuth JSON shape cross-check against captured 1.39 responses (2026-12-30)
 
 Compared the captured POST /oauth/guest/token/grant and GET /oauth/token/inspect response JSON schemas (field names/types only; credential values never printed). The captured grant includes the expected code/UID/OpenID/access/refresh/expiry fields plus token_type, main_active_platform, platform, create_time and scope. Captured inspect includes the requested expiry/UID/OpenID/platform/app_id/create_time/scope fields plus login_type and login_platform. The local account store already persists these metadata fields; the response builders now return the complete observed sets instead of the shorter subset. Regression tests assert the exact captured key sets. The generated access/refresh tokens remain opaque random tokens, not captured JWTs.
+
+
+## Latest full OAuth candidate APK — run #155 (2026-12-30)
+
+The current runtime source (full captured OAuth grant/inspect fields, 1.39.0 MajorLogin JWT claim set including head_pic, 762-byte MajorLogin/GetLoginData requests, local account store, and mode replay modules) was built successfully in incremental candidate run #155, commit cb81b9f279abb12cd1718dea897fbb2a884da396. Artifact ID 18209366490, artifact ZIP SHA-256 fa1ed231b03b6de22fd0839b009d31554d618ce6c3f4694c828db39c2f8bc0c0. APK SHA-256 ddabe0ead0604970c0fb7438d7d6ca7bb4c45ce1f6af4951a5ba01ce401d691b; APK size 788M. Signing verified v1, v2 and v3. Embedded manifest confirms guest_accounts.py (7,522 bytes; SHA-256 b2dd612d412bf4f2ee19aefd498f8e260099918c01659a3f7ba889cc029c89ef).
+
+Run #157 subsequently failed before patching because the build139 release asset was absent. This was a base-source acquisition failure, not a source/test failure. The incremental workflow now prefers the latest successful build-139 workflow artifact and falls back to the release asset; run #159 validates that recovery path. Candidate #155 remains the latest complete artifact with all current runtime code changes.
