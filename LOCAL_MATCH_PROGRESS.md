@@ -1147,3 +1147,7 @@ The quality-change callback `UISettingController_OnQualityChange` is separate an
 ### Next investigation
 
 Inspect the actual UI prefab serialized `startsActive` values and verify which delegates are bound to the On and Off toggle events. Use only the unprotected ordinary UI asset if available; do not decrypt protected whitelist/config payloads. No device test, PlayerPrefs edit, whitelist modification, native patch, or APK build was performed.
+
+
+- Follow-up asset availability check: the Research release asset listing has no standalone Unity prefab, scene, or asset-bundle file. Therefore the serialized `UIToggle.startsActive` values (field offset `0x24`) cannot be verified from the currently inspected release assets. Keep the final startup result conditional until an ordinary, unprotected UI asset containing that component data is available.
+- `tools/trace_139_fps_callers.py` now scans ARM B and BL immediate branches (including the SetHighFPSSetting tail-call) and its header documents that coverage. Indirect/Thumb call references remain outside the scan.
