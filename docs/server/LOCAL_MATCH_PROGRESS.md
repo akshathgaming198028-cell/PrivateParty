@@ -2582,3 +2582,22 @@ The top-level serializer/deserializer and nested serializers call the 1.39 `UDPC
 The production-vs-stress-test distinction remains: `RobotClient_GameBase.OnMsgPlayerJoin` consumes this message type but routes to optional `StressTestMatch.AddPlayer`; it is not accepted as the live gameplay spawn callback. The latest current branch HEAD at this checkpoint is `bb5fa157f117833fffa9f55a1991f0cd0d70a1a6`; protocol regression workflow `52657475339` (run 439) completed successfully on that exact HEAD. Spawn-inspection artifact `18202925144` was produced from its immediately preceding inspection commit, not the latest HEAD. No device-side spawn result is claimed.
 
 Next: resolve the serializer virtual slots against `UDPClientMessageBase`'s method table, produce an ordered field/type wire schema for all four nested classes, then correlate the custom RUDP dispatcher registration and live handler before implementing any bot/player record. Keep Unity HLAPI ObjectSpawn(3)/Owner(4) and game-specific RUDP cmd=101 as separate protocol layers.
+
+
+## Product direction reaffirmed: convert/reuse Smokey logic for the 1.39 experience — 2026-12-30
+
+The target is explicitly a playable, first-install 1.39 offline restoration, not a broken-feature port or a ground-up rewrite. Preserve 1.39's identity (cloudy/pink-blue waiting-island skybox, older UI/font/main menu, first-era Clash Squad and Zombie PvE / Death Uprising route) while using Smokey 2022 as the implementation/behavior reference wherever compatible. Reuse its proven server-side logic and workflows conceptually, then adapt message schemas, state, assets and client integration to 1.39. Do not copy 1.70 packets/native binaries blindly, and do not replace 1.39 presentation with 2022's brighter modern presentation.
+
+Smokey research already recovered the Go match-server source map for both ABIs (17,129 ARM64 and 17,258 ARMv7 function entries; 105 source paths), including BR bot fill/joins/equipment/AI/pathing/combat/loot/retirement, CS bot/round/equipment/combat routines, training bot routines, and result/rank settlement. Its command map labels 100 JOIN_MATCH, 101 PLAYER_JOIN, 102 PLAYER_QUIT, 103 MATCH_END, plus later AI commands. This is a valuable conversion map, not a completed 1.39 implementation. The 1.39 cmd=101 candidate remains subject to live registration/handler confirmation; the RobotClient handler is not accepted as the production spawn route.
+
+Priority stays on the critical path, in this order:
+1. Make first-install guest registration/login and persistent local profile work (nickname, avatar, currency/inventory/equipment state).
+2. Make the 1.39 waiting-island local character spawn and camera ownership work; prove the callback chain in trace, not just a packet guess.
+3. Start a BR match with Smokey-derived bot roster/AI behavior translated through verified 1.39 message types; finish death/placement/results and return to lobby.
+4. Bring up CS round flow and bot teams using the same compatibility discipline.
+5. Restore profile progression/rewards/missions/currency and collection/gacha/incubator/weapon skins as real persisted account state, not UI-only stubs.
+6. Preserve and restore the separate Zombie PvE / Death Uprising mode. Training is a useful optional later addition, not a reason to delay the unique 1.39 modes.
+
+Claude's three suggested checks are accepted only as milestone shapes (spawn trace, saved new-account state, bot match with results). Its request for exact packet bytes is not an instruction to invent them: only publish bytes after the 1.39 serializer and framing are proven. A PC test kit may validate the local server during development, but the intended final runtime remains standalone/offline with no PC server dependency.
+
+No user installation is requested at this stage. No new device-side feature is claimed by this direction update.
