@@ -531,8 +531,14 @@ class AuxiliaryTcpTests(unittest.TestCase):
     def test_major_login_http_route_returns_local_account_and_session_token(self):
         with tempfile.TemporaryDirectory() as tmp:
             old_store = self.srv.ACCOUNT_STORE
+            major_key = ("POST", "/MajorLogin")
+            old_major_template = self.srv.BY_METHOD_PATH.get(major_key)
             self.srv.ACCOUNT_STORE = self.srv.GuestAccountStore(Path(tmp) / "account.json")
             try:
+                original_template = self.srv.BY_METHOD_PATH[major_key]
+                self.srv.BY_METHOD_PATH[major_key] = self.srv.rewrite_protobuf_string_field(
+                    original_template, 8, ""
+                )
                 grant = self.srv.ACCOUNT_STORE.grant(now=1800000000)
                 login = self.srv.ACCOUNT_STORE.major_login()
                 handler = object.__new__(self.srv.H)
@@ -565,6 +571,8 @@ class AuxiliaryTcpTests(unittest.TestCase):
                 self.assertEqual(next(value for field, wire, value in fields if field == 10 and wire == 2), self.srv.LOCAL_HTTP_SERVER_URL.encode("utf-8"))
             finally:
                 self.srv.ACCOUNT_STORE = old_store
+                if old_major_template is not None:
+                    self.srv.BY_METHOD_PATH[major_key] = old_major_template
 
     def test_get_login_data_http_route_returns_local_tcp_endpoints(self):
         handler = object.__new__(self.srv.H)
