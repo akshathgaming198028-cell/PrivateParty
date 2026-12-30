@@ -1035,7 +1035,7 @@ Correction: `UISettingController_OnQualityChange` does not always force Off. It 
 
 ## 2026-12-31 — FPS preference key, quality enum and debug-overlay gate (in progress)
 
-Branch verified before checkpoint update: feature/legendary-139-aux-tcp, prior HEAD 2fae649f06bfad9aa3f76dce1cf19ad1b36ab2d8. Latest Actions run checked: FPS caller workflow run #7, ID 52844829974, conclusion success, head d34585d39dac00547f951d3687b2d0907274857f; artifact 139-fps-caller-disassembly, ID 18279359171, archive SHA-256 c61e755aed98a334a084e05ecc3f818eea661cd83825eafce0bc840c3c1a8eab. Current branch HEAD is newer than that workflow head and was verified as 2fae649f06bfad9aa3f76dce1cf19ad1b36ab2d8.
+Branch verified before checkpoint update: feature/legendary-139-aux-tcp, prior HEAD 2fae649f06bfad9aa3f76dce1cf19ad1b36ab2d8. Latest Actions run checked: FPS caller workflow run #7, ID 52844829974, conclusion success, head d34585d39dac00547f951d3687b2d0907274857f; artifact 139-fps-caller-disassembly, ID 18279359171, archive SHA-256 c61e755aed98a334a084e05ecc3f818eea661cd83825eafce0bcf05d1c695eab. Current branch HEAD is newer than that workflow head and was verified as 2fae649f06bfad9aa3f76dce1cf19ad1b36ab2d8.
 
 ### Ordered Claude checks — results
 
