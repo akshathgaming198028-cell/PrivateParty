@@ -176,7 +176,25 @@ class AuxiliaryTcpTests(unittest.TestCase):
                 self.assertEqual(
                     next(v for f, w, v in fields if f == 4 and w == 2), b"")
 
-                register_body = b"\x0a\x0cOfflineGuest\x28\x07"
+                def string_field(number, value):
+                    payload = value.encode("utf-8")
+                    return (self.srv._encode_varint((number << 3) | 2)
+                            + self.srv._encode_varint(len(payload)) + payload)
+
+                def varint_field(number, value):
+                    return (self.srv._encode_varint(number << 3)
+                            + self.srv._encode_varint(value))
+
+                register_body = b"".join((
+                    string_field(1, "OfflineGuest"),
+                    string_field(2, grant["access_token"]),
+                    string_field(3, grant["open_id"]),
+                    string_field(4, "BR"),
+                    varint_field(5, 7),
+                    varint_field(6, 4),
+                    varint_field(7, 0),
+                    varint_field(8, 0),
+                ))
                 registered = self._invoke_http(
                     "/PlatformRegister", method="POST", body=register_body,
                     headers={"Content-Type": "application/octet-stream",
