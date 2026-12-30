@@ -37,7 +37,8 @@ pyghidra.start()
 
 from ghidra.app.decompiler import DecompInterface
 from ghidra.util.task import ConsoleTaskMonitor
-from java.math import BigInteger\nfrom ghidra.program.model.address import AddressSet
+from java.math import BigInteger
+from ghidra.program.model.address import AddressSet
 
 targets = []
 for line in open(targets_path):
