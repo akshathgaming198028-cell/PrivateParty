@@ -838,3 +838,13 @@ Run #42 artifact metadata confirms exact boundaries:
 1. Finish run #47 and inspect the ResourceManager/ConfigDataManager call chain to identify the exact source/asset path and any custom bundle decoder.
 2. Decode the 80,656-byte `config/bundle.bytes` payload if the call chain confirms it contains CSV resources; otherwise locate the separate live resource endpoint and matching version/hash.
 3. Recover the actual `Config/DeviceSpecWhitelist` rows, verify the Pad 6 match using the row's device/CPU/GPU/RAM constraints, and only then decide whether any user test is needed.
+
+
+## V8.7 focused ResourceManager decompilation queued (2026-12-30)
+
+- Added lightweight workflow `.github/workflows/inspect-139-resource-manager.yml` in commit `d6430af4b6dde99e06181eec3c34ecf9023ae27e`. It skips the slow Il2CppInspector build and runs the existing Ghidra/PyGhidra driver directly against the exact Research 1.39 `libil2cpp.v7a.so`.
+- Workflow run #1, ID `52786331399`, was queued at last poll. It will decompile the resource-loading targets added to `docs/ghidra/139_feature_targets.txt` and upload `139-resource-manager-decompilation`.
+- The larger combined graphics workflow run #47, ID `52786017535`, remains in progress at `Build Il2CppInspector`; its job has not yet reached the resource-analysis step. Keep both exact run IDs and avoid creating another duplicate.
+- The exact APK and the 1.39.5 HAR both place `CONFIG_DEVICE_SPEC_WHITELIST` at member index 9625, URL `Config/DeviceSpecWhitelist`. Exact APK manifest has 12,544 members and startID 1000; the likely ID is 10625 pending code confirmation.
+- HAR `config/bundle` AssetBundle's container points to a single `assets/resources/config/bundle.bytes` TextAsset. Its 80,656-byte script is binary and not plaintext; direct LZ4/zlib/gzip probes did not decode it. The next analysis is to trace `ConfigDataManager.LoadCsvText` and `ResourceManager` to identify whether this pack contains the CSVs or merely a resource index.
+- No install/test is needed yet. No test APK or on-device change exists.
