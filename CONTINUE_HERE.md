@@ -982,3 +982,19 @@ No install or on-device test is needed yet. No APK patch, device spoof, PlayerPr
 1. Continue tracing the safe graphics path: callers of GameFacade.SetFrameRate, UI callbacks, and the separate ShowHighFrameOption, ShowShadowOption, and IsHighFramerate gates.
 2. Do not infer any of those three settings from IsROGPhone; the disassembly separates them.
 3. Keep stable 60 FPS/frame pacing as the target; do not spoof model identifiers or patch static flags. No APK modification or device test has been performed.
+
+
+## 2026-12-31 — FPS caller arbitration from exact 1.39 ARM disassembly
+
+Focused analysis workflow run #2: ID `52842369443`, job `163578992741`, success. Artifact `139-fps-caller-disassembly`, ID `18277269999`, SHA-256 `cb4265a7b17c55fa202c543bd23507ac288dcb086cd22b0695a25b51afd55a34`. It reused the exact 1.39 metadata artifact from successful analysis run #22 and downloaded the Research ARMv7 library. No APK was built or modified.
+
+- `COWGameEntry.Awake` is at `0x01E3CE54`. It calls `GameSettingData.IsHighFramerate` at `0x01E3D7F8`; compares the result with 1 at `0x01E3D804`; and branches at `0x01E3D810`. If true, it reaches `mov r1, #0x1e` at `0x01E3D85C` (30 FPS). If false, it reaches `mov r1, #0x3c` at `0x01E3D834` (60 FPS). Both paths converge on `GameFacade.SetFrameRate` at callsite `0x01E3D864`. The earlier apparently inverted mapping is real code, not a misread.
+- `GameSettingData.IsHighFramerate` at `0x0126F0AC`: calls `HasHighFPSSetting` at `0x0126F124`; on the saved-preference path, obtains quality at `0x0126F160`, compares it with 3 at `0x0126F168`, and rejects other quality values at `0x0126F16C`. It then obtains the saved HighFPS enum at `0x0126F19C`, compares it with 0 at `0x0126F1A4`, and returns true only for On=0. With no saved key, the whitelist-default path reads row byte offset `0x29` at `0x0126F218`.
+- `GameSettingData.SetHighFPSSetting` at `0x01270D98`: compares its enum argument with 0 at `0x01270DF0`; On=0 selects 60 via `mov r1, #0x3c` at `0x01270E4C`; Off=1 selects 30 via `mov r1, #0x1e` at `0x01270E28`. It tail-branches to `GameFacade.SetFrameRate` at `0x01270E58`.
+- The only direct BL caller of `SetHighFPSSetting` found is `UISettingController__OnUIInit_m__3` at callsite `0x0197C598`. That callback's `r5 == 1` branch at `0x0197C554–0x0197C558` passes enum 1 (Off) at `0x0197C590`. It is an event callback, not a direct call from `COWGameEntry.Awake`. Whether Unity raises this event automatically during first settings-view initialization remains unproven; therefore the unconditional final writer/order for a no-preference launch is not yet established. The last confirmed writer in the startup method itself is COWGameEntry.Awake.
+- For saved HighFPS=0 and Quality=3, `IsHighFramerate` returns true; Awake therefore requests 30, not 60. The callback's observed setter branch also writes Off=1/30, never 60. Thus one saved key plus Quality 3 does not produce 60 on this unmodified startup path.
+- `GameFacade.SetFrameRate` leaves 30 unchanged; 60 is upgraded to 90 only when the ROG flag is true. Pad 6 is not the ASUS_Z01QD path.
+
+Confidence: branch directions and constants above are confirmed by raw ARM instructions. Whether the UI callback is automatically emitted during initial UI construction is unresolved and must not be presented as confirmed. No device test, preference edit, whitelist change, or native patch was performed.
+
+Next: trace the UI-setting initialization/event registration path to determine whether `UISettingController__OnUIInit_m__3` is fired automatically at startup; correct the fast caller tracer to count the setter's unconditional tail branch (B) as well as BL calls; then update this checkpoint with the verified ordering.
