@@ -10,6 +10,11 @@ on:
       - "tools/extract_139_mode_streams.py"
       - "tools/test_139_mode_stream_schema.py"
       - "tools/analyze_139_game_opening_replay.py"
+      - "tools/extract_139_tcp_schedule.py"
+      - "tools/validate_139_tcp_schedule.py"
+      - "tools/correlate_139_matchmaking.py"
+      - "docs/server/matchmaking_protocol.py"
+      - "docs/server/mode_routing.py"
       - "docs/server/tcp_conv.b64"
       - "docs/server/LOCAL_MATCH_PROGRESS.md"
   workflow_dispatch:
@@ -31,17 +36,20 @@ jobs:
           set -euo pipefail
           mkdir -p input/research build
           gh release download Research --pattern "PCAPdroid.zip" --dir input/research --repo "$GH_REPO"
-          python3 -m py_compile tools/extract_139_udp_stream.py tools/extract_139_mode_streams.py tools/test_139_mode_stream_schema.py tools/analyze_139_game_opening_replay.py tools/test_139_game_opening_replay.py
+          python3 -m py_compile tools/extract_139_udp_stream.py tools/extract_139_mode_streams.py tools/test_139_mode_stream_schema.py tools/analyze_139_game_opening_replay.py tools/test_139_game_opening_replay.py tools/extract_139_tcp_schedule.py tools/validate_139_tcp_schedule.py tools/correlate_139_matchmaking.py docs/server/matchmaking_protocol.py docs/server/mode_routing.py
           python3 tools/test_139_mode_stream_schema.py
           python3 tools/test_139_game_opening_replay.py
           python3 tools/extract_139_mode_streams.py --pcap-zip input/research/PCAPdroid.zip --output build/mode_capture_data.py
           python3 tools/analyze_139_game_opening_replay.py --input docs/server/tcp_conv.b64 --output build/game_opening_mode_candidates.json
-          python3 -m py_compile build/mode_capture_data.py
+          python3 tools/extract_139_tcp_schedule.py --pcap-zip input/research/PCAPdroid.zip --output-py build/mode_tcp_schedule_data.py --summary build/mode_tcp_schedule_summary.json
+          python3 tools/validate_139_tcp_schedule.py build/mode_tcp_schedule_data.py build/mode_tcp_schedule_summary.json
+          python3 -m py_compile build/mode_capture_data.py build/mode_tcp_schedule_data.py
       - uses: actions/upload-artifact@v4
         with:
           name: 139-mode-capture-data
           path: |
             build/mode_capture_data.py
             build/game_opening_mode_candidates.json
+            build/mode_tcp_schedule_summary.json
           if-no-files-found: error
           retention-days: 30
