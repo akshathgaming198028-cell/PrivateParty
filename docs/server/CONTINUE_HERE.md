@@ -621,3 +621,16 @@ The captured GameOpeningInfoRes mode-name list contains exactly three entries, r
 Analyzer/test: `tools/analyze_139_game_opening_replay.py` and `tools/test_139_game_opening_replay.py`. Workflow #186 uploaded artifact `139-mode-capture-data` (ID 18208212924) containing `game_opening_mode_candidates.json` and mode stream data. The regression test now runs in protocol CI and the mode-stream workflow.
 
 Continue first-install Gate 1 validation and make the client accept the local session. In parallel, use the mode list above to trace each of the three actual 1.39 buttons to its matching local route; Classic BR and Clash Squad use PvP waiting-island flow, while Revolta Mortal uses direct PvE flow.
+
+
+## V9 handoff — embedded guest account module fixed in candidate APK (2026-12-30)
+
+Important audit finding: incremental candidate #144 omitted guest_accounts.py, so do not use it. The packaging updater now embeds guest_accounts.py, and the APK verifier makes it mandatory. Regression test covers the updater adding the module.
+
+Candidate #148 succeeded end-to-end and contains guest_accounts.py inside assets/chaquopy/app.imy (7,319 bytes; SHA-256 470b419141376ec63bed1f67c9f1e83c82fa9034c68e59b7eb3a6c15bfa21028). Artifact ID 18209660010; signed APK SHA-256 a9da06bce269b3c2184d03811a7e88920c43c04e9564bc1875762aba97b9698b; 788 MiB. v1/v2/v3 signatures pass. Run #148: https://github.com/akshathgaming198028-cell/PrivateParty/actions/runs/52673328532
+
+The APK only contains armeabi, armeabi-v7a and x86 native libraries; it has no arm64-v8a. It cannot run on a 64-bit-only Android device. Device validation needs a 32-bit-compatible device; don't direct the user to install on their 64-bit-only M56.
+
+Latest known passing protocol CI #478: 43 server tests + 2 updater tests + 5 UNet tests + 2 analyzer tests + compile + guest login persistence smoke test. New mode-label test had a double-escaped frame magic bug, fixed in commit 22e26661a8a434e192f103bc30af964f7812683e; verify the next run.
+
+Continue first-install client validation only on compatible hardware, then trace actual menu mode selection for MODO CLASSICO / Contra Squad / Revolta Mortal. Do not add Training.
