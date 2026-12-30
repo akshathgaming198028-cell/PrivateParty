@@ -377,6 +377,13 @@ function install() {
                 ' handler=' + args[2] +
                 ' methodInfo=' + args[3]);
         });
+    attach(mod.base, 'NetworkClient_1.RegisterHandler', 0x01BACCA8,
+        function(args) {
+            emit('NetworkClient_1.RegisterHandler',
+                'msg_type=' + args[1].toInt32() +
+                ' handler=' + args[2] +
+                ' methodInfo=' + args[3]);
+        });
     attach(mod.base, 'ClientScene.RegisterSystemHandlers', 0x00EE00B0,
         function(args) {
             emit('ClientScene.RegisterSystemHandlers',
