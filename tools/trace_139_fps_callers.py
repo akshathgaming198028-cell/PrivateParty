@@ -31,6 +31,20 @@ TARGET_NAMES = (
         "PlayerPrefsUtil_SetInt",
         "PlayerPrefsUtil_HasKey",
         "PlayerPrefsUtil_GenKeyWithUserPrefix",
+        "PlayerPrefsUtil__cctor",
+        "UIModelLogin_ProcessSuccessfulLogin",
+        "UIModelLogin_ProcessMiddleLoginRes",
+        "UIModelLogin_ProcessLastLoginRes",
+        "UIModelLogin_OnLoginSDK_Garena_Success",
+        "LoginRes_get_account_id",
+        "MajorLoginRes_get_account_id",
+        "GameFacade_get_CurrentUser",
+        "GameFacade_get_UserInfo",
+        "GameFacade_get_UserData",
+        "UserInfo_get_uid",
+        "UserInfo_get_UID",
+        "UserInfo_get_UserID",
+        "UserInfo_get_UserId",
         "PlayerPrefs_SetInt",
         "PlayerPrefs_GetInt",
         "PlayerPrefs_HasKey",
@@ -160,7 +174,7 @@ def main(elf_path, metadata_path, output_path):
 
     lines.append("")
     lines.append("## Direct caller inventory")
-    for target_name in ("GameFacade_SetFrameRate", "GameSettingData_SetHighFPSSetting", "PlayerPrefsUtil_SetInt", "PlayerPrefsUtil_GetInt", "PlayerPrefsUtil_HasKey"):
+    for target_name in ("GameFacade_SetFrameRate", "GameSettingData_SetHighFPSSetting", "PlayerPrefsUtil_SetInt", "PlayerPrefsUtil_GetInt", "PlayerPrefsUtil_HasKey", "PlayerPrefsUtil_GenKeyWithUserPrefix"):
         target = targets.get(target_name)
         refs = calls.get(target_name, [])
         lines.append(f"### {target_name} @ 0x{target:08X}: {len(refs)} direct branch caller(s)" if target else f"### {target_name}: target missing")
