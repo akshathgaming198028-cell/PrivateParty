@@ -6,6 +6,7 @@ from pathlib import Path
 
 TARGETS = (
     "PlayerSpawnRegion", "PlayerSpawnPoint", "PlayerRoundSpawnPoints",
+    "i_u0080u0080tuP", "yqE_RGM", "B_vNjXD", "GSwbdM_", "u007FnSa_rX",
     "FollowCamera", "CameraControllerBase", "QWiJtu0081D",
     "WaitingResponseHandler", "PlayerNetwork", "Player",
     "GameFacade", "PlayerManager", "PlayerController", "PlayerNetworkManager",
