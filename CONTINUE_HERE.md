@@ -848,3 +848,25 @@ Run #42 artifact metadata confirms exact boundaries:
 - The exact APK and the 1.39.5 HAR both place `CONFIG_DEVICE_SPEC_WHITELIST` at member index 9625, URL `Config/DeviceSpecWhitelist`. Exact APK manifest has 12,544 members and startID 1000; the likely ID is 10625 pending code confirmation.
 - HAR `config/bundle` AssetBundle's container points to a single `assets/resources/config/bundle.bytes` TextAsset. Its 80,656-byte script is binary and not plaintext; direct LZ4/zlib/gzip probes did not decode it. The next analysis is to trace `ConfigDataManager.LoadCsvText` and `ResourceManager` to identify whether this pack contains the CSVs or merely a resource index.
 - No install/test is needed yet. No test APK or on-device change exists.
+
+
+## V8.8 CSV decryption pipeline identified (2026-12-30)
+
+- Run #2 of the ARM/Thumb comparison workflow, ID `52786998650`, artifact `18255657582`, emitted full ARM disassembly for all resource methods. ARM mode decodes clean prologues and coherent call targets; Thumb decoding is nonsense. These methods are ARM-state. This explains why the earlier Ghidra output has unreliable pseudocode for some resource functions: the raw Capstone ARM disassembly is the stronger evidence source.
+- `ConfigDataManager.LoadCsvText` calls `ResourceManager.GetResource(ResourceID)`, checks the returned object, calls `TextAsset.get_bytes`, then calls `ResDecryption.Decryption`, and finally converts the decrypted byte array with UTF-8. Thus the whitelist payload is loaded as a TextAsset and decrypted before CSV parsing.
+- `ResDecryption.Decryption` at `0x01AA2B74` constructs a `DESCryptoServiceProvider`, gets key bytes from `Key.get_Keys` (`0x021F2330`) and IV bytes from `Key.get_InitVectorKeys` (`0x021F2280`), creates a decryptor, wraps a MemoryStream in a CryptoStream, writes the encrypted payload, calls `FlushFinalBlock`, and copies the resulting bytes. This is a DES-based decryption path; do not confuse it with the unrelated binary `config/bundle.bytes` index until the ResourceManager mapping confirms which asset is used.
+- The input byte array has an 8-byte prefix: the method reads two Int32 values from the input/header buffers and copies the remaining bytes after offset 8 into a separate buffer before decrypting. The precise meanings of both header integers still need to be confirmed from the full instruction flow.
+- `Key` class metadata confirms static fields `m_InitVectorKeys : byte[]` and `m_Keys : string`, plus getters and static constructor `Key..cctor` at `0x021F2B50–0x021F2C64`. The next mode-analysis run adds these methods to recover the exact key/IV initialization.
+- `ResourceManager.ParseResourceConf` parses the `resconf` JSON, initializes a ResourceID field dictionary, iterates `res.members`, calls `parseResourceTag` and `parseAndAddResourceMapping`, and adds dependencies. `parseAndAddResourceMapping` calls `GetResFieldInfoByName`, then sets the resolved ResourceID field and adds a resource mapping. This is the path to verify whether `startID + member index` yields ID 10625 and to identify the assetbundle path/name for `Config/DeviceSpecWhitelist`.
+- `ResourceManager.GetResourceInternal` uses AssetBundleManifest dependencies, loads bundles, and calls AssetBundle.LoadAsset or Resources.Load depending on the mapping. The exact resource mapping and bundle name for the whitelist remain unresolved.
+- Ghidra workflow run #5, ID `52787353516`, artifact `18256711264`, digest SHA-256 `9242585545b62a8aeaca67a94b1d6b95df81d11b6fcf3d8391faf1aee577f7e1`, completed successfully. Its decompilation is useful for call-chain confirmation but some functions have bad-instruction/control-flow warnings; rely on the raw ARM method dump for instruction-level claims.
+- New run #6 for Ghidra resource targets, ID `52787710036`, and run #6 for full ARM/Thumb resource methods, ID `52787716932`, were queued after adding Key getters and the Key static constructor. Do not start duplicates.
+
+### Immediate next actions
+
+1. Inspect `Key.get_Keys`, `Key.get_InitVectorKeys`, and `Key..cctor` raw ARM instructions; recover the DES key and IV construction without modifying the APK.
+2. Inspect `ResourceManager.parseResourceTag`, `parseAndAddResourceMapping`, `GetResFieldInfoByName`, and `ResourceConfig.GetPath` to identify the exact bundle path and TextAsset name for resource ID candidate 10625.
+3. Locate that TextAsset in the matching 1.39 resource bundle, apply the recovered DES decryption to its byte array after the 8-byte header, and parse the resulting CSV rows.
+4. Match the exact Pad 6 device/build identifiers against the row's device/CPU/GPU/RAM constraints. Only then decide if any install/test is needed.
+
+No install or on-device test is needed yet. No APK patch, device spoof, PlayerPrefs edit, or device setting change has been performed.
