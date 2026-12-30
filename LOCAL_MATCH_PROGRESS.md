@@ -807,3 +807,36 @@ Run #42 artifact metadata confirms exact boundaries:
 - It downloads `Barbosa139-srv.apk` from release tag `build139`, records its SHA-256, inventories APK ZIP entries, and searches reasonably sized entries for whitelist identifiers and ASUS_Z01QD. Artifact target: `139-device-whitelist-resource-inventory`.
 - Last verified branch HEAD at workflow creation: `bd1ba43b4caeafacbb3b2ba46535aaa7be3201e5`.
 - Next action: poll run #1, inspect the inventory artifact, identify the resource container(s), then add a focused extraction pass if the payload is nested/compressed. No APK modifications are made.
+
+
+## V8.3 APK resource manifest recovered; remote config lead (2026-12-30)
+
+- Whitelist inventory workflow run #2, ID `52781376598`, completed SUCCESS. Artifact ID `18252773887`, digest SHA-256 `c3194d34de3f0234e0986fbd2a5555ac0add1859221dbe328c052f216e16786b`.
+- Exact APK SHA-256: `1f8ae1f8e95a0f494752a59a280e0671c51a58cc72c62960dcd752846443446d` (`Barbosa139-srv.apk`, 820,076,339 bytes).
+- Extracted APK-shipped `assets/android/gameassetbundles/config/resconf.0bOIFKpGNABeHs9XzVAaaIHNLmI~3D`. It is gzip-compressed UnityFS 5.6.3f1 AssetBundle; decompressed manifest contains 12,544 resource members.
+- Exact manifest row at `res.members[9625]`: `{"name":"CONFIG_DEVICE_SPEC_WHITELIST","url":"Config/DeviceSpecWhitelist"}`. This resolves the path behind the ResourceIDDef entry. The actual whitelist table is not embedded in this manifest; this is a resource name/path mapping, not the data rows.
+- APK `assets/localConfig.json` (319 bytes) states `skipResourceDownload: true`, `serverUrl: http://127.0.0.1:8088/`, `CDNAddr: http://127.0.0.1:8088/sbt/ABHotUpdates/`, and `verAddr: http://127.0.0.1:8088/live/`. This strongly points the missing config payload toward server/CDN/live resources or existing capture data. Do not assume that the server currently serves this exact file until verified.
+- The first inventory artifact omitted the manifest extraction; run #2 added it. The run #2 artifact contains `extracted/resconf...` and `extracted/localConfig.json`.
+
+### Captured traffic search
+
+- Added `.github/workflows/scan-139-whitelist-har.yml` in commit `30fb30c4c5382656cc9a3420126fb7ec4363a4a7`.
+- Workflow run #1 ID `52781966367` was queued at last poll. It downloads the existing Research HAR captures plus `2022.Server.stuff.zip` and `nextdata.zip`, then searches URLs/response bodies and ZIP inventories for the whitelist resource path/name and ASUS identifier. Artifact target: `139-device-whitelist-captured-config-traffic`.
+
+### Other parallel static analyses
+
+- Graphics workflow run #46 ID `52781069407` is still in progress at Il2CppInspector metadata generation.
+- Spawn/waiting-room workflow run #182 ID `52781069352` is still in progress at method-address resolution.
+- Do not launch duplicates; poll these exact runs and inspect their artifacts when complete.
+
+### User testing status
+
+- No installation or on-device test is requested yet. Current work is static research and server/capture resource recovery. Do not ask the user to install anything until a specific, justified test build and a short test procedure are ready.
+- No APK patch, native binary patch, device spoof, PlayerPrefs edit or device setting change has been made.
+
+### Next steps
+
+1. Inspect the captured HAR search artifact for a response matching `Config/DeviceSpecWhitelist` or equivalent config resource ID/path.
+2. If captures lack it, inspect `2022.Server.stuff.zip` and the local server resource tree for the exact path and version/hash mapping; determine whether the required payload is available in existing Research assets.
+3. Poll runs #46 and #182 and record findings.
+4. Parse the actual whitelist rows and matching predicates before concluding anything about Pad 6 eligibility or high-FPS options.
