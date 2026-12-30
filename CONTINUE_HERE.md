@@ -998,3 +998,29 @@ Focused analysis workflow run #2: ID `52842369443`, job `163578992741`, success.
 Confidence: branch directions and constants above are confirmed by raw ARM instructions. Whether the UI callback is automatically emitted during initial UI construction is unresolved and must not be presented as confirmed. No device test, preference edit, whitelist change, or native patch was performed.
 
 Next: trace the UI-setting initialization/event registration path to determine whether `UISettingController__OnUIInit_m__3` is fired automatically at startup; correct the fast caller tracer to count the setter's unconditional tail branch (B) as well as BL calls; then update this checkpoint with the verified ordering.
+
+
+## 2026-12-31 — FPS UI-init callback correction (supersedes earlier caller-count wording)
+
+Focused tracer workflow run #6: ID `52844294431`, job `163585536362`, success. Artifact ID `18278713567`, SHA-256 `89793c32fb594e82cd6e3f984c52354353de2cac2514292020ef3dde2b9a8a61`.
+
+The earlier report counted only BL calls and missed tail branches. The corrected B+BL inventory finds:
+
+- `GameFacade.SetFrameRate`: COWGameEntry.Awake BL at `0x01E3D864`; `GameSettingData.SetHighFPSSetting` tail B at `0x01270E58`.
+- `GameSettingData.SetHighFPSSetting` callers:
+  - `UISettingController_OnQualityChange` tail B at `0x0197B1CC`, passes enum 1 (Off).
+  - `UISettingController__OnUIInit_m__3` BL at `0x0197C598`, passes enum 1 (Off) on its `r5==1` branch.
+  - `UISettingController__OnUIInit_m__E` tail B at `0x0197D594`, passes enum 0 (On).
+- `UISettingController_OnUIInit` calls `IsHighFramerate` at `0x01975CD0`, computes `r1 = r0 XOR 1` at `0x01975CE8`, and calls `UISettingToggleGroup_SetToggleValue` at `0x01975CF4`. Thus UI initialization selects the toggle opposite the IsHighFramerate boolean.
+- `UISettingToggleGroup_SetToggleValue` calls `UIToggle_set_value` at `0x01CAACE4`. `UIToggle_set_value` checks `mStarted` at object offset `0x4D); when started and the selection changes, it routes through `UIToggle_Set` at `0x0250FD24` with notify=1. `UIToggle_Set` can dispatch the toggle callback through `blx r3` at `0x025101B4`.
+- `UIToggle.Start` at `0x02510E5C` sets `mStarted=1` at `0x02510EF4`, then sets the initial state and clears `mInitSet` at `0x02510F10`.
+
+Therefore, after Awake's inverted request, UI initialization can correct the frame rate through the selected toggle callback: On callback `m__E` requests 60; Off callback `m__3` requests 30. This correction is conditional on the selected toggle actually changing from its serialized `startsActive` state after `UIToggle.Start`. The actual prefab `startsActive` values and exact callback registration binding are not yet inspected. Do not claim that the callback always fires during first UI initialization.
+
+Updated answer status:
+- No saved key: Awake requests 30 if whitelist default true, otherwise 60. If UI-init toggle callback fires, it corrects to 60 for true/On and 30 for false/Off. Final cold-start value is still conditional on prefab initial toggle state.
+- Saved HighFPS=0 + Quality=3: IsHighFramerate=true; Awake requests 30. UI init selects On and may fire `m__E` to request 60 if the On toggle changes. Thus 60 is possible without patch/whitelist change, but not proven unconditional from disassembly alone.
+- The inverted Awake branch remains confirmed; it is later potentially corrected by the UI event path.
+- The `UISettingController_OnQualityChange` Off=1 path is a quality-change handler, not a startup default path.
+
+The tracer now counts B and BL branches and includes UI toggle methods. No APK modification or device test. Next: inspect the actual UI prefab serialized `startsActive` values and callback registration, if the relevant unprotected asset is available; otherwise retain the conditional conclusion.
