@@ -34,3 +34,21 @@ AI DevSpecWhitelistDataManager_get_MatchingDevSpecWhitelistData 0x01E4C158
 AJ GameSettingData_GetMemoryLevel 0x0126EF74
 AK GameSettingData_GetHighFPSSetting 0x0126F328
 AL GameSettingData_GetShadowSetting 0x01270E74
+
+
+# 2026-12-30 FPS activation chain: preference setter, quality selection, UI toggle callbacks and runtime frame-rate application.
+AM GameSettingData_SetHighFPSSetting 0x01270D98
+AN GameSettingData_GetQuality 0x0126EA30
+AO GameSettingData_SetQuality 0x0126E884
+AP GameSettingData_GetGraphicQuality 0x0126EE40
+AQ GameFacade_SetFrameRate 0x015FA1AC
+AR UISettingController_OnUIInit 0x01973FF4
+AS UISettingView_OnInit 0x01CAAD10
+AT UISettingToggleGroup_Awake 0x01CA9714
+AU UISettingToggleGroup_OnEnable 0x01CA9954
+AV UISettingToggleGroup_SetTogglesGroup 0x01CA9FE8
+AW UISettingToggleGroup_OnValueChange 0x01CAA424
+AX UISettingToggleGroup_SetToggleValue 0x01CAAC30
+AY GraphicQualityConfigData_LoadDataFromConfig 0x0127DE68
+AZ GraphicQualityConfigData_GetCurrentConfig 0x0127EED8
+BA GameSettingData_GetMemoryLevel 0x0126EF74
