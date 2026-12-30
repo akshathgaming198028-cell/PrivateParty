@@ -195,6 +195,29 @@ def main(elf_path, metadata_path, output_path):
             lines.append(f"0x{ins.address:08X}: {ins.mnemonic:8} {ins.op_str}".rstrip())
         lines.append("")
 
+    lines.append("## PC-relative literal values in key/login methods")
+    for target_name in ("PlayerPrefsUtil_GenKeyWithUserPrefix", "PlayerPrefsUtil__cctor", "UIModelLogin_ProcessSuccessfulLogin"):
+        start = targets.get(target_name)
+        if start is None:
+            continue
+        idx = bisect.bisect_right(starts, start)
+        end = starts[idx] if idx < len(starts) else min(text_address + len(code), start + 0x3000)
+        end = min(end, start + 0x3000)
+        lines.append(f"### {target_name} @ 0x{start:08X}")
+        for ins in disassemble_range(start, end):
+            if ins.mnemonic.lower() != "ldr" or not ins.operands or ins.operands[1].type != 3:
+                continue
+            mem = ins.operands[1].mem
+            if mem.base != 11:  # ARM PC register
+                continue
+            literal_va = (ins.address + 8 + mem.disp) & 0xFFFFFFFF
+            literal_off = literal_va - text_address
+            if literal_off < 0 or literal_off + 4 > len(code):
+                continue
+            value = struct.unpack_from("<I", code, literal_off)[0]
+            lines.append(f"0x{ins.address:08X}: {ins.op_str} ; literal@0x{literal_va:08X}=0x{value:08X}")
+        lines.append("")
+
     lines.append("## Call-site register context")
     for target_name in ("GameFacade_SetFrameRate", "GameSettingData_SetHighFPSSetting"):
         for callsite, caller_start, caller_name, branch_kind in calls.get(target_name, []):
