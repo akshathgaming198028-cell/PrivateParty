@@ -54,10 +54,18 @@ jobs:
             docs/ghidra/139_feature_targets.txt \
             build/139-feature-methods.txt \
             "$RUNNER_TEMP/ghidra-project"
+          python3 tools/report_methods.py build/metadata.json build/login-method-report.txt
+          grep -nEi 'public[[:space:]]+.*(class|struct|enum).*login|PropID_LoginRet|PlatformRegister|LoginRet' build/types.cs > build/login-type-candidates.txt || true
+          cat build/login-type-candidates.txt
+          cat build/login-method-report.txt
           cat build/139-feature-methods.txt
       - uses: actions/upload-artifact@v4
         with:
           name: 139-feature-method-decompilation
-          path: build/139-feature-methods.txt
+          path: |
+            build/139-feature-methods.txt
+            build/login-method-report.txt
+            build/login-type-candidates.txt
+            build/types.cs
           if-no-files-found: error
           retention-days: 30
