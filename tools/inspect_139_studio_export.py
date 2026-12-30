@@ -22,6 +22,16 @@ for info in z.infolist():
             lo=max(0,i-8); hi=min(len(lines),i+20)
             snippets.append(f"--- {info.filename}:{i+1} ---\\n"+"\\n".join(f"{j+1}: {lines[j]}" for j in range(lo,hi)))
         hits.append("\\n".join(snippets))
+# Extract managed assemblies so we can determine whether original CIL bodies survived IL2CPP export.
+managed=out/"managed"; managed.mkdir(exist_ok=True)
+managed_rows=[]
+for info in z.infolist():
+    if info.filename.startswith("assets/bin/Data/Managed/") and info.filename.lower().endswith(".dll"):
+        dest=managed/Path(info.filename).name
+        dest.write_bytes(z.read(info))
+        import hashlib
+        managed_rows.append(f"{dest.name} size={dest.stat().st_size} sha256={hashlib.sha256(dest.read_bytes()).hexdigest()}")
+(managed/"managed-assemblies.txt").write_text("\\n".join(managed_rows),encoding="utf-8")
 (out/"archive-inventory.txt").write_text("\\n".join(inventory),encoding="utf-8")
 (out/"key-related-hits.txt").write_text("\\n\\n".join(hits),encoding="utf-8")
 print(f"entries={len(inventory)} key_related_files={len(hits)}")
