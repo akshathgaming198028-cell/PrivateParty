@@ -160,7 +160,7 @@ jobs:
                                     "node_flags":nflags,"cab_output":str(member_path),
                                     "string_hits":[k.decode() for k in [b"DeviceSpecWhitelist",b"CONFIG_DEVICE_SPEC_WHITELIST",b"ASUS_Z01QD"] if k.lower() in member.lower()]}
                           import re
-                          printable=re.findall(rb"[\\x20-\\x7e]{5,}",member)
+                          printable=re.findall(rb"[ -~]{5,}",member)
                           node_row["printable_strings"]=[x.decode("utf-8","replace") for x in printable
                               if re.search(rb"device|spec|white|fps|graphic|quality|asus|whitelist",x,re.I)][:300]
                           rows.append(node_row)
