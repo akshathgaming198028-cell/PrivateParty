@@ -27,6 +27,9 @@ METHODS = [
     ("Resources.Load", 0x023B63A8, 0x023B6474),
     ("ResDecryption..cctor", 0x01AA314C, 0x01AA31EC),
     ("ResourceManager.GetResFieldInfoByName", 0x01ABDA68, 0x01ABDB48),
+    ("Key.get_InitVectorKeys", 0x021F2280, 0x021F2330),
+    ("Key.get_Keys", 0x021F2330, 0x021F2B50),
+    ("Key..cctor", 0x021F2B50, 0x021F2C64),
     # Known ARM-state controls from the already verified 1.39 disassembly.
     ("CONTROL.GameFacade.SetFrameRate", 0x015FA1AC, 0x015FA2A4),
     ("CONTROL.COWGameEntry.Awake", 0x01E3CE54, 0x01E3D9D4),
