@@ -322,6 +322,27 @@ function install() {
                     ' methodInfo=' + args[3]);
             }
         });
+    // 1.39's game-specific RUDP message handlers (separate from Unity UNet IDs).
+    attach(mod.base, 'RobotClient_GameBase.OnMsgJoinMatchRes', 0x02402158,
+        function(args) {
+            emit('RobotClient.OnMsgJoinMatchRes', 'message=' + args[1]);
+        });
+    attach(mod.base, 'RobotClient_GameBase.OnMsgPlayerJoin', 0x0240234C,
+        function(args) {
+            emit('RobotClient.OnMsgPlayerJoin', 'message=' + args[1]);
+        });
+    attach(mod.base, 'RobotClient_GameBase.OnMsgPlayerDead', 0x0240259C,
+        function(args) {
+            emit('RobotClient.OnMsgPlayerDead', 'message=' + args[1]);
+        });
+    attach(mod.base, 'RobotClient_GameBase.OnMsgBattleStart', 0x024026B0,
+        function(args) {
+            emit('RobotClient.OnMsgBattleStart', 'message=' + args[1]);
+        });
+    attach(mod.base, 'RobotClient_GameBase.OnMsgMatchEnd', 0x024027F8,
+        function(args) {
+            emit('RobotClient.OnMsgMatchEnd', 'message=' + args[1]);
+        });
     // Unity UNet system-message registration is separate from the game's UDP dispatcher.
     attach(mod.base, 'NetworkClient.RegisterHandler', 0x00EFE398,
         function(args) {
