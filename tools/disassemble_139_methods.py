@@ -116,7 +116,7 @@ TARGETS = [
     "GameSettingData_GetShadowSetting", "GameSettingData_IsHDGraphics",
     "GameSettingData_SetHighFPSSetting", "GameSettingData_GetQuality",
     "GameSettingData_SetQuality", "GameSettingData_GetGraphicQuality",
-    "GameFacade_SetFrameRate", "UISettingController_OnUIInit",
+    "GameFacade_SetFrameRate", "GameFacade__cctor", "UISettingController_OnUIInit",
     "UISettingToggleGroup_OnEnable", "UISettingToggleGroup_SetTogglesGroup",
     "UISettingToggleGroup_OnValueChange", "UISettingToggleGroup_SetToggleValue",
     "GraphicQualityConfigData_LoadDataFromConfig", "GraphicQualityConfigData_GetCurrentConfig",
