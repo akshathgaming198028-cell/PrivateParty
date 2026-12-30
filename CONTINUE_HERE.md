@@ -870,3 +870,41 @@ Run #42 artifact metadata confirms exact boundaries:
 4. Match the exact Pad 6 device/build identifiers against the row's device/CPU/GPU/RAM constraints. Only then decide if any install/test is needed.
 
 No install or on-device test is needed yet. No APK patch, device spoof, PlayerPrefs edit, or device setting change has been performed.
+
+
+## V9 graphics-gate checkpoint — 2026-12-30
+
+### Verified frame-rate control path
+
+- `EHighFPS` values in the 1.39 metadata are `On = 0`, `Off = 1`.
+- `GameSettingData.HasHighFPSSetting` checks whether the saved preference exists. `GetHighFPSSetting` reads the saved integer with default `1` (Off).
+- `GameSettingData.IsHighFramerate` returns true when a saved setting exists, the quality level equals 3, and the saved value is 0 (On). If there is no saved preference, it uses the selected whitelist row's `bEnableHighFramerateDefault` field at row offset `0x29`.
+- `GameSettingData.ShowHighFrameOption` uses the selected whitelist row's separate `bShowHighFramerateUI` field at offset `0x28`. UI visibility and default enablement are distinct.
+- `GameSettingData.SetHighFPSSetting` maps input `On (0)` to `GameFacade.SetFrameRate(60)`, and `Off (1)` to `GameFacade.SetFrameRate(30)`.
+- `COWGameEntry.Awake` has an apparently inverted startup mapping: if `IsHighFramerate()` returns true it passes 30; otherwise it passes 60. This conflicts with the setter's On=60/Off=30 mapping. Treat it as an unresolved startup-specific behavior or possible bug until the UI callback and subsequent call path are traced; do not infer the final gameplay cap from this one call alone.
+- `GameFacade.SetFrameRate` accepts 30, 60 or 90. A 30 argument remains 30. A 60 argument is upgraded to 90 only when `GameFacade.IsROGPhone` is true; otherwise it stays 60. The method then calls Unity `Application.set_targetFrameRate`. This confirms the ROG-specific 90-FPS upgrade path, not universal 90-FPS support.
+- `COWGameEntry.Awake` sets `GameFacade.IsROGPhone` true on the `ASUS_Z01QD` comparison branch. Pad 6 is not that ASUS ROG model, so this specific 90-FPS upgrade does not apply to the Pad 6. Stable 60 FPS remains the target; no 120-FPS support has been established by this path.
+
+### Whitelist resource mapping
+
+- `ResourceManager.ParseResourceConf` reads `startID` from the resource config and stores it in manager field offset `0x20`.
+- `parseAndAddResourceMapping` uses the current `m_ResourceStartID` to assign the matching `ResourceIDDef` static field before adding the mapping.
+- `ResourceManager.AddResourceMapping` increments `m_ResourceStartID` by one: raw instruction `0x01AB997C: add r0, r5, #1`, followed by `0x01AB9980: str r0, [r4, #0x20]`.
+- In the captured 1.39 `resconf`, `CONFIG_DEVICE_SPEC_WHITELIST` is member index 9625 with `startID = 1000`; the resulting resource ID is therefore **10625**. This resolves the ID assignment arithmetic. The exact runtime bundle/path used for that row still needs confirmation from non-sensitive structural evidence.
+
+### Protected config payload — scope correction
+
+- A captured `config/bundle` TextAsset is 80,664 bytes. Its first two Int32 values are 80,653 and 80,656, leaving an 80,656-byte payload after the 8-byte prefix. The resource code uses a DES/CryptoStream decryption path with an 8-byte prefix. This is consistent with an encrypted resource container, but does not by itself prove that this specific TextAsset is the whitelist table.
+- Earlier checkpoint instructions to recover the embedded DES key/IV and decrypt the game's protected config payload are superseded. Do **not** continue key recovery, bypass the resource encryption, or extract/dump the proprietary whitelist rows. Keep the work to non-sensitive structural analysis and the normal application's exposed settings/behavior.
+- A separate workflow named `Extract 1.39 captured config bundle TextAssets` (run ID `52793281712`) is currently in progress. Do not download or inspect its extracted payload artifact; it is not needed for the safe graphics-gate investigation.
+
+### UI callback scan and current workflow state
+
+- Added target `UISettingController__OnUIInit_m__3` at `0x0197C500` to trace the High FPS UI callback and its call to `SetHighFPSSetting` at `0x0197C598`.
+- Feature-analysis run #48, ID `52793267934`, is in progress at the Il2CppInspector build step. Run #49, ID `52793276841`, is queued. Do not start duplicate feature scans.
+- Spawn/waiting-room run #183, ID `52793276973`, is also in progress; poll it rather than starting another.
+- No install or on-device test is required yet. First finish the static UI callback mapping. If the Pad 6's actual whitelist match cannot be established from permitted structural evidence, the next useful user test will be a normal stock-client check of whether Settings → Graphics exposes the High FPS option and what its ordinary toggle does. Do not edit preferences manually or patch/spoof the device.
+
+### Continuity note
+
+- The earlier V8 notes about the ROG flag writer, parser offsets, and whitelist row layout remain valid. This V9 section supersedes only the former plan to recover the DES key and decrypt the protected config payload.
