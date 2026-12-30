@@ -1,0 +1,29 @@
+#!/usr/bin/env python3
+"""Inventory the supplied IL2CPP Studio export and extract Key-related text evidence."""
+import re, sys, zipfile
+from pathlib import Path
+src=Path(sys.argv[1]); out=Path(sys.argv[2]); out.mkdir(parents=True,exist_ok=True)
+z=zipfile.ZipFile(src)
+inventory=[]
+needles=("m_InitVectorKeys","m_Keys","Key.get_Keys","class Key","Key__cctor","ResDecryption","DESCryptoServiceProvider")
+hits=[]
+for info in z.infolist():
+    inventory.append(f"{info.file_size:10d} {info.filename}")
+    if info.is_dir() or info.file_size>30_000_000: continue
+    ext=Path(info.filename).suffix.lower()
+    if ext not in (".cs",".txt",".json",".xml",".h",".cpp",".c",".il",".log",".md"): continue
+    try: data=z.read(info).decode("utf-8","replace")
+    except Exception: continue
+    if any(n in data for n in needles):
+        lines=data.splitlines()
+        matched=[i for i,line in enumerate(lines) if any(n in line for n in needles)]
+        snippets=[]
+        for i in matched:
+            lo=max(0,i-8); hi=min(len(lines),i+20)
+            snippets.append(f"--- {info.filename}:{i+1} ---\\n"+"\\n".join(f"{j+1}: {lines[j]}" for j in range(lo,hi)))
+        hits.append("\\n".join(snippets))
+(out/"archive-inventory.txt").write_text("\\n".join(inventory),encoding="utf-8")
+(out/"key-related-hits.txt").write_text("\\n\\n".join(hits),encoding="utf-8")
+print(f"entries={len(inventory)} key_related_files={len(hits)}")
+print("\\n".join(inventory[:80]))
+print((out/"key-related-hits.txt").read_text(encoding="utf-8")[:12000])
