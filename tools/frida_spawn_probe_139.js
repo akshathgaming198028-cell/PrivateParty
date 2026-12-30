@@ -1779,6 +1779,42 @@ function install() {
         function(args) {
             emit('ClientScene.OnRPCMessage', 'message=' + args[1]);
         });
+    attach(mod.base, 'NetworkIdentity.HandleCommand', 0x00F08A10,
+        function(args) {
+            emit('NetworkIdentity.HandleCommand',
+                'identity=' + args[0] + ' cmd_hash=' + args[1].toInt32() +
+                ' reader=' + args[2]);
+        });
+    attach(mod.base, 'NetworkIdentity.HandleRPC', 0x00EE8D80,
+        function(args) {
+            emit('NetworkIdentity.HandleRPC',
+                'identity=' + args[0] + ' rpc_hash=' + args[1].toInt32() +
+                ' reader=' + args[2]);
+        });
+    attach(mod.base, 'NetworkBehaviour.InvokeCommand', 0x00EF4F7C,
+        function(args) {
+            emit('NetworkBehaviour.InvokeCommand',
+                'behaviour=' + args[0] + ' cmd_hash=' + args[1].toInt32() +
+                ' reader=' + args[2]);
+        });
+    attach(mod.base, 'NetworkBehaviour.InvokeRPC', 0x00EF565C,
+        function(args) {
+            emit('NetworkBehaviour.InvokeRPC',
+                'behaviour=' + args[0] + ' rpc_hash=' + args[1].toInt32() +
+                ' reader=' + args[2]);
+        });
+    attach(mod.base, 'NetworkBehaviour.RegisterCommandDelegate', 0x00EF5E68,
+        function(args) {
+            emit('NetworkBehaviour.RegisterCommandDelegate',
+                'invoke_class=' + args[1] + ' cmd_hash=' + args[2].toInt32() +
+                ' delegate=' + args[3]);
+        });
+    attach(mod.base, 'NetworkBehaviour.RegisterRpcDelegate', 0x00EF62CC,
+        function(args) {
+            emit('NetworkBehaviour.RegisterRpcDelegate',
+                'invoke_class=' + args[1] + ' rpc_hash=' + args[2].toInt32() +
+                ' delegate=' + args[3]);
+        });
     attach(mod.base, 'PlayerSetup.InvokeCmdCmdCreateChar', 0x01B6233C,
         function(args) {
             emit('PlayerSetup.InvokeCmdCmdCreateChar',
