@@ -127,6 +127,12 @@ def parse_platform_register_request(message):
             value, pos = _read_varint(message, pos)
             if field == 5:
                 result["avatar_id"] = value
+            elif field == 6:
+                result["platform_type"] = value
+            elif field == 7:
+                result["platform_sdk_id"] = value
+            elif field == 8:
+                result["source"] = value
         elif wire == 1:
             pos += 8
             if pos > len(message):
@@ -140,6 +146,12 @@ def parse_platform_register_request(message):
             pos = end
             if field == 1:
                 result["nickname"] = value.decode("utf-8").strip()
+            elif field == 2:
+                result["access_token"] = value.decode("utf-8")
+            elif field == 3:
+                result["open_id"] = value.decode("utf-8")
+            elif field == 4:
+                result["region"] = value.decode("utf-8")
         elif wire == 5:
             pos += 4
             if pos > len(message):
@@ -149,6 +161,8 @@ def parse_platform_register_request(message):
     nickname = result.get("nickname", "")
     if not nickname or len(nickname) > 32:
         raise ValueError("PlatformRegisterReq nickname is empty or too long")
+    if not result.get("access_token") or not result.get("open_id"):
+        raise ValueError("PlatformRegisterReq is missing guest identity")
     return result
 
 
@@ -1374,6 +1388,9 @@ class H(http.server.BaseHTTPRequestHandler):
         if self.command.upper() == 'POST' and path == '/PlatformRegister':
             try:
                 registration = parse_platform_register_request(request_body)
+                account = ACCOUNT_STORE.inspect(registration["access_token"])
+                if account is None or account.get("open_id") != registration["open_id"]:
+                    raise ValueError("PlatformRegister guest identity mismatch")
                 saved = save_local_profile(
                     registration["nickname"], registration.get("avatar_id", 0)
                 )
