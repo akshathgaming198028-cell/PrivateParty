@@ -19,7 +19,9 @@ on:
       - "tools/test_srv139_aux_tcp.py"
       - "tools/update_embedded_server.py"
       - "tools/verify_embedded_139_apk.py"
-      - "tools/test_update_embedded_server.py"
+      - "tools/test_update_embedded_server.py tools/test_139_game_opening_replay.py tools/analyze_139_game_opening_replay.py"
+      - "tools/test_139_game_opening_replay.py"
+      - "tools/analyze_139_game_opening_replay.py"
       - "docs/server/guest_accounts.py"
       - "tools/test_139_guest_login.py"
       - "tools/unet_139_wire.py"
@@ -70,5 +72,6 @@ jobs:
           python3 -m unittest -v test_mode_routing
           cd ../.. && python3 tools/test_srv139_aux_tcp.py -v
           python3 tools/test_update_embedded_server.py -v
+          python3 tools/test_139_game_opening_replay.py -v
           python3 -m unittest -v tools.test_unet_139_wire
           python3 tools/test_analyze_139_aux_tcp.py
