@@ -66,9 +66,8 @@ jobs:
           set -euo pipefail
           pip install --quiet UnityPy
           python3 - <<'PY'
-          import gzip, io, json
+          import gzip, json
           from pathlib import Path
-          import UnityPy
           out=Path("build"); rows=[]
           for p in sorted(out.glob("*-body.bin")):
               if p.stat().st_size == 0:
@@ -78,26 +77,6 @@ jobs:
                   # HAR stores the HTTP gzip transfer body. Unwrap it before UnityFS parsing.
                   if raw.startswith(bytes([0x1f,0x8b])):
                       raw=gzip.decompress(raw)
-                  unpacked=out/(p.stem+".unityfs")
-                  unpacked.write_bytes(raw)
-                  env=UnityPy.load(str(unpacked))
-                  env.load_files(list(env.files.keys()))
-                  files=getattr(env,"files",{})
-                  outer_debug=[]
-                  for key,value in files.items():
-                      outer_debug.append({"name":str(key),"type":type(value).__name__,
-                                          "signature":getattr(value,"signature",None),
-                                          "version":getattr(value,"version",None),
-                                          "engine":getattr(value,"version_engine",None),
-                                          "inner_names":[str(k) for k in getattr(value,"files",{}).keys()],
-                                          "inner_types":[type(v).__name__ for v in getattr(value,"files",{}).values()],
-                                          "attributes":[k for k in dir(value) if not k.startswith("_")][:45]})
-                  rows.append({"file":p.name,"env_type":type(env).__name__,
-                               "file_count":len(files) if hasattr(files,"__len__") else None,
-                               "file_names":[str(k) for k in list(files.keys())[:20]] if hasattr(files,"keys") else [],
-                               "outer_debug":outer_debug,
-                               "env_object_count":len(env.objects) if hasattr(env.objects,"__len__") else None,
-                               "env_attributes":[k for k in dir(env) if not k.startswith("_")][:60]})
                   # UnityPy's top-level bundle wrapper can leave CAB members unparsed for
                   # this older UnityFS layout. Unpack UnityFS directory entries explicitly.
                   import struct, lzma
@@ -164,39 +143,6 @@ jobs:
                           node_row["printable_strings"]=[x.decode("utf-8","replace") for x in printable
                               if re.search(rb"device|spec|white|fps|graphic|quality|asus|whitelist",x,re.I)][:300]
                           rows.append(node_row)
-                  # Inspect the bundle's immediate directory entries as well as parsed objects.
-                  for outer_name, outer in getattr(env,"files",{}).items():
-                      inner_files=getattr(outer,"files",{})
-                      for inner_name, inner in inner_files.items():
-                          row={"file":p.name,"inner_name":str(inner_name),"inner_type":type(inner).__name__}
-                          if hasattr(inner,"bytes"):
-                              raw_inner=bytes(inner.bytes)
-                              row["inner_size"]=len(raw_inner)
-                              dest=out/(p.stem+"-"+str(inner_name).replace("/","_")+".inner.bin")
-                              dest.write_bytes(raw_inner)
-                              row["inner_output"]=str(dest)
-                              for needle in [b"DeviceSpecWhitelist",b"CONFIG_DEVICE_SPEC_WHITELIST",b"ASUS_Z01QD"]:
-                                  if needle.lower() in raw_inner.lower():
-                                      row.setdefault("string_hits",[]).append(needle.decode())
-                          objects=getattr(inner,"objects",{})
-                          object_iter=objects.values() if hasattr(objects,"values") else objects
-                          for obj in object_iter:
-                              try:
-                                  data=obj.read()
-                                  objrow={"file":p.name,"inner_name":str(inner_name),
-                                          "type":obj.type.name,"path_id":obj.path_id}
-                                  if obj.type.name == "TextAsset":
-                                      name=str(getattr(data,"m_Name","unnamed"))
-                                      script=getattr(data,"m_Script",b"")
-                                      raw=script.encode() if isinstance(script,str) else bytes(script)
-                                      dest=out/(p.stem+"-"+name.replace("/","_")+".txt")
-                                      dest.write_bytes(raw)
-                                      objrow.update({"name":name,"size":len(raw),"output":str(dest)})
-                                  rows.append(objrow)
-                              except Exception as e:
-                                  rows.append({"file":p.name,"inner_name":str(inner_name),
-                                               "path_id":obj.path_id,"read_error":str(e)})
-                          rows.append(row)
               except Exception as e:
                   rows.append({"file":p.name,"bundle_error":str(e)})
           (out/"unity-bundle-objects.json").write_text(json.dumps(rows,indent=2))
