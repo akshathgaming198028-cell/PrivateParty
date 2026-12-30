@@ -128,6 +128,9 @@ function safeListCount(value) {
 function safeReadU32(pointer, offset) {
     try { return pointer.add(offset).readU32(); } catch (e) { return -1; }
 }
+function safeReadPointer(pointer, offset) {
+    try { return pointer.add(offset).readPointer(); } catch (e) { return ptr(0); }
+}
 
 function safeReadU8(pointer, offset) {
     try { return pointer.add(offset).readU8(); } catch (e) { return -1; }
@@ -1894,7 +1897,74 @@ function install() {
         });
     attach(mod.base, 'PlayerSetup.UMAFinished', 0x01B61FEC,
         function(args) {
-            emit('PlayerSetup.UMAFinished', 'this=' + args[0] + ' uma_data=' + args[1]);
+            emit('PlayerSetup.UMAFinished',
+                'this=' + args[0] + ' thisUMA=' + safeReadPointer(args[0], 0x20) +
+                ' uma_data=' + args[1]);
+        });
+
+    // UMA pipeline gates: initialization, context availability, recipe load,
+    // and the completion event that should eventually call PlayerSetup.UMAFinished.
+    attach(mod.base, 'UMAAvatarBase.Initialize', 0x01901440,
+        function(args) {
+            this.avatar = args[0];
+            emit('UMAAvatarBase.Initialize.enter', 'avatar=' + args[0]);
+        }, function() {
+            const avatar = this.avatar;
+            emit('UMAAvatarBase.Initialize.leave',
+                'context=' + safeReadPointer(avatar, 0x0c) +
+                ' uma_data=' + safeReadPointer(avatar, 0x10) +
+                ' recipe=' + safeReadPointer(avatar, 0x14) +
+                ' generator=' + safeReadPointer(avatar, 0x1c));
+        });
+    attach(mod.base, 'UMAContext.FindInstance', 0x019017E4,
+        function() {}, function(retval) {
+            emit('UMAContext.FindInstance', 'context=' + retval);
+        });
+    attach(mod.base, 'UMAContext.Validate', 0x01B7EDA8,
+        function(args) {
+            this.context = args[0];
+            emit('UMAContext.Validate.enter', 'context=' + args[0]);
+        }, function(retval) {
+            emit('UMAContext.Validate.leave',
+                'context=' + this.context + ' valid=' + retval.toInt32());
+        });
+    attach(mod.base, 'UMADynamicAvatar.Awake', 0x0192DBD0,
+        function(args) {
+            this.avatar = args[0];
+            emit('UMADynamicAvatar.Awake.enter', 'avatar=' + args[0]);
+        }, function() {
+            const avatar = this.avatar;
+            emit('UMADynamicAvatar.Awake.leave',
+                'context=' + safeReadPointer(avatar, 0x0c) +
+                ' uma_data=' + safeReadPointer(avatar, 0x10) +
+                ' recipe=' + safeReadPointer(avatar, 0x14) +
+                ' generator=' + safeReadPointer(avatar, 0x1c) +
+                ' load_on_start=' + safeReadU8(avatar, 0x34));
+        });
+    attach(mod.base, 'UMADynamicCharacterAvatarRecipe.Load', 0x0192E110,
+        function(args) {
+            this.recipe = args[0];
+            emit('UMADynamicCharacterAvatarRecipe.Load.enter',
+                'recipe=' + args[0] + ' uma_recipe=' + args[1] +
+                ' context=' + args[2]);
+        }, function() {
+            emit('UMADynamicCharacterAvatarRecipe.Load.leave', 'recipe=' + this.recipe);
+        });
+    attach(mod.base, 'UMAData.add_OnCharacterCreated', 0x016CF0E0,
+        function(args) {
+            emit('UMAData.add_OnCharacterCreated',
+                'uma_data=' + args[0] + ' delegate=' + args[1]);
+        });
+    attach(mod.base, 'UMAData.FireCharacterCompletedEvents', 0x016D0414,
+        function(args) {
+            const data = args[0];
+            emit('UMAData.FireCharacterCompletedEvents',
+                'uma_data=' + data +
+                ' renderer=' + safeReadPointer(data, 0x0c) +
+                ' generator=' + safeReadPointer(data, 0x14) +
+                ' cancelled=' + safeReadU8(data, 0x3c) +
+                ' uma_root=' + safeReadPointer(data, 0x50) +
+                ' recipe=' + safeReadPointer(data, 0x54));
         });
 
     // Local player creation and network-state initialization.
