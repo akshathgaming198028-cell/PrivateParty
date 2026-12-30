@@ -603,3 +603,12 @@ PC smoke test `tools/test_139_guest_login.py` passes through grant, valid/invali
 Caveats: this is PC/code-level proof, not device proof. The generated session JWT uses a per-install local signing secret; client acceptance is unknown until device validation. The purchase persistence helper is tested but the actual 1.39 in-game purchase endpoint has not yet been identified/wired. Verify real first-install request ordering/token placement and client response acceptance before claiming Gate 1 passed.
 
 APK workflow changes now package the account module and upload the signed APK as a workflow artifact. Build runs #19 and #20 were pending at the time this handoff was written; previous runs reached signing but failed optional release upload with HTTP 404. Check latest run/artifact status next. Then continue with actual first-install login/menu verification, not waiting-island work until Gate 1 passes.
+
+
+## V7 handoff — real OAuth HTTP shapes and GetLoginData gate (2026-12-30)
+
+Gate 1 now has HTTP-level regression coverage for the observed 1.39 client shape. Grant POST accepts form-encoded uid, password, response_type=token, client_type=2; empty, new, and legacy numeric UID hints are treated as hints only and never adopted. It always generates a fresh local UID/open ID and returns only the expected grant JSON fields. Inspect accepts /oauth/token/inspect?token=..., validates only the locally persisted unexpired token, returns the expected inspect JSON fields, and rejects unknown tokens with JSON 401.
+
+The test also verifies MajorLogin account/session response and GetLoginData's top-level + nested UID rewrite, blank nickname on first install, and saved nickname after name creation. Latest protocol CI run #472 passed 43 server tests, 5 UNet tests, 2 analyzer tests, compile checks and the guest-login relaunch smoke test.
+
+Training does not exist in original 1.39; it is excluded from this restoration and mode-list scope. The next step is finish candidate APK CI, then validate the actual first-install request order and local session JWT acceptance on-device. After first menu, identify the actual 1.39 mode list and mode-selection routes from the original client/captures. Keep Smokey Training as reference-only, not a 1.39 feature.
