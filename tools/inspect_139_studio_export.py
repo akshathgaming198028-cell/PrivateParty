@@ -24,6 +24,20 @@ for info in z.infolist():
         hits.append("\\n".join(snippets))
 # Extract managed assemblies so we can determine whether original CIL bodies survived IL2CPP export.
 # Preserve exact Key and resource-decryption C# / IL export files for direct review.
+# Extract the parsed metadata sections and string-literal index for independent validation.
+meta_dir=out/"metadata"; meta_dir.mkdir(exist_ok=True)
+wanted=("_artifacts/metadata/metadata-report.json",
+        "_artifacts/metadata/sections/metadataUsageLists.bin",
+        "_artifacts/metadata/sections/metadataUsagePairs.bin",
+        "_artifacts/metadata/sections/stringLiteral.bin",
+        "_artifacts/metadata/sections/stringLiteralData.bin",
+        "_artifacts/metadata/sections/methods.bin",
+        "_artifacts/strings/strings.json")
+for info in z.infolist():
+    norm=info.filename.replace("\\\\","/")
+    if any(norm.endswith(w) for w in wanted):
+        dest=meta_dir/Path(norm).name
+        dest.write_bytes(z.read(info))
 source_dir=out/"key-source"; source_dir.mkdir(exist_ok=True)
 for info in z.infolist():
     base=Path(info.filename).name.lower()
