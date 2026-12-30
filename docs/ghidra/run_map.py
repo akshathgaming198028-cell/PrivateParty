@@ -61,7 +61,7 @@ with pyghidra.open_program(str(decrypted_path), project_location=proj_dir,
             # These 1.39 method RVAs are 4-byte aligned ARM-state entries.
             # The native-code disassembler used for this build also decodes ARM mode.
             # Clear stale/conflicting mode context before forcing the known ARM state.
-            program.getProgramContext().clearRegisterValue(tmode, addr, addr.add(0x1000))
+            program.getProgramContext().clearRegister(tmode, addr, addr.add(0x1000))
             program.getProgramContext().setValue(tmode, addr, addr.add(0x1000), BigInteger.ZERO)
             flat.disassemble(addr)
             f = flat.getFunctionAt(addr)
