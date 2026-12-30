@@ -1058,3 +1058,7 @@ Although the game-side preference is confirmed as integer HighFPS, the Android/U
 3. Only after both are confirmed, make the single agreed test build: write integer HighFPS=0, log key/value and readback, set both debug override/display true, change nothing else, then report run number, artifact and APK SHA-256. Device observation is still required to report the actual Pad 6 FPS.
 
 No APK patch, PlayerPrefs mutation, whitelist change, or device test has been performed.
+
+## 2026-12-31 — Follow-up FPS/UI disassembly queued
+
+Added PlayerPrefsUtil_GetInt/SetInt/HasKey, GameSettingData_GetQuality/SetQuality, GameConfig debug-info getters, UIDebugInfoController_OnUIInit, HUDFPS_Start/Update, and FPSCounter_Awake/Start/Update/GetCurrentFPS to the focused ARM disassembly target set. The change is commit 2fa2d7d887260142cb1bc64e0db7b78e48f0ceff. The triggered focused workflow is run #8, ID 52850570575, queued at last check (job 163606878949). It reuses the exact metadata artifact and Research ARMv7 library; it is analysis-only and does not build or modify an APK. Next: inspect its completed disassembly for the measured FPS display and PlayerPrefs setter path, then resolve the Unity Android preference backing-store/write path before any test APK change.
