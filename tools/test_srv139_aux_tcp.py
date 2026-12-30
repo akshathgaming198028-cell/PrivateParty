@@ -126,7 +126,10 @@ class AuxiliaryTcpTests(unittest.TestCase):
                 self.assertIn("application/json", bad_shape.response_headers["Content-Type"])
 
                 self.srv.ACCOUNT_STORE = test_store
-                login = self._invoke_http("/MajorLogin", method="POST")
+                login = self._invoke_http(
+                    "/MajorLogin", method="POST", body=bytes(762),
+                    headers={"Content-Type": "application/octet-stream",
+                             "Authorization": "Bearer local-test-session"})
                 self.assertEqual(login.status, 200)
                 login_fields = self.srv.parse_proto_fields(login.wfile.getvalue())
                 self.assertEqual(next(value for field, wire, value in login_fields if field == 1 and wire == 0), grant["uid"])
@@ -142,7 +145,10 @@ class AuxiliaryTcpTests(unittest.TestCase):
             self.srv.ACCOUNT_STORE = self.srv.GuestAccountStore(account_path)
             try:
                 grant = self.srv.ACCOUNT_STORE.grant()
-                first = self._invoke_http("/GetLoginData", method="POST")
+                first = self._invoke_http(
+                    "/GetLoginData", method="POST", body=bytes(762),
+                    headers={"Content-Type": "application/octet-stream",
+                             "Authorization": "Bearer local-test-session"})
                 self.assertEqual(first.status, 200)
                 fields = self.srv.parse_proto_fields(first.wfile.getvalue())
                 self.assertEqual(
@@ -157,7 +163,10 @@ class AuxiliaryTcpTests(unittest.TestCase):
                     next(v for f, w, v in fields if f == 4 and w == 2), b"")
 
                 self.assertTrue(self.srv.save_local_profile("OfflineGuest", 7))
-                after_name = self._invoke_http("/GetLoginData", method="POST")
+                after_name = self._invoke_http(
+                    "/GetLoginData", method="POST", body=bytes(762),
+                    headers={"Content-Type": "application/octet-stream",
+                             "Authorization": "Bearer local-test-session"})
                 after_fields = self.srv.parse_proto_fields(after_name.wfile.getvalue())
                 self.assertEqual(
                     next(v for f, w, v in after_fields if f == 4 and w == 2),
