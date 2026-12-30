@@ -459,3 +459,16 @@ The same artifact `18199259683` also resolves the ObjectSpawn message layout fro
 5. `rotation`: `Quaternion` (16 bytes), offset `0x2C`; the deserializer reads it when at least 16 bytes remain, while the serializer writes it.
 
 This is now enough to recognize a real Unity ObjectSpawn message structurally once its enclosing transport frame is located. The Frida probe has been extended to log parsed spawn netId, position and payload length, without dumping the payload. The Owner(4) message separately supplies the local controller assignment. Expected successful order is therefore spawn/register identity -> OnStartClient -> owner assignment/CheckForOwner -> SetLocalPlayer -> InternalAddPlayer -> PlayerSetup.OnStartLocalPlayer. Still need packed-UInt32 byte encoding and capture/runtime correlation before constructing a server reply.
+
+
+## PlayerSetup requires a client Command -> server RPC round-trip — 2026-12-30
+
+The recovered 1.39 PlayerSetup methods show that ownership alone is not the whole character spawn:
+
+- `PlayerSetup.OnStartLocalPlayer` (`0x01B61688`) obtains the local player's saved-character string and avatar ID, then calls `PlayerSetup.CallCmdCreateChar` (`0x01B61748`).
+- `CallCmdCreateChar` checks client/server state and serializes the string plus UInt32 avatar ID before calling Unity `NetworkBehaviour.SendCommandInternal` (`0x00EF4C7C`).
+- The server-side generated command entry is `PlayerSetup.CmdCreateChar` (`0x01B619F0`); its body routes to the generated RPC-send wrapper.
+- `PlayerSetup.CallRpcCreateChar` (`0x01B619F4`) sends the same saved-character string and avatar ID via `NetworkBehaviour.SendRPCInternal` (`0x00EF5180`).
+- The client receives `PlayerSetup.RpcCreateChar` (`0x01B61C70`), after which `PlayerSetup.UMAFinished` (`0x01B61FEC`) handles the later avatar-generation completion path.
+
+This means a valid match server must support more than ObjectSpawn(3) and Owner(4): it must accept the PlayerSetup CmdCreateChar command and return RpcCreateChar, with the exact Unity command/RPC hash and payload encoding. The next native pass now includes `SendCommandInternal`, `SendRPCInternal`, the command-name hash helpers, and `String.GetHashCode` to recover that wire contract. The runtime probe already watches OnStartLocalPlayer, RpcCreateChar and UMAFinished. Do not patch only the Owner packet and call the avatar spawn fixed.
