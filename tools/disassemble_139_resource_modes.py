@@ -30,6 +30,7 @@ METHODS = [
     ("Key.get_InitVectorKeys", 0x021F2280, 0x021F2330),
     ("Key.get_Keys", 0x021F2330, 0x021F2B50),
     ("Key..cctor", 0x021F2B50, 0x021F2C64),
+    ("ResEncryption.Encryption", 0x01AA5368, 0x01AA598C),
     # Known ARM-state controls from the already verified 1.39 disassembly.
     ("CONTROL.GameFacade.SetFrameRate", 0x015FA1AC, 0x015FA2A4),
     ("CONTROL.COWGameEntry.Awake", 0x01E3CE54, 0x01E3D9D4),
