@@ -747,3 +747,14 @@ Latest branch HEAD before this docs checkpoint: 40e07a190ddc4ca073aa9a22fbec1395
 
 - Graphics run #40 (ID `52775486590`, artifact `18252265306`, SHA-256 `a74a81d1fecdc8b01541584b8c1523d0d81fbee6099b0b1b405036419f4e4fff`) completed. Its GameFacade-TypeInfo cross-check found reads of `IsROGPhone` at static offset `0x78` in `GameFacade.SetFrameRate` and `VibrateManager.isAsusRogPhone`, but no corresponding store in methods referencing GameFacade type info. The ROG flag setter remains unidentified; no model spoof or patch is justified.
 - No APK build or game patch has been run.
+
+
+## V7 graphics research addendum — metadata cross-check (2026-12-30)
+
+Run #42 artifact metadata confirms exact boundaries:
+- `COWGameEntry.Awake`: `0x01E3CE54–0x01E3D9D4`; ASUS literal indexed use at `0x01E3D724`; GameFacade type-info indexed loads at `0x01E3D748` and `0x01E3D7EC`; candidate byte store at `0x01E3D790` is inside this method. The store's base register is not yet proven to be GameFacade static storage.
+- Actual whitelist parser: `DevSpecWhitelistData.ParseData(long index, int fieldCount, string[] headers, string[] values)` at `0x01E4B7C8–0x01E4BB48`.
+- `SetupSortPriority`: `0x01E4BD18–0x01E4BE38`; `SetupSortPriorityForItems`: `0x01E4BE38–0x01E4C09C`; manager `OnInit`: `0x01E4C160–0x01E4C600`.
+- `MatchingDevSpecWhitelistData` getter is simply `ldr r0, [r0, #0x0C]`; the manager's chosen row is held at instance offset `0x0C`.
+- Run #42's C# metadata confirms the whitelist schema fields: device name, OS, CPU, GPU, RAM range, quality, graphics level, UI visibility, default high-FPS enablement, RT shadow and HD graphics. Actual row data still needs to be recovered.
+- Run #44 (ID `52778899594`) was still at metadata generation on the last poll. No result artifact yet.
