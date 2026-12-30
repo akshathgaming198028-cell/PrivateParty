@@ -93,3 +93,16 @@ Final signed APK:
 - CI success proves packaging/signing and that the redirect survived.
 - DEX counts prove the old host is absent from DEX and the local host is present in DEX.
 - Android device testing is still required to prove guest login, lobby, and match behavior.
+
+
+## Cross-chat continuity protocol
+
+Use this exact instruction in a new chat to resume:
+
+> Continue PrivateParty 1.39. Read CONTINUE_HERE.md and LOCAL_MATCH_PROGRESS.md from the latest feature/legendary-139-aux-tcp branch. Verify the latest commits and continue exactly where work stopped.
+
+The assistant must re-read both checkpoint files from the latest branch, verify branch HEAD and the newest Actions run (status, conclusion, jobs/steps and artifact), inspect newer commits, and resume from the latest verified state. The latest GitHub branch and these committed Markdown files—not an earlier chat's memory—are the source of truth.
+
+Checkpoint rule: after each meaningful code change, investigation, test, build, or handoff, update BOTH files and commit them to this branch. Record what changed, evidence/results, commit SHA, run number/ID, artifact/hash, unresolved questions, exact next action, and any required user/device input. Before ending or handing off, record the exact stopping point. New chats can restore everything committed here, but cannot infer unrecorded work or device results; user-provided test feedback and logs must be added when received.
+
+Current resume instruction is therefore safe to reuse verbatim across chats, provided the assistant performs the verification steps above before acting.
