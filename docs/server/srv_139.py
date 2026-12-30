@@ -1211,8 +1211,8 @@ def parse_guest_grant_request(request_body):
     # uid/password are accepted as client-shape fields only. The supplied UID is
     # deliberately ignored: each install receives a locally generated identity.
     supplied_uid = (form.get('uid') or [''])[0]
-    if supplied_uid and (not supplied_uid.isdigit() or len(supplied_uid) > 20):
-        raise ValueError('invalid uid format')
+    if len(supplied_uid) > 64:
+        raise ValueError('uid field is too long')
     return {'client_type': 2, 'response_type': 'token'}
 
 
