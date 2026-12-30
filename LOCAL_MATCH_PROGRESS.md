@@ -106,3 +106,66 @@ The assistant must re-read both checkpoint files from the latest branch, verify 
 Checkpoint rule: after each meaningful code change, investigation, test, build, or handoff, update BOTH files and commit them to this branch. Record what changed, evidence/results, commit SHA, run number/ID, artifact/hash, unresolved questions, exact next action, and any required user/device input. Before ending or handing off, record the exact stopping point. New chats can restore everything committed here, but cannot infer unrecorded work or device results; user-provided test feedback and logs must be added when received.
 
 Current resume instruction is therefore safe to reuse verbatim across chats, provided the assistant performs the verification steps above before acting.
+
+
+## Run #174 device feedback and revised blockers — 2026-12-30
+
+### Device result
+
+Tested run #174 on Xiaomi Pad 6, clean install, Guest → Start:
+- Guest login reaches the main screen; guest grant and MajorLogin are local.
+- Server logs needs_nickname=True, but no name-creation screen appears.
+- In-app build shows a network error when external network is disabled. User reports older tests on the same game did not show this error.
+- Lobby and waiting island replay the captured NeymarBBJr Barbosa character/actions, not a new locally controlled character.
+- Clash Squad and Zombie enter captured locked-camera scenes: no controls, HUD or map; only mic/speaker icons and music.
+- Attendance repeats day 2 after restart; currency changes spontaneously; Adam is the only character; GetBackpack reports local_items=0.
+- Barbosa announcements/banners remain. /Purchase returns an empty reply.
+- User's srv139.log summary: ~9,600 lines; every HTTP request to 127.0.0.1:8088; no server errors/rejects; SelectProfile called five times with saved=True. Empty UNKNOWN replies: /Purchase, /pay/options/get, /pay/rebate/options/get, /GetInstallmentItems, /GetPlatformFriends, /GetPlatformFriendIDs, /GetDailyRankingReward, /GetFreshActivityInfo, /GetEPSubscriptionBonusStatus, /GetBingoRewardsInfo.
+
+### Nickname registration: current evidence and gap
+
+The local needs_nickname=True value is derived from the blank saved nickname by GuestAccountStore.major_login() and is only logged; it is not included in the response. The current MajorLogin response rewrites UID field 1, session token field 8 and server URL field 10. GetLoginData rewrites top-level UID field 1, nested UID under field 35/inner field 1, and nickname field 4 to the saved value (blank on first install). Device behavior proves blank field 4 alone does not trigger name creation.
+
+Exact 1.39 metadata exposes UIModelLogin.RequestPlatformRegister(String nickname, UInt32 avatar_id) and result/property constants PropID_LoginRetNewUser=4, PropID_LoginRetOK=2, PropID_RegisterSuccess=256, plus PlatformRegisterReq and PlatformRegisterRes(success, reason). These are the strongest leads for the new-user branch. The value 4 is not yet proven to be a protobuf tag or literal response byte. The actual login-result callback, registration invocation, request transport/command, and success transition still need runtime tracing. /PlatformRegister is provisional and was not seen in this device log.
+
+### Offline error
+
+All HTTP requests in the supplied summary target local loopback, so no external HTTP request explains the offline error. A separate native login server-status check is a candidate: tools/patches/barbosa_skip_serverstatus.json contains an isolated UIModelLogin_RequestServerStatus void stub at RVA 0xF53BE4. This is not yet proven causal. HTTP logs do not capture OS connectivity checks, DNS, or unserved TCP service discovery. Research has identified TCP 8012, 6674, 13006, 8006, 11006 and 12006 beyond the currently hosted 8088/10701/10702/10112 services. Next compare online/offline logcat and trace RequestServerStatus plus connection attempts; test the stub separately, not bundled with unrelated changes.
+
+### Captured replies vs account-backed state
+
+Current local/dynamic paths:
+- OAuth grant/inspect: generated and validated against the per-install guest account.
+- MajorLogin: local UID/session JWT/server URL rewrite.
+- GetLoginData: local UID/nested UID/nickname rewrite over a captured base response.
+- SelectProfile: saves selected profile ID and returns a locally generated profile response.
+- ChooseLoadout: saves submitted clothes/loadout selection and returns local selected-items data.
+- GetBackpack: generates wallet/selected items/inventory from local profile; current default state correctly explains local_items=0 and no owned cosmetics, while default clothing slots are zeroed.
+
+Captured/static or incomplete:
+- Login description/splash/broadcast, friend/mail/clan/attendance and bootstrap/catalog data are table-backed; their account-specific fields must be sanitized or generated from the local profile where applicable.
+- Attendance must read saved attendance day, last-claim date and claim history; a captured day-2 reply will repeat after restart.
+- Wallet must read saved coins/gems; no server-side random balance changes should occur.
+- Gacha info may use static account-independent prize catalog data, but per-account draw counts, free timers, limits and owned rewards must be saved. PurchaseGacha is currently a static captured result; it must parse the request, validate cost, debit wallet, select a valid prize, add it to owned inventory, update counters and return the actual result atomically.
+- /Purchase currently falls through to empty UNKNOWN; it needs a verified request schema, local validation, wallet debit and item grant/state response. Payment-option endpoints can return a valid local/offline policy response once their schemas are mapped.
+- Empty platform-friend/ranking/activity/subscription/bingo/installment routes need schema-correct empty/local responses based on the actual client contract.
+- Main lobby and mode-specific TCP schedule frames are captured replays. The observed NeymarBBJr identity/actions are capture content, not the account's selected avatar or a local controlled player. Replace them with local profile/player identity plus a genuine owner/object-spawn path and live input.
+- Broadcast/announcement/banner data should use local configuration or a local announcement record rather than Barbosa's captured account branding.
+
+### Graphics gates
+
+Known 1.39 methods:
+- ShowHighFrameOption 0x0126F3F8
+- HasHighFPSSetting 0x0126F268
+- ShowShadowOption 0x0126F4EC
+- IsHighFramerate 0x0126F0AC
+- IsHDGraphics 0x0126F648
+- GetGraphicQuality 0x0126EE40
+- SetQuality 0x0126E884
+- GameFacade.SetFrameRate 0x015FA1AC
+
+Enums: EHighFPS.On=0, Off=1; EShowShadow.On=0, Off=1. Pad 6 runtime return values have not been collected. It may be possible to expose hidden UI controls by adjusting the visibility gates, but that does not prove a stable high frame rate or shadow rendering path. Capture all gate returns and current quality/device values first, then decide whether a UI-only override or capability override is justified.
+
+### Evidence boundary and next actions
+
+The raw srv139.log was not accessible as an attachment in this chat; the above is based on the user's detailed summary and current source/metadata. Request the raw log before claiming an exact route sequence or per-request body/status comparison. Next: inspect raw log + paired logcat; trace login result/new-user branch and registration command; isolate RequestServerStatus/offline path; then replace replay identity and add account-backed progression mutations. Run #174 is still the latest successful APK; this feedback does not yet pass nickname creation, fully offline, persistent economy, local player spawn, or playable mode acceptance.
