@@ -212,6 +212,17 @@ def main(lib_path, metadata_path, output_path, xor_key=0x4B):
         "ProtoMember_LoginRes_voice_server": 0x0042FB88,
         "ProtoMember_LoginRes_event_log_url": 0x0042FB9C,
         "ProtoMember_LoginRes_region_id_mapping": 0x0042FBF4,
+        # PlatformRegisterReq/Res ProtoMember custom-attribute generators.
+        "ProtoMember_PlatformRegisterReq_nickname": 0x0040C548,
+        "ProtoMember_PlatformRegisterReq_access_token": 0x0040C5A0,
+        "ProtoMember_PlatformRegisterReq_open_id": 0x0040C5F8,
+        "ProtoMember_PlatformRegisterReq_region": 0x0040C650,
+        "ProtoMember_PlatformRegisterReq_avatar_id": 0x0040C6A8,
+        "ProtoMember_PlatformRegisterReq_platform_type": 0x0040C6BC,
+        "ProtoMember_PlatformRegisterReq_platform_sdk_id": 0x0040C6D0,
+        "ProtoMember_PlatformRegisterReq_source": 0x0040C6E4,
+        "ProtoMember_PlatformRegisterRes_success": 0x0040C7B0,
+        "ProtoMember_PlatformRegisterRes_reason": 0x0040C7C4,
     })
 
     thumb = Cs(CS_ARCH_ARM, CS_MODE_THUMB | CS_MODE_LITTLE_ENDIAN)
