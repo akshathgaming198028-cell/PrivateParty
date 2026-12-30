@@ -61,8 +61,11 @@ with pyghidra.open_program(str(decrypted_path), project_location=proj_dir,
             # These 1.39 method RVAs are 4-byte aligned ARM-state entries.
             # The native-code disassembler used for this build also decodes ARM mode.
             # Clear stale/conflicting mode context before forcing the known ARM state.
-            program.getProgramContext().remove(addr, addr.add(0x1000), tmode)
-            program.getProgramContext().setValue(tmode, addr, addr.add(0x1000), BigInteger.ZERO)
+            try:
+                program.getProgramContext().remove(addr, addr.add(0x1000), tmode)
+                program.getProgramContext().setValue(tmode, addr, addr.add(0x1000), BigInteger.ZERO)
+            except Exception as mode_error:
+                out.append("mode-context reset skipped: %s" % mode_error)
             flat.disassemble(addr)
             f = flat.getFunctionAt(addr)
             if f is None:
@@ -70,6 +73,8 @@ with pyghidra.open_program(str(decrypted_path), project_location=proj_dir,
             if f is None:
                 out.append("no function at this address")
                 continue
+            body = f.getBody()
+            out.append("function body: %s .. %s (%s addresses)" % (body.getMinAddress(), body.getMaxAddress(), body.getNumAddresses()))
             r = dec.decompileFunction(f, 60, mon)
             if r.decompileCompleted():
                 out.append(r.getDecompiledFunction().getC())
