@@ -1,0 +1,50 @@
+name: Inspect 1.39 FPS startup caller arbitration
+on:
+  push:
+    branches:
+      - feature/legendary-139-aux-tcp
+    paths:
+      - ".github/workflows/inspect-139-fps-callers.yml"
+      - "tools/disassemble_139_methods.py"
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  disassemble:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install disassembly dependencies
+        run: python -m pip install --quiet capstone pyelftools
+      - name: Reuse exact 1.39 metadata from successful analysis artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir -p build/meta input
+          gh run download 52763900320 --name 139-feature-method-decompilation --dir build/meta --repo "$GH_REPO"
+          test -s build/meta/metadata.json
+          sha256sum build/meta/metadata.json
+      - name: Download exact 1.39 ARMv7 library and disassemble FPS callers
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh release download Research --pattern "libil2cpp.v7a.so" --dir input --repo "$GH_REPO"
+          python3 tools/disassemble_139_methods.py input/libil2cpp.v7a.so build/meta/metadata.json build/139-fps-caller-disassembly.txt
+          grep -n -E 'COWGameEntry_Awake|GameSettingData_SetHighFPSSetting|GameFacade_SetFrameRate|Direct ARM-state call references' build/139-fps-caller-disassembly.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 139-fps-caller-disassembly
+          path: build/139-fps-caller-disassembly.txt
+          if-no-files-found: error
+          retention-days: 30
