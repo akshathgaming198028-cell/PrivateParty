@@ -3,7 +3,7 @@
 import sys
 import struct
 from io import BytesIO
-from capstone import Cs, CS_ARCH_ARM, CS_MODE_ARM, CS_MODE_THUMB, CS_MODE_LITTLE_ENDIAN, CS_OP_MEM
+from capstone import Cs, CS_ARCH_ARM, CS_MODE_ARM, CS_MODE_THUMB, CS_MODE_LITTLE_ENDIAN, CS_OP_MEM, CS_OP_IMM
 from capstone.arm_const import ARM_REG_PC
 from elftools.elf.elffile import ELFFile
 
@@ -107,6 +107,53 @@ def main(path, out):
                 if child is not None:
                     child_words = struct.unpack("<4I", child)
                     lines.append(f"  -> VA 0x{target:08X}: {child.hex()} words=" + ",".join(f"0x{x:08X}" for x in child_words))
+    def reachable_cfg(entry, max_instructions=1800):
+        pending=[entry]
+        seen=set()
+        insns={}
+        calls=[]
+        while pending and len(seen)<max_instructions:
+            addr=pending.pop()
+            if addr in seen or not (text_addr <= addr < text_addr+len(code)):
+                continue
+            one=next(arm.disasm(code[addr-text_addr:addr-text_addr+4],addr,count=1),None)
+            if one is None:
+                continue
+            seen.add(addr); insns[addr]=one
+            mn=one.mnemonic.lower()
+            next_addr=addr+one.size
+            imm_target=None
+            if one.operands and one.operands[0].type==CS_OP_IMM:
+                imm_target=one.operands[0].imm & 0xFFFFFFFF
+            if mn.startswith("bl"):
+                if imm_target is not None:
+                    calls.append((addr,imm_target,mn))
+                pending.append(next_addr)
+            elif mn=="bx":
+                pass
+            elif mn.startswith("b") and imm_target is not None:
+                pending.append(imm_target)
+                if mn!="b":
+                    pending.append(next_addr)
+            elif mn.startswith("pop") and "pc" in one.op_str.lower():
+                pass
+            elif mn.startswith("ldm") and "pc" in one.op_str.lower():
+                pass
+            elif mn=="mov" and one.op_str.replace(" ","").lower()=="pc,lr":
+                pass
+            elif mn.startswith("ldr") and one.op_str.strip().lower().startswith("pc,"):
+                pass
+            else:
+                pending.append(next_addr)
+        return insns,calls
+    for entry_name, entry_addr in (("Key.get_Keys reachable CFG",0x021F2330),("Key..cctor reachable CFG",0x021F2B50)):
+        insns,calls=reachable_cfg(entry_addr)
+        lines.append(f"\n## {entry_name} entry=0x{entry_addr:08X} reachable={len(insns)}")
+        for addr,ins in sorted(insns.items()):
+            lines.append(f"0x{addr:08X}: {ins.bytes.hex():8} {ins.mnemonic:8} {ins.op_str}")
+        lines.append("CALLS:")
+        for src,dst,mn in sorted(calls):
+            lines.append(f"0x{src:08X}: {mn} -> 0x{dst:08X}")
     for name, start, end in METHODS:
         lines.append(f"\n## {name} 0x{start:08X}–0x{end:08X}")
         if not (text_addr <= start < text_addr+len(code)):
