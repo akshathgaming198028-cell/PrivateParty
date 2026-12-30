@@ -382,3 +382,28 @@ Full disassembly artifact `18195960807` resolves the critical client-side sequen
 - `NetworkIdentity_SetLocalPlayer` sets `isLocalPlayer` at object offset `0x2C`, stores the player-controller ID at `0x38`, and dispatches local-player callbacks. `PlayerSetup_OnStartLocalPlayer` (`0x01B61688`) is one such callback; it starts the `PlayerSetup` CmdCreateChar path. `PlayerSetup_RpcCreateChar` (`0x01B61C70`) is the character-creation RPC, and `PlayerSetup_UMAFinished` (`0x01B61FEC`) is a later avatar-generation callback.
 
 This establishes the prerequisite chain: a valid spawned identity plus matching owner/controller assignment (or a resolvable owner message) is required before the PlayerSetup local-player character creation callback can run. The current captured UDP replay has not yet been mapped to these exact Unity messages, so the missing owner/spawn event is still a hypothesis to verify—not a patch target yet. The updated Frida probe now records these callbacks and all observed UDP handler registrations, with ARM-state-correct hook addresses.
+
+
+## Unity UNet system-message registration map and Smokey reuse scope — 2026-12-30
+
+The full native disassembly of `ClientScene.RegisterSystemHandlers` (`0x00EE00B0`) confirms that 1.39 registers Unity UNet system-message handlers using the following message IDs (the numeric IDs are directly loaded into the second argument before `NetworkClient.RegisterHandlerSafe`):
+
+- `1` Object
+- `2` RPC
+- `3` Spawn
+- `4` UpdateVars
+- `7` Command
+- `8` LocalPlayerTransform
+- `9` SyncList
+- `10` Update
+- `12` Ready
+- `13` NotReady
+- `15` RemovePlayer
+- `40` Animation
+- `41` AnimationParameters
+
+These are Unity UNet system message registrations, not the game's UDP command IDs such as 104/105. The disassembly registers some IDs twice for distinct local/remote-client handler paths. This narrows the waiting-island trace: prioritize incoming UNet Spawn (3), Object (1), Owner/assignment-related messages as identified by the handler table, and the `PlayerSetup` RPC path; the runtime Frida probe logs registration IDs and delegate pointers so actual handler callbacks can be correlated. Do not assume that any of these system IDs maps one-to-one to the UDP capture's command numbers.
+
+The user's clarification confirms the intended strategy: keep 1.39's original visual/client identity (2019 lobby, cloudy pink-blue skybox, UI/font, first Clash Squad, Zombie PvE) and convert/reuse the functional server logic from Smokey 2022 wherever protocol-compatible. This does not authorize replacing the 1.39 client or importing 2022 protocol IDs/framing. The existing branch remains the 1.39 runtime path. A new reference extraction pass now includes Smokey's TCP matchmaker/room/CS modules, profile/auth/rank persistence, inventory/store, Gacha, rewards, daily ranking, Fire Pass quest, and match-history handlers. These are candidates for domain-logic reuse only after their 2022 message schemas are mapped to 1.39's captured/exported protocol.
+
+The source archive inventory contains no obvious standalone bot/NPC implementation file by name. Bot-match behavior must be located by searching the actual room/match source and capture/native behavior; it is not assumed to be a drop-in module. The next deliverable remains the 1.39 waiting-island local-player trace, then a PC-kit persistence test, then bot match lifecycle—using Smokey's state and room lifecycle logic where compatible.
