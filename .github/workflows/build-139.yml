@@ -92,8 +92,17 @@ jobs:
           apksigner verify Barbosa139-srv.apk
           ls -la Barbosa139-srv.apk
 
+      - name: Upload signed candidate APK as a workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Barbosa139-srv-${{ github.run_number }}
+          path: Barbosa139-srv.apk
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Publish to the build139 release
         id: publish
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -104,6 +113,7 @@ jobs:
 
       - name: Publish the build status to the branch
         if: always()
+        continue-on-error: true
         run: |
           set -e
           mkdir -p docs/build-logs
