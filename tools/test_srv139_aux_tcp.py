@@ -133,6 +133,39 @@ class AuxiliaryTcpTests(unittest.TestCase):
             finally:
                 self.srv.ACCOUNT_STORE = old_store
 
+    def test_get_login_data_uses_fresh_local_identity_and_first_install_name(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            old_store = self.srv.ACCOUNT_STORE
+            old_paths = self.srv.PROFILE_PATHS
+            account_path = Path(tmp) / "privateparty-profile.json"
+            self.srv.PROFILE_PATHS = [str(account_path)]
+            self.srv.ACCOUNT_STORE = self.srv.GuestAccountStore(account_path)
+            try:
+                grant = self.srv.ACCOUNT_STORE.grant()
+                first = self._invoke_http("/GetLoginData", method="POST")
+                self.assertEqual(first.status, 200)
+                fields = self.srv.parse_proto_fields(first.wfile.getvalue())
+                self.assertEqual(
+                    next(v for f, w, v in fields if f == 1 and w == 0),
+                    grant["uid"])
+                nested = next(v for f, w, v in fields if f == 35 and w == 2)
+                nested_fields = self.srv.parse_proto_fields(nested)
+                self.assertEqual(
+                    next(v for f, w, v in nested_fields if f == 1 and w == 0),
+                    grant["uid"])
+                self.assertEqual(
+                    next(v for f, w, v in fields if f == 4 and w == 2), b"")
+
+                self.assertTrue(self.srv.save_local_profile("OfflineGuest", 7))
+                after_name = self._invoke_http("/GetLoginData", method="POST")
+                after_fields = self.srv.parse_proto_fields(after_name.wfile.getvalue())
+                self.assertEqual(
+                    next(v for f, w, v in after_fields if f == 4 and w == 2),
+                    b"OfflineGuest")
+            finally:
+                self.srv.ACCOUNT_STORE = old_store
+                self.srv.PROFILE_PATHS = old_paths
+
     def test_start_guard_is_process_wide_across_module_aliases(self):
         key = "_privateparty_srv139_start_registry"
         previous = getattr(builtins, key, None)
