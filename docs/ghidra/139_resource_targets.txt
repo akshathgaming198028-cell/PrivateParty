@@ -26,3 +26,5 @@ X Key_get_Keys 0x021F2330
 Y Key_cctor 0x021F2B50
 Z ResEncryption_Encryption 0x01AA5368
 AA Key_get_Keys_impl 0x021F2154
+AB ResourceManager_AddResourceAnoymousMapping 0x01AB99FC
+AC ResourceManager_SwapAndReleaseAnoymousMappingTmp 0x01AB9B14
