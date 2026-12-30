@@ -67,25 +67,54 @@ class AuxiliaryTcpTests(unittest.TestCase):
             old_store = self.srv.ACCOUNT_STORE
             self.srv.ACCOUNT_STORE = self.srv.GuestAccountStore(Path(tmp) / "account.json")
             try:
-                granted = self._invoke_http("/oauth/guest/token/grant", method="POST")
+                grant_body = b"uid=&password=&response_type=token&client_type=2"
+                granted = self._invoke_http(
+                    "/oauth/guest/token/grant", method="POST", body=grant_body,
+                    headers={"Content-Type": "application/x-www-form-urlencoded"})
                 self.assertEqual(granted.status, 200)
                 self.assertIn("application/json", granted.response_headers["Content-Type"])
                 grant = json.loads(granted.wfile.getvalue())
+                self.assertEqual(set(grant), {
+                    "code", "uid", "open_id", "access_token", "refresh_token",
+                    "expiry_time", "refresh_expiry_time", "expires_in"})
                 self.assertEqual(grant["code"], 0)
+                self.assertNotEqual(grant["uid"], 10980827)
                 self.assertGreater(grant["expiry_time"], 0)
 
                 valid = self._invoke_http(
-                    "/oauth/token/inspect?access_token=" + grant["access_token"])
+                    "/oauth/token/inspect?token=" + grant["access_token"])
                 self.assertEqual(valid.status, 200)
                 self.assertIn("application/json", valid.response_headers["Content-Type"])
-                self.assertEqual(json.loads(valid.wfile.getvalue())["uid"], grant["uid"])
+                inspected = json.loads(valid.wfile.getvalue())
+                self.assertEqual(inspected["uid"], grant["uid"])
+                self.assertEqual(set(inspected), {
+                    "expiry_time", "uid", "open_id", "main_active_platform",
+                    "app_id", "platform", "create_time", "scope"})
 
                 invalid = self._invoke_http(
-                    "/oauth/token/inspect?access_token=not-stored")
+                    "/oauth/token/inspect?token=not-stored")
                 self.assertEqual(invalid.status, 401)
                 self.assertIn("application/json", invalid.response_headers["Content-Type"])
                 self.assertEqual(json.loads(invalid.wfile.getvalue())["code"], 401)
 
+                # Even if a legacy client supplies the captured UID, a fresh local
+                # account must be generated rather than adopting that identity.
+                self.srv.ACCOUNT_STORE = self.srv.GuestAccountStore(Path(tmp) / "second-account.json")
+                captured_uid_body = b"uid=10980827&password=legacy&response_type=token&client_type=2"
+                second = self._invoke_http(
+                    "/oauth/guest/token/grant", method="POST", body=captured_uid_body,
+                    headers={"Content-Type": "application/x-www-form-urlencoded"})
+                second_grant = json.loads(second.wfile.getvalue())
+                self.assertEqual(second.status, 200)
+                self.assertNotEqual(second_grant["uid"], 10980827)
+
+                bad_shape = self._invoke_http(
+                    "/oauth/guest/token/grant", method="POST",
+                    body=b"uid=&password=&response_type=code&client_type=2")
+                self.assertEqual(bad_shape.status, 400)
+                self.assertIn("application/json", bad_shape.response_headers["Content-Type"])
+
+                self.srv.ACCOUNT_STORE = old_store
                 login = self._invoke_http("/MajorLogin", method="POST")
                 self.assertEqual(login.status, 200)
                 login_fields = self.srv.parse_proto_fields(login.wfile.getvalue())
