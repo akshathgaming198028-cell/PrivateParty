@@ -683,3 +683,10 @@ A later run #157 failed at base download because the build139 release asset was 
 The runtime reply generator now strips all `/oauth/*` fixture routes and blanks the captured JWT payload in `POST /MajorLogin` field 8. The original field remains empty so srv_139.py can insert the new per-account JWT. It fails the build if any JWT-like `eyJ` remains in HTTP reply payloads. Raw `docs/server/replies.json` stays intact for research; only generated `replies_data.py` is sanitized. Both base and incremental build workflows use the new generator.
 
 Protocol CI #521 passed: 43 server tests, 2 updater tests, 1 token-sanitizer test, 1 mode-label test, 5 UNet tests, 2 analyzer tests, compile and guest-login smoke. Do not use candidate #155 because it predates runtime-fixture sanitization. Candidate #169 is currently through signing/verification and awaiting artifact upload; verify its manifest and SHA before handoff.
+
+
+## V17 handoff — sanitized candidate #169 ready
+
+First fully sanitized candidate #169 completed successfully: run ID 52676010338, commit 1c73075862f1d0ac938244cdc586a68c6cfe4158, artifact ID 18209691818. APK SHA-256 960e44532dcf5a6cbf70e11a669c2e281e2dee49e3a916a33b072c2f266eec3a; 788M; v1/v2/v3 signatures pass. Embedded manifest confirms guest_accounts.py and sanitized replies_data.py. Build log: 2 captured OAuth fixtures filtered; captured MajorLogin field-8 JWT cleared before packaging. Protocol CI #521 passed the full current test set.
+
+Important: this is not yet device-verified. OAuth grant/inspect are absent from retained lobby HAR, local HS256 session JWT acceptance is unknown, and PlatformRegister's exact endpoint path is not captured. A 64-bit-only Android device cannot run this APK because the native libraries are armeabi, armeabi-v7a and x86 only; the M56 is not a valid test target. The exact device check must be on 32-bit-compatible hardware: first install → grant/inspect → MajorLogin → GetLoginData → name creation → lobby with MODO CLASSICO / Contra Squad / Revolta Mortal.
