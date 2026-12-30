@@ -47,6 +47,7 @@ def main(base_path, hybrid_path, srv_path, config_path, out_path, replies_path):
     with zipfile.ZipFile(imy, "w", zipfile.ZIP_DEFLATED) as z:
         z.write(srv_path, "alpha_srv.py")
         z.write(replies_path, "replies_data.py")
+        z.write("docs/server/guest_accounts.py", "guest_accounts.py")
 
     out = zipfile.ZipFile(out_path, "w", zipfile.ZIP_DEFLATED)
     for info in base.infolist():
