@@ -166,6 +166,46 @@ jobs:
           Path("build/server-zip-config-inventory.json").write_text(json.dumps(rows,indent=2))
           print(json.dumps(rows,indent=2)[:30000])
           PY
+      - name: Search server archive contents for whitelist data
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import gzip, io, json, zipfile
+          from pathlib import Path
+          needles=[b"DeviceSpecWhitelist",b"CONFIG_DEVICE_SPEC_WHITELIST",
+                   b"Config/DeviceSpecWhitelist",b"ASUS_Z01QD",
+                   b"bShowHighFramerateUI",b"bEnableHighFramerateDefault"]
+          hits=[]; out=Path("build")
+          def scan_zip(blob, archive_name, depth=0):
+              if depth>2: return
+              try: z=zipfile.ZipFile(io.BytesIO(blob))
+              except Exception as e:
+                  hits.append({"archive":archive_name,"error":str(e)}); return
+              with z:
+                  for info in z.infolist():
+                      if info.is_dir() or info.file_size>32*1024*1024: continue
+                      try: data=z.read(info)
+                      except Exception as e:
+                          hits.append({"archive":archive_name,"entry":info.filename,"error":str(e)}); continue
+                      candidates=[data]
+                      if data.startswith(bytes([0x1f,0x8b])):
+                          try: candidates.append(gzip.decompress(data))
+                          except Exception: pass
+                      found=[]
+                      for idx,candidate in enumerate(candidates):
+                          found.extend([{"needle":n.decode(),"candidate":idx,"offset":candidate.lower().find(n.lower())}
+                                        for n in needles if n.lower() in candidate.lower()])
+                      if found:
+                          row={"archive":archive_name,"entry":info.filename,"size":info.file_size,"matches":found}
+                          dest=out/(archive_name.replace(".","_")+"-"+Path(info.filename).name+".hit")
+                          dest.write_bytes(data); row["output"]=str(dest); hits.append(row)
+                      if info.filename.lower().endswith(".zip"):
+                          scan_zip(data,archive_name+"!"+info.filename,depth+1)
+          for p in Path("input").glob("*.zip"):
+              scan_zip(p.read_bytes(),p.name)
+          (out/"archive-content-hits.json").write_text(json.dumps(hits,indent=2))
+          print(json.dumps(hits,indent=2)[:30000])
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: 139-device-whitelist-captured-config-traffic
@@ -176,6 +216,8 @@ jobs:
             build/*-body-*.txt
             build/*.inner.bin
             build/*.cab
+            build/archive-content-hits.json
+            build/*.hit
             build/unity-bundle-objects.json
           if-no-files-found: error
           retention-days: 30
