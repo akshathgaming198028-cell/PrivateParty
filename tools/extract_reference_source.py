@@ -88,6 +88,9 @@ SERVER_FILES = [
     "privateparty-139-embedded/smoky2022-server/protocol/TCP_PROTOCOL.md",
     "privateparty-139-embedded/smoky2022-server/protocol/UDP_MATCH_PROTOCOL.md",
     "privateparty-139-embedded/smoky2022-server/protocol/porting_manifest.json",
+    "privateparty-139-embedded/smoky2022-server/protocol/cmd_map.json",
+    "privateparty-139-embedded/smoky2022-server/protocol/udp_cmds.txt",
+    "privateparty-139-embedded/smoky2022-server/src/protocol/protos.js",
 ]
 DEBUG_FILES = [
     "il2cpp Studio Export 1.39/Assembly-CSharp/csharp/COW/DebugInfoUI.cs",
