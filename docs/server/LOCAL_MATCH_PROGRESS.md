@@ -2685,3 +2685,16 @@ The OAuth endpoints now accept the observed 1.39 HTTP request shape, not just di
 Training is not a 1.39 mode and is explicitly excluded from the 1.39 mode list/acceptance scope.
 
 Next: finish the current signed candidate APK CI, then trace the actual 1.39 first-install request order and client acceptance of local session JWT. Once the first menu is reached, map the 1.39 visible mode list and mode-selection request paths from the original client/captured TCP streams; do not import Smokey's Training mode into the 1.39 UI.
+
+
+## 1.39 GameOpeningInfo mode-list extraction (2026-12-30)
+
+Added an analyzer workflow for the captured TCP GameOpeningInfoRes notifications. The response contains a mode-name list in field 3 with three repeated entries, observed identically in two notifications:
+
+- candidate mode ID 1 — `MODO CLASSICO` (Classic Mode / Classic BR)
+- candidate mode ID 15 — `Contra Squad` (Clash Squad)
+- candidate mode ID 101 — `Revolta Mortal` (the Zombie PvE route)
+
+These IDs align with the separately verified request/notification metadata tuples: (1,1,1), (1,15,1), and (6,101,1). This is strong captured evidence for the three 1.39 menu mode entries. The analyzer deliberately labels the field mapping as candidates until the 1.39 ValueMember/runtime probe confirms the exact protobuf property tags. The two captured GameOpeningInfo notifications repeat the same three labels. No separate Training or Ranked entry appears in this captured list; do not add Training. Ranked BR may still be a sub-selection of Classic, but a separate ranked menu entry is not established.
+
+New regression test: `tools/test_139_game_opening_replay.py`; the mode-stream workflow now emits `game_opening_mode_candidates.json` with the stream artifact.
