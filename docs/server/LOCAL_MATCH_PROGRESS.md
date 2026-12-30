@@ -2669,3 +2669,19 @@ No device login pass is claimed. The generated local HS256 session JWT has the c
 ### APK CI
 
 The 1.39 build workflow now packages `guest_accounts.py`, uploads the signed candidate as a workflow artifact, and treats optional release-asset/status-push failures as non-fatal. Earlier build runs reached signing but release upload returned HTTP 404; new artifact-enabled build runs #19 and #20 are pending at the time of this note. Check workflow status/artifacts before claiming an APK is ready.
+
+
+## Gate 1 HTTP contract hardening — observed client form shape (2026-12-30)
+
+The OAuth endpoints now accept the observed 1.39 HTTP request shape, not just direct store calls:
+
+- POST /oauth/guest/token/grant parses application/x-www-form-urlencoded with uid, password, response_type=token, and client_type=2.
+- Empty uid, literal uid=new, and a legacy numeric UID hint are accepted as input hints only. None is adopted. The server always creates a fresh local numeric UID and open ID.
+- Grant JSON is limited to the client-facing fields: code, uid, open_id, access_token, refresh_token, expiry_time, refresh_expiry_time, and expires_in.
+- GET /oauth/token/inspect?token=<access_token> accepts the exact token query parameter, checks only the locally stored unexpired token, and returns expiry_time, uid, open_id, main_active_platform, app_id, platform, create_time, and scope. Unknown tokens return JSON HTTP 401.
+- Added HTTP-level tests for empty UID, new UID, legacy UID hint, bad response_type, valid/invalid inspect, MajorLogin, and GetLoginData's fresh UID/nested UID/empty first-install nickname followed by saved nickname.
+- Latest protocol CI run #472 passed: 43 auxiliary/server tests, 5 UNet tests, 2 analyzer tests, compile checks, and guest-account grant/inspect/MajorLogin/relaunch smoke test.
+
+Training is not a 1.39 mode and is explicitly excluded from the 1.39 mode list/acceptance scope.
+
+Next: finish the current signed candidate APK CI, then trace the actual 1.39 first-install request order and client acceptance of local session JWT. Once the first menu is reached, map the 1.39 visible mode list and mode-selection request paths from the original client/captured TCP streams; do not import Smokey's Training mode into the 1.39 UI.
