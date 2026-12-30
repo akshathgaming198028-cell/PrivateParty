@@ -7,6 +7,11 @@ on:
       - ".github/workflows/build-139.yml"
       - "docs/server/srv_139.py"
       - "docs/server/guest_accounts.py"
+      - "docs/server/replies.json"
+      - "docs/server/login_data_local.b64"
+      - "docs/server/tcp_conv.b64"
+      - "tools/build_139_replies_data.py"
+      - "tools/test_build_139_replies_data.py"
       - "docs/server/build_139.py"
       - "docs/server/replies.json"
       - "docs/server/login_data_local.b64"
@@ -55,18 +60,12 @@ jobs:
         id: prep
         run: |
           set -e
-          python3 - <<'PY'
-          import json
-          lines = []
-          lines.append('DATA = ' + open('docs/server/replies.json').read().strip())
-          lines.append('LOGIN_DATA_B64 = ' + repr(open('docs/server/login_data_local.b64').read().strip()))
-          lines.append('TCP_CONV_B64 = ' + repr(open('docs/server/tcp_conv.b64').read().strip()))
-          open('replies_data.py', 'w').write('\n'.join(lines) + '\n')
-          import importlib.util
-          spec = importlib.util.spec_from_file_location('rd', 'replies_data.py')
-          m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
-          print('data module ok:', len(m.DATA), 'replies,', len(m.LOGIN_DATA_B64), 'login chars,', len(m.TCP_CONV_B64), 'tcp chars')
-          PY
+          python3 tools/build_139_replies_data.py \
+            --replies docs/server/replies.json \
+            --login-data docs/server/login_data_local.b64 \
+            --tcp-conv docs/server/tcp_conv.b64 \
+            --output replies_data.py
+          python3 tools/test_build_139_replies_data.py -v
           cat > localConfig.json <<'JSON'
           {
             "skipVersionCheck": true,
