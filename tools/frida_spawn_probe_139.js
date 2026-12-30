@@ -1619,6 +1619,37 @@ function install() {
         function(args) {
             emit('ClientScene.OnObjectSpawn', 'message=' + args[1]);
         });
+    // The Unity Owner message contains two packed UInt32 fields:
+    // NetworkInstanceId (netId), then playerControllerId (stored as Int16).
+    attach(mod.base, 'OwnerMessage.Deserialize', 0x00F3616C,
+        function(args) {
+            this.ownerMessage = args[0];
+        }, function() {
+            try {
+                if (!this.ownerMessage.isNull()) {
+                    emit('OwnerMessage.Deserialize',
+                        'net_id=' + this.ownerMessage.add(0x08).readU32() +
+                        ' controller_id=' + this.ownerMessage.add(0x0c).readS16());
+                }
+            } catch (e) {
+                emit('OwnerMessage.Deserialize', 'fields=unreadable');
+            }
+        });
+    // ObjectSpawn starts with its packed NetworkInstanceId. Further fields
+    // are intentionally left opaque until their version-1.39 types are mapped.
+    attach(mod.base, 'ObjectSpawnMessage.Deserialize', 0x00F35DD4,
+        function(args) {
+            this.spawnMessage = args[0];
+        }, function() {
+            try {
+                if (!this.spawnMessage.isNull()) {
+                    emit('ObjectSpawnMessage.Deserialize',
+                        'net_id=' + this.spawnMessage.add(0x08).readU32());
+                }
+            } catch (e) {
+                emit('ObjectSpawnMessage.Deserialize', 'net_id=unreadable');
+            }
+        });
     attach(mod.base, 'ClientScene.OnLocalClientObjectSpawn', 0x00EE7ED8,
         function(args) {
             emit('ClientScene.OnLocalClientObjectSpawn', 'identity=' + args[1]);
