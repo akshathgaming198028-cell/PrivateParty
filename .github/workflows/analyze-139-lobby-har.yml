@@ -7,6 +7,8 @@ on:
     paths:
       - ".github/workflows/analyze-139-lobby-har.yml"
       - "tools/analyze_139_lobby_har.py"
+      - "docs/server/guest_accounts.py"
+      - "docs/server/srv_139.py"
   workflow_dispatch:
 
 permissions:
