@@ -358,10 +358,24 @@ class AuxiliaryTcpTests(unittest.TestCase):
             self.srv.LOG_PATHS,
         )
 
-    def test_platform_register_request_extracts_only_nickname_and_avatar(self):
-        request = b"\x0a\x08Guest_42" + b"\x28\x07"
+    def test_platform_register_request_extracts_identity_and_profile_fields(self):
+        def string_field(number, value):
+            payload = value.encode("utf-8")
+            return self.srv._encode_varint((number << 3) | 2) + self.srv._encode_varint(len(payload)) + payload
+        def varint_field(number, value):
+            return self.srv._encode_varint(number << 3) + self.srv._encode_varint(value)
+        request = b"".join((
+            string_field(1, "Guest_42"), string_field(2, "local-access"),
+            string_field(3, "local-open-id"), string_field(4, "BR"),
+            varint_field(5, 7), varint_field(6, 4),
+            varint_field(7, 0), varint_field(8, 0),
+        ))
         parsed = self.srv.parse_platform_register_request(request)
-        self.assertEqual(parsed, {"nickname": "Guest_42", "avatar_id": 7})
+        self.assertEqual(parsed, {
+            "nickname": "Guest_42", "access_token": "local-access",
+            "open_id": "local-open-id", "region": "BR", "avatar_id": 7,
+            "platform_type": 4, "platform_sdk_id": 0, "source": 0,
+        })
 
     def test_local_profile_persists_nickname_without_auth_fields(self):
         # Always restore the process-wide profile path after the temporary-store test.
@@ -441,9 +455,25 @@ class AuxiliaryTcpTests(unittest.TestCase):
     def test_platform_register_http_route_persists_name_into_next_login_reply(self):
         with tempfile.TemporaryDirectory() as tmp:
             old_paths = self.srv.PROFILE_PATHS
-            self.srv.PROFILE_PATHS = [str(Path(tmp) / "profile.json")]
+            old_store = self.srv.ACCOUNT_STORE
+            account_path = Path(tmp) / "profile.json"
+            self.srv.PROFILE_PATHS = [str(account_path)]
+            self.srv.ACCOUNT_STORE = self.srv.GuestAccountStore(account_path)
             try:
-                request = b"\x0a\x08Guest_42" + b"\x28\x07"
+                grant = self.srv.ACCOUNT_STORE.grant()
+                def string_field(number, value):
+                    payload = value.encode("utf-8")
+                    return self.srv._encode_varint((number << 3) | 2) + self.srv._encode_varint(len(payload)) + payload
+                def varint_field(number, value):
+                    return self.srv._encode_varint(number << 3) + self.srv._encode_varint(value)
+                request = b"".join((
+                    string_field(1, "Guest_42"),
+                    string_field(2, grant["access_token"]),
+                    string_field(3, grant["open_id"]),
+                    string_field(4, "BR"),
+                    varint_field(5, 7), varint_field(6, 4),
+                    varint_field(7, 0), varint_field(8, 0),
+                ))
 
                 def make_handler(path, body=b""):
                     handler = object.__new__(self.srv.H)
@@ -461,15 +491,19 @@ class AuxiliaryTcpTests(unittest.TestCase):
                 register = make_handler("/PlatformRegister", request)
                 self.srv.H._handle(register)
                 self.assertEqual(register.status, 200)
-                self.assertEqual(register.wfile.getvalue(), b"\x08\x01")
+                self.assertEqual(register.wfile.getvalue(), b"\\x08\\x01")
 
-                login = make_handler("/GetLoginData")
+                login = make_handler("/GetLoginData", bytes(762))
                 self.srv.H._handle(login)
-                expected = self.srv.rewrite_protobuf_string_field(
-                    self.srv.BY_PATH["/GetLoginData"], 4, "Guest_42"
-                )
-                self.assertEqual(login.wfile.getvalue(), expected)
+                actual = self.srv.parse_proto_fields(login.wfile.getvalue())
+                self.assertEqual(
+                    next(v for f, w, v in actual if f == 4 and w == 2),
+                    b"Guest_42")
+                self.assertEqual(
+                    next(v for f, w, v in actual if f == 1 and w == 0),
+                    grant["uid"])
             finally:
+                self.srv.ACCOUNT_STORE = old_store
                 self.srv.PROFILE_PATHS = old_paths
 
     def test_major_login_and_login_data_advertise_only_local_endpoints(self):
