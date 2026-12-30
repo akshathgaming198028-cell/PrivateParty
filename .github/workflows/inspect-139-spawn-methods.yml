@@ -58,7 +58,7 @@ jobs:
             > build/inspector.log 2>&1
           python3 tools/report_methods.py build/metadata.json build/spawn-method-report.txt
           python3 tools/extract_139_spawn_type_layouts.py --types build/types.cs --output build/spawn-type-layouts.txt
-          grep -nEi '^public (partial )?(class|struct|enum) .*?(login|account|playerinfo|userdata)' build/types.cs > build/login-type-candidates.txt || true
+          grep -nEi '^\\s*public\\s+(?:(sealed|abstract|partial)\\s+)*(class|struct|enum)\\s+.*(login|account|playerinfo|userdata)' build/types.cs > build/login-type-candidates.txt || true
           python3 -m pip install --quiet capstone pyelftools
           python3 tools/map_139_spawn_stack.py build/metadata.json build/spawn-stack-map.txt
           python3 tools/disassemble_139_methods.py input/libil2cpp.v7a.so build/metadata.json build/spawn-disassembly.txt
