@@ -83,9 +83,19 @@ jobs:
                   env=UnityPy.load(str(unpacked))
                   env.load_files(list(env.files.keys()))
                   files=getattr(env,"files",{})
+                  outer_debug=[]
+                  for key,value in files.items():
+                      outer_debug.append({"name":str(key),"type":type(value).__name__,
+                                          "signature":getattr(value,"signature",None),
+                                          "version":getattr(value,"version",None),
+                                          "engine":getattr(value,"version_engine",None),
+                                          "inner_names":[str(k) for k in getattr(value,"files",{}).keys()],
+                                          "inner_types":[type(v).__name__ for v in getattr(value,"files",{}).values()],
+                                          "attributes":[k for k in dir(value) if not k.startswith("_")][:45]})
                   rows.append({"file":p.name,"env_type":type(env).__name__,
                                "file_count":len(files) if hasattr(files,"__len__") else None,
                                "file_names":[str(k) for k in list(files.keys())[:20]] if hasattr(files,"keys") else [],
+                               "outer_debug":outer_debug,
                                "env_object_count":len(env.objects) if hasattr(env.objects,"__len__") else None,
                                "env_attributes":[k for k in dir(env) if not k.startswith("_")][:60]})
                   # Inspect the bundle's immediate directory entries as well as parsed objects.
