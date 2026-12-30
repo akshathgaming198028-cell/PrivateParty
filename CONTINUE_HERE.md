@@ -766,3 +766,44 @@ Run #42 artifact metadata confirms exact boundaries:
 2. If captures lack it, inspect `2022.Server.stuff.zip` and the local server resource tree for the exact path and version/hash mapping; determine whether the required payload is available in existing Research assets.
 3. Poll runs #46 and #182 and record findings.
 4. Parse the actual whitelist rows and matching predicates before concluding anything about Pad 6 eligibility or high-FPS options.
+
+
+## V8.4 FPS decision path decoded; Unity bundle parse diagnostics (2026-12-30)
+
+### High-FPS preference logic (raw 1.39 ARM + metadata)
+
+- Run #45 artifact `139-feature-method-decompilation-run45.zip` contains exact method metadata and raw ARM disassembly. `PlayerPrefsUtil_HasKey` is at `0x01A9BA38`; `PlayerPrefsUtil_GetInt` is at `0x01A9B8B8`.
+- `GameSettingData.HasHighFPSSetting` (`0x0126F268`) calls `PlayerPrefsUtil.HasKey` for the high-FPS preference key.
+- `GameSettingData.GetHighFPSSetting` (`0x0126F328`) calls `PlayerPrefsUtil.GetInt(key, defaultValue: 1, global: false)`.
+- Metadata enum `EHighFPS`: `On = 0`, `Off = 1`.
+- `GameSettingData.IsHighFramerate` (`0x0126F0AC`) checks whether the preference key exists. If it exists, it requires `GetQuality() == 3` and returns true when the stored enum is `On (0)`. If the key does not exist, it consults the selected whitelist row's byte at offset `0x29` (`bEnableHighFramerateDefault`).
+- `GameSettingData.ShowHighFrameOption` (`0x0126F3F8`) separately checks the selected whitelist row's byte at offset `0x28` (`bShowHighFramerateUI`). UI visibility and default enablement are distinct.
+- Important counterintuitive binary observation: `GameSettingData.SetHighFPSSetting(EHighFPS value)` (`0x01270D98`) passes 30 to `GameFacade.SetFrameRate` when enum value is `On (0)`, and 60 when `Off (1)`. Separately, `COWGameEntry.Awake` calls `IsHighFramerate` and passes 30 when it returns true, 60 otherwise. Preserve this exact observed mapping; do not assume enum/UI labels describe the actual target frame rate without runtime confirmation.
+- `GameFacade.SetFrameRate` (`0x015FA1AC`) accepts -1, 30, 60, or 90; for a requested 60 it checks `GameFacade.IsROGPhone` at static offset `0x78` and maps to 60 or 90. Requested 30 remains 30. Thus the ROG flag is a 60-to-90 upgrade gate in this method, not proof that Pad 6 qualifies.
+- In `COWGameEntry.Awake`, the ASUS comparison helper at `0x01E3D730` is checked for return value 1. That branch writes `GameFacade.IsROGPhone=1` at `0x01E3D790` and another byte at offset `0x79` at `0x01E3D7A0`. The second field is still unidentified.
+
+### Captured resource search / UnityPy findings
+
+- Captured HAR search run #10, ID `52783779440`, succeeded. Artifact ID `18253897857`, SHA-256 `ea74fd0c32cce10c3ecd413cd5e038f1094c127814310cfac7888efe17a7ad43`.
+- HAR `HTTPToolkit_2026-12-13_18-10.har` contains a `fileinfo` manifest and compressed UnityFS bundles. The manifest identifies a generic `bundle` resource plus other cosmetic/config bundles; it does not expose a standalone `DeviceSpecWhitelist` URL in the captured request list.
+- The captured HAR is a 1.39.5-era capture, not proven identical to the exact APK's embedded resource version. Do not merge it as if it were the exact 1.39 APK data.
+- UnityPy inspection currently confirms the HAR responses are gzip-wrapped UnityFS 5.6.3f1 bundles, but its environment currently reports a top-level BundleFile with no parsed inner files/objects. Further diagnostics are needed before concluding that the whitelist payload is absent. Latest diagnostic workflow run #11 ID `52784393593` is queued.
+- The exact APK's embedded `resconf` manifest still conclusively maps `CONFIG_DEVICE_SPEC_WHITELIST` to `Config/DeviceSpecWhitelist`; this identifies the logical resource path, not the actual rows.
+
+### Parallel workflow status
+
+- Graphics run #46 ID `52781069407` attempt 2 and spawn run #182 ID `52781069352` attempt 2 both reached their final heavy metadata/address-resolution steps, then those steps were cancelled by runner shutdown. No new artifacts were produced. This is an infrastructure interruption, not a reported source/build failure. Run #45 and spawn run #181 artifacts remain the last completed evidence.
+- Latest branch HEAD when this checkpoint was written is the commit containing this checkpoint; always fetch current branch HEAD and both Markdown files before continuing.
+
+### User test status
+
+- No install or on-device test is needed yet. Continue static/resource research; only ask the user to install/test when a specific test build and precise procedure are ready.
+- No APK/native patch, device spoof, PlayerPrefs edit, or device setting change has been performed.
+
+### Next actions
+
+1. Finish UnityFS bundle inspection by determining why UnityPy sees no inner directory entries; inspect bundle header/directory metadata and raw inner files.
+2. Search all available captured config traffic / server archives for the actual `Config/DeviceSpecWhitelist` payload or a hash/path alias.
+3. If not present, locate the matching CDN/local-server resource for the exact APK version and verify its version/hash before parsing rows.
+4. Resolve the second static byte at GameFacade offset `0x79` and the ASUS comparison helper semantics.
+5. Only after recovering the Pad 6 row, determine its UI/default-high-FPS flags and supported graphics tier. Keep stable 60 FPS as the goal; do not infer 90 FPS from the ROG branch.
