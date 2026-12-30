@@ -5,7 +5,12 @@ on:
     branches: [claude-139-plan, feature/legendary-139-aux-tcp]
     paths:
       - ".github/workflows/build-139.yml"
-      - "docs/server/**"
+      - "docs/server/srv_139.py"
+      - "docs/server/guest_accounts.py"
+      - "docs/server/build_139.py"
+      - "docs/server/replies.json"
+      - "docs/server/login_data_local.b64"
+      - "docs/server/tcp_conv.b64"
       - "tools/ci-debug.keystore.b64"
   workflow_dispatch:
 
