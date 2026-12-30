@@ -500,3 +500,27 @@ No native patch or graphics APK build has been applied.
 2. If the scan succeeds, classify each candidate writer by the class static-fields pointer setup, then follow the ASUS model comparison branch to the store.
 3. Locate/recover `CONFIG_DEVICE_SPEC_WHITELIST` data and inspect the exact Pad 6 and ROG candidate rows/flags.
 4. Continue separating menu visibility, stored selection, quality-level gating, and actual target frame-rate logic. Do not patch/build until the user explicitly approves.
+
+## Corrected ROG scan results — 2026-12-30
+
+The corrected analysis workflows completed:
+- Run #31: ID 52769374430, source commit 0fc262a4b162a6de46d406aa70a557ab943d9714, SUCCESS. Artifact ID 18248683726, SHA-256 7adcf11bb623befd4331091f903c4e2cfff2483044630153673c4ca786af9863.
+- Run #33: ID 52769923768, source commit c0d972501b05294ad66401eb6f2f64f7905ea3a9, SUCCESS.
+- Run #34: ID 52769959927, source commit 48f5a37a4aafe51884704a7c60fff281d7454a2d, SUCCESS. Artifact ID 18248722319, SHA-256 9c48816fb20276b8147ec79e6ad524144d291b51048faa01dc7cd1466b6e9870.
+
+Run #31/#34 scan interpretation:
+- The global linear .text scan reported zero STRB/STR instructions at displacement 0x78. This is not evidence that the field has no writer: linear decoding across ARM code plus inline literal/data pools loses instruction alignment and misses instructions.
+- The method-aware scan across GameFacade/PlatformUtility/VibrateManager/GameConfig methods found only unrelated offset-0x78 stores:
+  - PlatformUtility_Android_OnRequestPermissionsResult: str r2, [sp, #0x78] (stack local).
+  - PlatformUtility_Android_GetBuildManufacturer: strb r1, [r0, #0x78] (object field; not proven to be GameFacade static storage).
+  - GameConfig_get_LocalNotifyLogVerbose: strb r1, [r0, #0x78] (object field; not proven to be GameFacade static storage).
+- The simple PC-relative literal-slot scanner still found no direct references to ASUS_Z01QD, ASUS_I001D, or GameFacade__TypeInfo. This is inconclusive because IL2CPP metadata-usage indirection and PC-relative LDR + ADD PC sequences are not resolved by that scanner.
+- No GameFacade.IsROGPhone writer has been identified yet. VibrateManager.isAsusRogPhone() reads a static boolean at offset 0x78; its class type-info pointer still needs resolution before declaring it a getter for the GameFacade field.
+
+Next research step:
+1. Replace the linear reference scan with a method-aware scan over metadata method starts. Resolve PC-relative LDR Rt, [PC, #imm] followed by ADD Rd, PC, Rt to actual type-info addresses, using decrypted .text bytes for literal pools.
+2. Find all methods referencing GameFacade__TypeInfo; inspect those methods for stores to static-field offset 0x78. This should confirm whether any managed method sets GameFacade.IsROGPhone.
+3. Use the same method-aware scan to locate direct uses of the ASUS_Z01QD string if possible, then inspect the exact model comparison.
+4. Continue to recover CONFIG_DEVICE_SPEC_WHITELIST rows; no Pad 6 or ASUS row values have been recovered.
+
+Latest branch HEAD before this docs checkpoint: 40e07a190ddc4ca073aa9a22fbec1395263f082d. No graphics APK build, native patch, device spoof, or PlayerPrefs edit has been performed.
