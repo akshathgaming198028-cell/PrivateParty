@@ -676,3 +676,10 @@ A field-name/type-only inspection of the captured OAuth response fixtures showed
 Latest successful full candidate is run #155 (commit cb81b9f279abb12cd1718dea897fbb2a884da396), artifact ID 18209366490. APK SHA-256 ddabe0ead0604970c0fb7438d7d6ca7bb4c45ce1f6af4951a5ba01ce401d691b, size 788M; v1/v2/v3 signature checks pass. Embedded manifest confirms guest_accounts.py (7,522 bytes, SHA-256 b2dd612d412bf4f2ee19aefd498f8e260099918c01659a3f7ba889cc029c89ef). It includes full captured OAuth grant/inspect response shapes and target 1.39.0 JWT claims.
 
 A later run #157 failed at base download because the build139 release asset was absent. Incremental workflow now prefers a successful build-139 workflow artifact and uses the release asset only as fallback; run #159 is checking this fix. Run #155 is still the latest completed full APK artifact.
+
+
+## V16 handoff — captured login tokens removed from generated APK data
+
+The runtime reply generator now strips all `/oauth/*` fixture routes and blanks the captured JWT payload in `POST /MajorLogin` field 8. The original field remains empty so srv_139.py can insert the new per-account JWT. It fails the build if any JWT-like `eyJ` remains in HTTP reply payloads. Raw `docs/server/replies.json` stays intact for research; only generated `replies_data.py` is sanitized. Both base and incremental build workflows use the new generator.
+
+Protocol CI #521 passed: 43 server tests, 2 updater tests, 1 token-sanitizer test, 1 mode-label test, 5 UNet tests, 2 analyzer tests, compile and guest-login smoke. Do not use candidate #155 because it predates runtime-fixture sanitization. Candidate #169 is currently through signing/verification and awaiting artifact upload; verify its manifest and SHA before handoff.
