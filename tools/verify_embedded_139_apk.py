@@ -12,6 +12,7 @@ APP_IMY = "assets/chaquopy/app.imy"
 CONFIG = "assets/localConfig.json"
 REQUIRED = (
     "alpha_srv.py",
+    "guest_accounts.py",
     "replies_data.py",
     "udp_capture_data.py",
     "mode_streams_data.py",
