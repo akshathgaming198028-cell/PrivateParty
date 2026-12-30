@@ -80,6 +80,7 @@ jobs:
       - name: Redirect hardcoded login host in client DEX
         run: |
           set -euo pipefail
+          mkdir -p build
           apktool d -f -o build/redirect-dec input/Barbosa139-srv.apk
           grep -rl 'https://connect.barbosasmobile.com' build/redirect-dec/smali* | tee build/redirected-smali-files.txt
           test -s build/redirected-smali-files.txt
