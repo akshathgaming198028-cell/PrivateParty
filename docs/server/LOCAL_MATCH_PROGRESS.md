@@ -2817,3 +2817,61 @@ Next steps: (1) retrieve raw srv139.log and paired logcat; (2) trace new-user lo
 3. Graphics: HasHighFPSSetting checks PlayerPrefs key HighFPS; ShowHighFrameOption reads whitelist bShowHighFramerateUI; IsHighFramerate uses saved HighFPS + Quality==3 when key exists, otherwise whitelist bEnableHighFramerateDefault; ShowShadowOption returns true if PlayerPrefs ShowShadow exists, otherwise whitelist bEnableRTShadow; GetShadowSetting defaults to Off=1 when unset; IsHDGraphics reads bEnableHDGraphics. The whitelist matches device model, OS, CPU, GPU and RAM range and selects a best row. Exact Pad 6 booleans need current PlayerPrefs + matched row or runtime trace. A Pad 6 row can be added/matched, but UI flags do not prove actual rendering performance.
 
 Corrected workflow run #17 succeeded (52723312042, commit d696057dd225efcfb3d35110a582119fa00df25a). No APK build started; #174 remains latest successful APK. Purchase/account changes remain deferred until after the three investigation gates.
+
+
+## Run #177 Pad 6 registration failure + confirmed PlatformRegister schema — 2026-12-30
+
+### Device result supplied by user (Xiaomi Pad 6, run #177 candidate)
+
+- Updated/installed integrated run #177 build.
+- Logged out of an existing account, selected Guest, tapped Start Game.
+- The “Create your identity” name-creation screen appeared. Suggested names and randomizer worked.
+- Tapping Create with either a typed name or suggested name repeatedly resulted in an unavailable/already-exists style outcome, randomized the name again, and stayed on the name-creation screen. It never reached the main screen.
+- This confirms the first-login HTTP-404 → New User UI path on device. It does **not** confirm successful registration.
+
+### Confirmed request schema from exact 1.39 ARM custom-attribute generators
+
+Evidence: analysis workflow run #19, ID `52738303444`, source commit `823f63f76ced9bc19c87cc9b52cc6961f9cf6f88`, artifact ID `18235467099`, SHA-256 `9449666e419497f3c97a0d1a4da999f46a5d01659981fe8de2cf9a5d5e7f043e`, file `139-login-graphics-disassembly.txt`. Each ProtoMember generator loads its field number into `r1` immediately before calling the ProtoMember attribute constructor.
+
+`PlatformRegisterReq` (TypeDefIndex 5062) fields:
+1. `nickname` — string, wire type 2, tag byte `0x0A`.
+2. `access_token` — string, wire type 2, tag byte `0x12`.
+3. `open_id` — string, wire type 2, tag byte `0x1A`.
+4. `region` — string, wire type 2, tag byte `0x22`.
+5. `avatar_id` — uint32, wire type 0, tag byte `0x28`.
+6. `platform_type` — uint32, wire type 0, tag byte `0x30`.
+7. `platform_sdk_id` — uint32, wire type 0, tag byte `0x38`.
+8. `source` — `proto.EAccount.DownloadType` enum, wire type 0, tag byte `0x40`.
+
+The body is a serialized `PlatformRegisterReq` protobuf message in the HTTP POST body. Strings are length-delimited; uint32/enum values are varints. No outer length prefix is indicated by the client request path. The observed 118–123-byte body size is plausible for these populated fields, but an actual captured body is still needed to verify the exact values and all fields on the Pad 6.
+
+### Confirmed response schema
+
+`PlatformRegisterRes` (TypeDefIndex 5063):
+- field 1: `success`, bool, wire type 0, tag `0x08`.
+- field 2: `reason`, string, wire type 2, tag `0x12`.
+
+A minimal success response is `08 01`. An optional reason is encoded as `12 <length> <UTF-8 bytes>`.
+
+The existing server response builder `build_platform_register_response(True)` emits `08 01`; its field encoding matches the confirmed schema. The existing request parser's field-number mapping (1–8 above) also matches the confirmed schema. Therefore the field-number assumptions in the current server code are no longer guesses.
+
+### Client request and post-registration path
+
+- `UIModelLogin.RequestPlatformRegister` at RVA `0x00F56F20` constructs `PlatformRegisterReq`, populates nickname, access token, open ID, region, avatar ID, platform type, platform SDK ID and source, then calls the closed generic `HttpManager.RequestPost<PlatformRegisterRes>` at `0x01BACA40` (MethodInfo `0x02E08FA4`).
+- Callback `UIModelLogin_RequestPlatformRegister_c_AnonStorey2___m__0` at RVA `0x00F605BC` receives `HttpErrorCode` and response object. The HTTP-success branch (error code zero) dispatches `PropID_RegisterSuccess = 0x100`, logs the callback-success path, and calls `UIModelLogin.RequestLogin` again at RVA `0x00F54744`.
+- Therefore registration success is not the end of login: the client explicitly expects a follow-up `/MajorLogin` request, after which the ordinary login-success flow should proceed to the main game UI.
+- The `PlatformRegisterRes.success` and `reason` getters exist at `0x024E9770` and `0x024E9780`. The getter-xref scan in analysis run #20 (ID `52739276021`, artifact ID `18236955707`) found zero direct call sites for either getter. The registration callback's visible success branch is keyed on `HttpErrorCode == 0`; do not assume it explicitly branches on the response `success` property without further proof. Inline field access or HttpManager deserialization/error behavior remains to be checked.
+- The name-create click handler is `UIChangeNamePopupWindowController.OnConfirmClick` at RVA `0x01755F18`; further UI retry/randomizer path analysis is retained in run #21 (ID `52739568550`, artifact ID `18235823934`).
+
+### Highest-priority server mismatch to verify
+
+The current server source `docs/server/srv_139.py` handles POST `/PlatformRegister` only. The user relayed Claude's observation that the device/server log reports `/MajorRegister` as `UNKNOWN` with an empty reply. If that exact path appears in the raw server log, this is a direct route mismatch: the current handler is never entered, so neither the confirmed request parser nor the `08 01` response builder runs. The unknown-route fallback returns an empty body. This is the leading explanation for the failed name creation, not a field-number mismatch.
+
+Do not implement a registration handler/alias until the exact request path and response/error behavior are confirmed from the actual run #177 server log or a fresh isolated trace. The existing `/PlatformRegister` handler and parser have not been changed in this investigation.
+
+### Build / scope status
+
+- No new APK was built after run #177.
+- No registration handler, route alias, response, or graphics code was changed.
+- Purchase/account/economy work remains deferred.
+- Task status: first-login 404 path is device-confirmed; registration is still broken and under investigation; request/response field numbers are now code-confirmed.
