@@ -322,7 +322,13 @@ class AuxiliaryTcpTests(unittest.TestCase):
                 self.assertEqual(handler.status, 200)
                 fields = self.srv.parse_proto_fields(handler.wfile.getvalue())
                 self.assertEqual(next(value for field, wire, value in fields if field == 1 and wire == 0), grant["uid"])
-                self.assertEqual(next(value for field, wire, value in fields if field == 8 and wire == 2), login["session_token"].encode("utf-8"))
+                session_jwt = next(value for field, wire, value in fields if field == 8 and wire == 2).decode("utf-8")
+                self.assertEqual(len(session_jwt.split(".")), 3)
+                import base64
+                claims_part = session_jwt.split(".")[1]
+                claims = json.loads(base64.urlsafe_b64decode(claims_part + "=" * (-len(claims_part) % 4)))
+                self.assertEqual(claims["uid"], grant["uid"])
+                self.assertEqual(claims["nickname"], "")
                 self.assertEqual(next(value for field, wire, value in fields if field == 10 and wire == 2), self.srv.LOCAL_HTTP_SERVER_URL.encode("utf-8"))
                 self.assertNotIn(b"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9", handler.wfile.getvalue())
             finally:
