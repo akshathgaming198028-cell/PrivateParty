@@ -128,7 +128,9 @@ jobs:
           python3 docs/server/build_139.py step2.apk Alpha-1.0.4-lobby-offline-v1.apk docs/server/srv_139.py localConfig.json patched139.apk replies_data.py \
             build/runtime/mode_streams_data.py \
             build/runtime/udp_capture_data.py \
-            build/runtime/mode_tcp_schedule_data.py
+            build/runtime/mode_tcp_schedule_data.py \
+            docs/server/mode_routing.py \
+            docs/server/matchmaking_protocol.py
           python3 tools/verify_139_apk_runtime_modules.py patched139.apk
 
       - name: Sign with the fixed debug key
