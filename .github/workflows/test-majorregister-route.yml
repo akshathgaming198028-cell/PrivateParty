@@ -1,0 +1,28 @@
+name: Test isolated MajorRegister route
+
+on:
+  push:
+    branches:
+      - test/majorregister-route
+    paths:
+      - "docs/server/srv_139.py"
+      - "tools/test_srv139_aux_tcp.py"
+      - ".github/workflows/test-majorregister-route.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  protocol:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile server and run PC protocol tests
+        run: |
+          set -euo pipefail
+          python -m py_compile docs/server/srv_139.py docs/server/guest_accounts.py
+          python tools/test_srv139_aux_tcp.py
