@@ -55,7 +55,7 @@ func main() {
 	table, err := gosym.NewTable(nil, lineTable)
 	if err != nil { panic(err) }
 
-	interesting := regexp.MustCompile(`(?i)(bot|npc|training|spawn|match|player|udp|settle|result|battle|room|roster|dummy|fake|ai)`)
+	interesting := regexp.MustCompile(`(?i)(bot|npc|training|spawn|match|player|udp|settle|result|battle|room|roster|dummy|fake)`)
 	report := Report{
 		Architecture: f.Machine.String(),
 		PclntabMagic: fmt.Sprintf("0x%08x", binary.LittleEndian.Uint32(pcln[:4])),
