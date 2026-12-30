@@ -101,6 +101,11 @@ class AuxiliaryTcpTests(unittest.TestCase):
                     "app_id", "platform", "create_time", "scope", "login_type",
                     "login_platform"})
 
+                refresh_as_access = self._invoke_http(
+                    "/oauth/token/inspect?token=" + grant["refresh_token"])
+                self.assertEqual(refresh_as_access.status, 401)
+                self.assertEqual(json.loads(refresh_as_access.wfile.getvalue())["code"], 401)
+
                 invalid = self._invoke_http(
                     "/oauth/token/inspect?token=not-stored")
                 self.assertEqual(invalid.status, 401)
