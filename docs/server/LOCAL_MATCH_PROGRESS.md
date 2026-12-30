@@ -2481,3 +2481,8 @@ The recovered 1.39 PlayerSetup methods show that ownership alone is not the whol
 - The client receives `PlayerSetup.RpcCreateChar` (`0x01B61C70`), after which `PlayerSetup.UMAFinished` (`0x01B61FEC`) handles the later avatar-generation completion path.
 
 This means a valid match server must support more than ObjectSpawn(3) and Owner(4): it must accept the PlayerSetup CmdCreateChar command and return RpcCreateChar, with the exact Unity command/RPC hash and payload encoding. The next native pass now includes `SendCommandInternal`, `SendRPCInternal`, the command-name hash helpers, and `String.GetHashCode` to recover that wire contract. The runtime probe already watches OnStartLocalPlayer, RpcCreateChar and UMAFinished. Do not patch only the Owner packet and call the avatar spawn fixed.
+
+
+## ARM conditional-branch decoder correction — 2026-12-30
+
+The packed-UInt32 disassembly exposed one more analysis-tool issue: Capstone names ARM conditional branches such as BLS/BLE/BLT with mnemonics beginning `bl`, and the walker incorrectly treated them as calls instead of following their branch targets. Fixed in commit `ef42ecf272609043b9b919b5baebc38d78b66dbb`: only exact `bl`/`blx` mnemonics are now treated as calls. The previous `ReadPackedUInt32` output omitted a conditional block, so its final decode path is not yet accepted. A fresh disassembly is required before publishing the complete packed-integer encoding. The writer-side code already shows the prefix families, but the decoder must be cross-checked against them.
