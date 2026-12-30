@@ -304,6 +304,9 @@ class AuxiliaryTcpTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             self.srv.ACCOUNT_STORE = self.srv.GuestAccountStore(Path(tmp) / "account.json")
             self.srv.ACCOUNT_STORE.grant(now=1800000000)
+            # Exercise the protobuf rewrite failure on an existing account;
+            # first-login accounts intentionally exit earlier with HTTP 404.
+            self.srv.ACCOUNT_STORE.save_profile(nickname="ExistingGuest")
             self.srv.BY_METHOD_PATH[key] = b"\x08\x01"
             replies = []
             handler = object.__new__(self.srv.H)
