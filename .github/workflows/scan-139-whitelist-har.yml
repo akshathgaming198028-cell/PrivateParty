@@ -102,7 +102,7 @@ jobs:
                   # this older UnityFS layout. Unpack UnityFS directory entries explicitly.
                   import struct, lzma
                   def read_cstr(buf, pos):
-                      end=buf.index(b"\\x00",pos)
+                      end=buf.index(bytes([0]),pos)
                       return buf[pos:end].decode("utf-8","replace"), end+1
                   def decompress_block(buf, expected, compression):
                       kind=compression & 0x3f
@@ -114,7 +114,7 @@ jobs:
                       if kind == 1:
                           return lzma.decompress(buf)
                       raise ValueError(f"unsupported UnityFS compression flag {compression:#x}")
-                  if raw.startswith(b"UnityFS\\x00"):
+                  if raw.startswith(b"UnityFS"+bytes([0])):
                       pos=8
                       fmt=struct.unpack_from(">I",raw,pos)[0]; pos+=4
                       player,pos=read_cstr(raw,pos)
