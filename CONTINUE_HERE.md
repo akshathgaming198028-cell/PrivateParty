@@ -349,3 +349,29 @@ Next action:
 4. If whitelist data cannot be recovered, prepare a minimal, isolated ShowHighFrameOption visibility patch plus a separate preference-setting strategy for user review. Do not apply or build until the user explicitly authorizes it.
 
 Continuity: read this file and `LOCAL_MATCH_PROGRESS.md` from the latest branch HEAD on every new chat, then verify latest commits and Actions runs. This repository checkpoint can recover recorded state, but not unrecorded runtime/device observations.
+
+
+## High FPS activation chain — confirmed 2026-12-30 (run #23)
+
+Analysis workflow run #23 succeeded:
+- Run ID `52764670161`, source commit `98adee9cdeb802c5275f1c17703ab615733ef2da`.
+- Artifact ID `18246467272`, `139-feature-method-decompilation`, archive SHA-256 `944f101ad348009edfb7c97c96d481f33706386aceee3ae36b925cc784b2cfc6`.
+- Exact Capstone ARM disassembly now includes `GameSettingData_SetHighFPSSetting`, `GameFacade_SetFrameRate`, `UISettingToggleGroup_OnValueChange`, and UI callback methods.
+
+New confirmed behavior:
+- `GameSettingData_SetHighFPSSetting(value)` applies frame rate by calling `GameFacade.SetFrameRate`: `EHighFPS.On=0` passes 60; `Off=1` passes 30.
+- `GameFacade.SetFrameRate` accepts -1, 30, 60 or 90. For input 60, it reads the static `GameFacade.IsROGPhone` bool at field offset `0x78`. If false, it applies 60; if true, it upgrades the value to 90. It then calls Unity `Application.set_targetFrameRate` at RVA `0x01F487FC`.
+- Therefore the real 90-FPS capability gate is `GameFacade.IsROGPhone`, not merely the HighFPS UI or the `bEnableHighFramerateDefault` whitelist flag. The flag's initialization is not yet known.
+- `UISettingToggleGroup_OnValueChange` calls `PlayerPrefsUtil.SetInt` at `0x01A9BF48`, using the group's serialized `m_SettingKey` and selected content. This is the generic preference persistence path. `GameSettingData.SetHighFPSSetting` applies the frame rate; it does not itself write the HighFPS key in its short method body.
+- The UI has distinct callbacks that call `SetHighFPSSetting(1)` for Off and `SetHighFPSSetting(0)` for On. The HighFPS group therefore persists the enum and applies 30/60/90 through the callback chain.
+- `GameFacade.IsROGPhone` is a static bool at `GameFacade` field offset `0x78`. The exact static-constructor logic that sets it is the next key unknown.
+
+The user-mentioned 2019 ROG Phone II profile (`ASUS_I001D`) is now a highly relevant candidate because the game's 90-FPS gate is explicitly named `IsROGPhone`; however, no model-string match or whitelist row is yet proven. Do not spoof it until the static constructor and actual whitelist data are checked.
+
+### ROG detection follow-up in progress
+- Added `GameFacade__cctor` at RVA `0x015FACF4` to the analysis targets.
+- Analysis run #24, ID `52765786267`, started from commit `4307683da87d08d19216ac58e2db356bd22acb0c`.
+- Analysis run #25, ID `52765799945`, started from commit `16dfb140dc40c0bd6a1cd0c96e2b4627357509a4`; this also includes Capstone disassembly target for the static constructor.
+- Both runs were in progress at checkpoint time. Prefer run #25's Capstone output for exact instructions; verify its conclusion and artifact before further claims.
+
+No graphics patch or APK build was started. Continue with static-constructor inspection, then determine whether `ASUS_I001D` sets IsROGPhone and whether a whitelist row also exposes the High FPS control.
