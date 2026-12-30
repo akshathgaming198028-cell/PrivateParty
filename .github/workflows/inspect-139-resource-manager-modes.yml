@@ -1,0 +1,39 @@
+name: Compare ARM and Thumb decoding for 1.39 resource methods
+on:
+  push:
+    branches:
+      - feature/legendary-139-aux-tcp
+    paths:
+      - ".github/workflows/inspect-139-resource-manager-modes.yml"
+      - "tools/disassemble_139_resource_modes.py"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  disassemble:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install ELF and ARM disassembly dependencies
+        run: pip install --quiet pyelftools capstone
+      - name: Download exact 1.39 library and compare instruction modes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir -p input build
+          gh release download Research --pattern "libil2cpp.v7a.so" --dir input --repo "$GH_REPO"
+          sha256sum input/libil2cpp.v7a.so | tee build/libil2cpp.sha256
+          python3 tools/disassemble_139_resource_modes.py input/libil2cpp.v7a.so build/139-resource-method-modes.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 139-resource-method-modes
+          path: |
+            build/libil2cpp.sha256
+            build/139-resource-method-modes.txt
+          if-no-files-found: error
+          retention-days: 30
