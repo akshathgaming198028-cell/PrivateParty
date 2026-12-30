@@ -540,3 +540,13 @@ The new `RobotClient_GameBase.OnMsgPlayerJoin` disassembly shows that its final 
 ## RobotClient test-network registration table recovered — 2026-12-30
 
 `RobotClient_GameBase.Start` (`0x02401354`) statically registers message IDs `100`, `103`, `101`, `107`, and `110` through the generic `NetworkClient.RegisterHandler` instance at `0x01BACCA8`. The third registration is ID `101`, and the class has `OnMsgPlayerJoin` at `0x0240234C`, making the cmd=101/PlayerJoin correlation plausible. However, `OnMsgPlayerJoin` only forwards the decoded player ID and position to an optional `StressTestMatch` object; if that object is absent, it returns without normal player creation. This strongly suggests the RobotClient path is test/stress instrumentation, not proof of the production game client's spawn path. Frida now hooks the exact generic registration call so we can see whether this subsystem is active at runtime. Continue to prioritize the Unity UNet ObjectSpawn/Owner -> local player -> PlayerSetup chain for actual avatar creation.
+
+
+## 1.39 custom RUDP dispatcher separated from Unity UNet — 2026-12-30
+
+The metadata distinguishes two layers that must not be mixed:
+
+- Unity HLAPI system messages: `ClientScene.RegisterSystemHandlers` registers IDs such as ObjectSpawn(3), Owner(4), Rpc(2), and SpawnFinished(12).
+- Game-specific RUDP commands: `NetworkMessageDispatcher.GetCmdType(UInt32)` (`0x021FA254`) maps a command number to its message type, and `NetworkMessageDispatcher.Invoke(UInt32, Object)` (`0x021FA324`) dispatches the decoded object. Generic registration entry points are `NetworkClient_1.RegisterHandler` (`0x01BACCA8`) and `NetworkMessageDispatcher.RegisterHandler` (`0x01BACD10`).
+
+This is the correct route to prove the cmd=101 PlayerJoin mapping: trace the custom RUDP registration (command -> delegate/message type), then `GetCmdType` and `Invoke`, separately from Unity's system message IDs. Frida now hooks all three custom dispatcher stages and logs command numbers/type pointers. The RobotClient registration table is only a stress-test candidate; the custom dispatcher is the broader production message path under investigation. The type-layout and disassembly passes now include `NetworkMessageDispatcher`, `NetworkClient_1`, and Unity `NetworkMessageHandlers` for this distinction.
