@@ -41,11 +41,14 @@ def main(path, out):
             continue
         chunk = code[start-text_addr:min(end-text_addr,len(code))]
         lines.append(f"bytes={len(chunk)} first64={chunk[:64].hex()}")
-        for label, decoder in (("ARM",arm),("THUMB",thumb)):
-            ins=list(decoder.disasm(chunk[:min(len(chunk),0x180)],start))
-            lines.append(f"-- {label}: {len(ins)} decoded instruction/data item(s) in first 0x180 bytes --")
-            for x in ins[:48]:
-                lines.append(f"0x{x.address:08X}: {x.mnemonic:8} {x.op_str}")
+        arm_ins=list(arm.disasm(chunk,start))
+        lines.append(f"-- ARM: {len(arm_ins)} decoded instruction/data item(s) across full method --")
+        for x in arm_ins:
+            lines.append(f"0x{x.address:08X}: {x.mnemonic:8} {x.op_str}")
+        thumb_ins=list(thumb.disasm(chunk[:min(len(chunk),0x80)],start))
+        lines.append(f"-- THUMB: {len(thumb_ins)} decoded item(s) in first 0x80 bytes (control comparison) --")
+        for x in thumb_ins[:32]:
+            lines.append(f"0x{x.address:08X}: {x.mnemonic:8} {x.op_str}")
     with open(out,"w",encoding="utf-8") as f:
         f.write("\n".join(lines)+"\n")
     print(f"wrote {out}")
