@@ -182,7 +182,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 tools/update_embedded_server.py \
-            --base input/Barbosa139-srv.apk \
+            --base input/Barbosa139-srv-redirected.apk \
             --server docs/server/srv_139.py \
             --udp-capture-data build/udp_capture_data.py \
             --mode-streams-data build/mode_streams_data.py \
