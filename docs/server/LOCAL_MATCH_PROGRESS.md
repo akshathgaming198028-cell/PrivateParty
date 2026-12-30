@@ -2539,3 +2539,8 @@ The 1.39 metadata also exposes `RobotClient_GameBase.Send(UInt32, UDPClientMessa
 ## Go pclntab extraction CI verified for both Smokey ABIs — 2026-12-30
 
 The CI artifact `18200517903` confirms the new standard-library parser works on both embedded match-server libraries: ARM64 recovered 17,129 Go function entries; ARMv7 recovered 17,258. Both expose 105 source-file paths, including the full `libmadoka/match-server` tree. The report includes function address ranges, names, source files and line numbers, so the bot/CS/training/result routines can be selected reproducibly without the ELF symbol table. The extracted binaries are retained only inside the research artifact; no native 1.70 code has been inserted into the 1.39 APK.
+
+
+## Caution on the RobotClient PlayerJoin handler — 2026-12-30
+
+The new `RobotClient_GameBase.OnMsgPlayerJoin` disassembly shows that its final action calls `StressTestMatch.AddPlayer`, and it only reaches that path when a `StressTestMatch` object is present. This may be an internal stress-test/robot-client handler rather than the normal live match player's spawn path. It remains a useful candidate for mapping cmd=101 and understanding the message object, but it is **not yet accepted as the production local-player spawn handler**. The type-layout pass now also extracts `RobotClient_GameBase`, `RobotClient`, `StressTestMatch`, and the nested PlayerJoin message types to establish whether this code is optional test infrastructure. Keep the primary spawn proof anchored on Unity ObjectSpawn(3) + Owner(4) + NetworkIdentity.SetLocalPlayer + PlayerSetup.OnStartLocalPlayer.
