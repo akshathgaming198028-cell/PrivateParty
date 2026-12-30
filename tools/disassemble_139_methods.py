@@ -265,6 +265,7 @@ def main(lib_path, metadata_path, output_path, xor_key=0x4B):
         f"Method entries indexed: {len(in_text)}", "",
     ]
     method_addresses = sorted({item[0] for item in in_text})
+    method_by_start = {item[0]: item for item in in_text}
 
     # A bool static field such as GameFacade.IsROGPhone may be written with
     # STRB [static_fields_base, #0x78]. Scan every method for that field offset
