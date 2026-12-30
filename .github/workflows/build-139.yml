@@ -81,6 +81,13 @@ jobs:
           JSON
           python3 -c "import json; json.load(open('localConfig.json')); print('config ok')"
 
+      - name: Validate local server and HighFPS preference probe
+        id: validate
+        run: |
+          set -e
+          python3 -m py_compile docs/server/srv_139.py docs/server/guest_accounts.py
+          python3 tools/test_srv139_aux_tcp.py -v
+
       - name: Transplant the server, config and Chaquopy runtime
         id: transplant
         run: |
