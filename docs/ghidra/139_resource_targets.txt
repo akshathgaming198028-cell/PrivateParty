@@ -28,3 +28,27 @@ Z ResEncryption_Encryption 0x01AA5368
 AA Key_get_Keys_impl 0x021F2154
 AB ResourceManager_AddResourceAnoymousMapping 0x01AB99FC
 AC ResourceManager_SwapAndReleaseAnoymousMappingTmp 0x01AB9B14
+
+# Key/IV constructor and obfuscated key derivation helper functions.
+K Key_get_InitVectorKeys 0x021F2280
+L Key_get_Keys 0x021F2330
+M Key_cctor 0x021F2B50
+N KeyHelper_Int32ToString 0x019FC3B8
+O KeyHelper_25B92F4 0x025B92F4
+P KeyHelper_260D4A8 0x0260D4A8
+Q KeyHelper_2608BE4 0x02608BE4
+R KeyHelper_2608E80 0x02608E80
+S KeyHelper_25F9E60 0x025F9E60
+T KeyHelper_25F8D90 0x025F8D90
+U KeyHelper_25F9CAC 0x025F9CAC
+V KeyHelper_25D5B08 0x025D5B08
+W KeyHelper_2608C74 0x02608C74
+X String_get_Chars 0x01C56D04
+Y String_Substring 0x01C5D6F4
+Z String_Concat 0x01C56590
+AA String_ConcatArray 0x01C64F40
+AB StringBuilder_ctor 0x01C4FBBC
+AC StringBuilder_Append 0x01C4FBC4
+AD String_get_Length 0x01C56CFC
+AE Encoding_get_UTF8 0x01C6F0B4
+AF UTF8Encoding_GetBytes_String 0x01C6D760
