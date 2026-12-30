@@ -1,4 +1,4 @@
-name: Decompile 1.39 login inventory and gacha methods
+name: Analyze 1.39 login registration and graphics gates
 
 on:
   push:
@@ -8,6 +8,7 @@ on:
       - ".github/workflows/inspect-139-feature-methods-ghidra.yml"
       - "docs/ghidra/139_feature_targets.txt"
       - "docs/ghidra/run_map.py"
+      - "tools/disassemble_139_methods.py"
   workflow_dispatch:
 
 permissions:
@@ -73,7 +74,7 @@ jobs:
           test -s build/types.cs
           test -s build/metadata.json
           python3 tools/disassemble_139_methods.py input/libil2cpp.v7a.so build/metadata.json build/139-login-graphics-disassembly.txt
-      - name: Decompile registration inventory and gacha paths
+      - name: Analyze login callbacks and graphics capability gates
         run: |
           set -euo pipefail
           python3 docs/ghidra/run_map.py \
