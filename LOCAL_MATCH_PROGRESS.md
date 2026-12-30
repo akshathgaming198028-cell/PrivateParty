@@ -614,3 +614,37 @@ Latest branch HEAD before this docs checkpoint: 40e07a190ddc4ca073aa9a22fbec1395
 - Corrected in script commit 0fc84055191fdcb63abe08bfc2603f6e3ccfce67: the new scanner resolves both the PC-relative offset and the separately loaded global base, then checks the resulting metadata slot and its loaded pointer against GameFacade__TypeInfo and ASUS string-literal addresses. It inspects methods referencing GameFacade type info for reads/writes at offset 0x78.
 - Analysis run #37, ID 52772024234, source commit 0fc84055191fdcb63abe08bfc2603f6e3ccfce67, is in progress. Inspect its artifact before drawing conclusions.
 - No game patch, device spoof, PlayerPrefs edit, or graphics APK build has been performed.
+
+
+## 2026-12-30 continuation checkpoint — ROG flag + waiting-island avatar chain
+
+### High-FPS / ROG flag findings
+
+- Analysis run #35 (ID `52771150537`, artifact `18248538402`, SHA-256 `1e3b487d91b1f3e79d73d208525fe1847cc8b10f42f8da4b4b4ed74da736567e`) completed successfully. It improved per-method instruction alignment, but its first metadata-usage resolver still did not follow the IL2CPP indirection far enough.
+- Analysis run #36 (ID `52771893003`, artifact `18250317304`, SHA-256 `d68245c7ce9031dca7fd99d1280d85e98b2a3e309143a89b673e130ce1060ca0`) completed successfully. Method-aware scanning covered 179,697 method starts and found 138 STRB stores across 136 methods and 511 STR stores across 454 methods at displacement `0x78`. Most are ordinary instance-field or stack accesses; this raw offset alone cannot identify the GameFacade static field writer.
+- Analysis run #37 (ID `52772024234`, source commit `0fc84055191fdcb63abe08bfc2603f6e3ccfce67`, artifact `18249747512`, SHA-256 `854d9410959b6f7b1be1447a0c74e1cc042458546842978320c7075d2fa19652`) completed successfully and resolved IL2CPP metadata-usage indirection. The GameFacade type-info pointer is reached through metadata slot `0x02D2970C`, which loads `0x02DF6C1C`.
+- `GameFacade_SetFrameRate` at `0x015FA1AC` and `VibrateManager_isAsusRogPhone` at `0x01A58034` both reference that same `GameFacade__TypeInfo`; both read the bool at GameFacade static-fields offset `0x78`. The ROG getter is therefore confirmed as a reader of `GameFacade.IsROGPhone`.
+- `GameFacade__cctor` at `0x015FACF4` writes static fields at offsets `0x04, 0x08, 0x0C, 0x10, 0x58, 0x5C`, but does not initialize `IsROGPhone` at `0x78`.
+- The method-aware stores and GameFacade-reference cross-check have not identified a managed writer for `GameFacade.IsROGPhone`. The remaining candidates are indirect/reflection/native/external initialization or a flag that remains false in this build. This is unresolved, not proof that the flag is permanently false.
+- `ASUS_Z01QD` exists as a metadata string; no direct code reference has been established. `ASUS_I001D` was not found. Do not spoof either model or patch the flag based on current evidence.
+
+### Waiting-island / character creation findings
+
+- Spawn analysis runs #166 (ID `52771150546`) and #167 (ID `52771892953`) completed successfully. Run #167 artifact `18250316738`, SHA-256 `7cf77716324eb1449c186ad124848de32954d1f1cc36d194cd1dad40a578e340`.
+- Exact local-player chain in 1.39:
+  `ClientScene.OnObjectSpawn` → spawn payload / identity handling → owner resolution and `NetworkIdentity.SetLocalPlayer` → `ClientScene.InternalAddPlayer` → `PlayerSetup.OnStartLocalPlayer` → `PlayerSetup.CallCmdCreateChar`.
+- `CallCmdCreateChar` checks `NetworkClient.active` and server state. A client sends the command through `NetworkBehaviour.SendCommandInternal`; the server-side path calls `CallRpcCreateChar`, which serializes the RPC through `SendRPCInternal`.
+- `PlayerSetup.RpcCreateChar` creates the avatar GameObject, initializes `UMAAvatarBase`, creates a `UMADynamicCharacterAvatarRecipe`, obtains `UMAContext`, and registers `PlayerSetup.UMAFinished` with `UMAData.OnCharacterCreated`.
+- `PlayerSetup.UMAFinished` is the post-UMA callback: it configures the CharacterController, enables the relevant behaviour, loads/instantiates a resource, and parents the resulting object. A missing command/RPC, missing UMA component/context, or callback not firing can each break the visible-character path; none is yet confirmed as the actual runtime failure.
+- `PlayerNetwork.InitProperties` separately applies network position/rotation and avatar properties through `AvatarManager.SyncAvatarProperties`, with later visibility/state calls. This is another required branch to compare against the local-player creation chain.
+- `ArenaPlayerManager.CreatePlayers` creates arena NPCs from `ArenaNPCSuitData` and delegates to `ArenaNPCPlayer.CreatePlayer`; that path instantiates NPC resources and registers an UMA completion callback. Keep this distinct from the local player's `PlayerSetup` path.
+- `GameFacade.LoadMPWaitingGame` itself is not the character-spawn routine; its direct calls concern animation config, flip-card UI, optional-download pause, and a helper constructor.
+- Prior runtime evidence from six traces: `WaitingResponseHandler` constructor/Init ran, `PlayerSpawnRegion` constructors ran, a decrypted lobby buffer contained repeated 1,420-byte player records including the string `NeymarBBJr`, but no `PlayerSpawnPoint` constructor was observed. This proves player data reached a decrypted application buffer, not that a character was instantiated. Constructor absence is not conclusive if the probe attached after scene construction.
+- Existing `tools/frida_spawn_probe_139.js` already hooks ObjectSpawn/Owner messages, ApplySpawnPayload, CheckForOwner, SetLocalPlayer, OnStartClient, InternalAddPlayer, PlayerSetup command/RPC/UMA callbacks, Player.CreatePlayer, and PlayerNetwork.InitProperties. A fresh run of this probe is the runtime discriminator; the old logs do not yet establish which gate failed.
+
+### Current analysis queue / next steps
+
+- Commit `26990f473720d303b768ef0c3973276577347c2e` adds `ArenaPlayerManager_Start`, `ArenaPlayerManager_OnUmaDCReady`, and NPC UMA lifecycle methods to the disassembly targets.
+- Commit `ce3efadaf6a11f76122cf8891cfacca92bd66848` adds `PlayerSetup`, `ArenaPlayerManager`, `ArenaNPCPlayer`, `EPPlayerInfo`, and UMA type layouts to the selected type extractor.
+- At this checkpoint, analysis run #38 (ID `52773276371`), spawn run #169 (ID `52773276350`), and spawn run #170 (ID `52773303030`) are in progress/queued against those commits. Check status and inspect artifacts before launching another duplicate.
+- No APK build, game patch, PlayerPrefs edit, or device-model spoof has been performed.
