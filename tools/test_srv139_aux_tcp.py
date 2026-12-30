@@ -47,6 +47,61 @@ class AuxiliaryTcpTests(unittest.TestCase):
         cls.srv.log = lambda _message: None
 
 
+    def test_highfps_probe_writes_three_int_keys_to_unity_playerprefs(self):
+        class FakeEditor:
+            def __init__(self, prefs):
+                self.prefs = prefs
+                self.pending = {}
+
+            def putInt(self, key, value):
+                self.pending[key] = int(value)
+                return self
+
+            def commit(self):
+                self.prefs.values.update(self.pending)
+                return True
+
+        class FakePrefs:
+            def __init__(self):
+                self.values = {}
+
+            def edit(self):
+                return FakeEditor(self)
+
+            def getInt(self, key, default):
+                return self.values.get(key, default)
+
+        class FakeContext:
+            def __init__(self):
+                self.prefs = FakePrefs()
+
+            def getApplicationContext(self):
+                return self
+
+            def getPackageName(self):
+                return "com.dts.freefireth"
+
+            def getSharedPreferences(self, name, mode):
+                self.asserted_name = name
+                self.asserted_mode = mode
+                return self.prefs
+
+        context = FakeContext()
+        messages = []
+        self.srv._highfps_android_context = lambda _args=(): context
+        self.srv.log = messages.append
+        account = {"uid": 824815179, "open_id": "0123456789abcdef0123456789abcdef"}
+        self.assertTrue(self.srv._write_highfps_probe("test", account))
+        self.assertEqual(context.asserted_name, "com.dts.freefireth.v2.playerprefs")
+        self.assertEqual(context.asserted_mode, 0)
+        self.assertEqual(context.prefs.values, {
+            "HighFPS": 0,
+            "824815179HighFPS": 0,
+            "0123456789abcdef0123456789abcdefHighFPS": 0,
+        })
+        self.assertTrue(any("key=824815179HighFPS write=0 readback=0" in m for m in messages))
+        self.assertTrue(any("key=0123456789abcdef0123456789abcdefHighFPS write=0 readback=0" in m for m in messages))
+
     def _invoke_http(self, path, method="GET", body=b"", headers=None):
         handler = object.__new__(self.srv.H)
         handler.path = path
