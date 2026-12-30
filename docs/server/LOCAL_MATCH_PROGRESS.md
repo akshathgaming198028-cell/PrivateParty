@@ -2709,3 +2709,16 @@ Candidate run #148 passed all steps: active-branch data generation, incremental 
 Important compatibility limit: the original 1.39 native payload exposes only armeabi, armeabi-v7a and x86; no arm64-v8a. A 64-bit-only Android device cannot load this APK's native game libraries. Do not try it on a 64-bit-only M56. Device validation requires a 32-bit-compatible Android device (Pad 6 compatibility should be checked rather than assumed).
 
 Protocol CI run #478 passed 43 server tests, 2 incremental APK updater tests, 5 UNet tests, 2 analyzer tests, Python compile checks and the guest-login persistence smoke test. A separate new mode-label regression test initially failed because its frame magic literal was double-escaped; fixed in commit 22e26661a8a434e192f103bc30af964f7812683e. Await the post-fix test run before claiming that new test is green.
+
+
+## 1.39 mode request → TCP notification pairing (2026-12-30)
+
+The new safe TCP schedule summary was generated and validated in mode-stream workflow #190 (artifact ID 18209541031). It proves each of the three visible menu mode IDs has a matching client request and a matching server GameMatchmakingSuccess notification with the expected metadata:
+
+| Mode ID | Captured menu label | Metadata (map, game, match) | Success notification delay | Notification bytes | Scheduled frames |
+|---:|---|---|---:|---:|---:|
+| 1 | MODO CLASSICO | (1, 1, 1) | 15,256 ms | 777 | 22 (1 ACK, 20 status, 1 notification) |
+| 15 | Contra Squad | (1, 15, 1) | 72,995 ms | 772 | 32 (1 ACK, 30 status, 1 notification) |
+| 101 | Revolta Mortal | (6, 101, 1) | 73,045 ms | 775 | 32 (1 ACK, 30 status, 1 notification) |
+
+This confirms route pairing for Classic BR, Clash Squad and Zombie PvE; the corresponding UDP data uses PvP waiting-island/battle for IDs 1 and 15, and direct PvE for 101. The current schedule replays the captured original timings, so CS and Zombie may wait about 73 seconds before the success notification. That is not yet the desired quick-match behavior. Next matchmaking work should determine which status frames/timing can safely be compressed after the login/menu gate; do not blindly change these delays without checking the client's status handler.
