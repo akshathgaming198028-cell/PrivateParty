@@ -678,5 +678,18 @@ Latest branch HEAD before this docs checkpoint: 40e07a190ddc4ca073aa9a22fbec1395
 4. Confirm `thisUMA` is assigned, UMAData exists, and `OnCharacterCreated` fires into `UMAFinished`.
 5. If UMA completion fires but the model remains invisible, compare `PlayerNetwork.InitProperties`, avatar property sync, and visibility/camera state.
 
-- Run #172 (ID `52775486577`) extends generic MethodInfo and type-info scanning across the full target-method bodies; it is still in progress at this checkpoint. Run #40 (ID `52775486590`) is the parallel graphics-analysis run. Do not launch another duplicate until they report.
+- Run #172 (ID `52775486577`) completed successfully; its exact generic MethodInfo findings are recorded in the 2026-12-30 follow-up checkpoint below. Run #40 (ID `52775486590`) also completed successfully.
 - No APK build, game patch, PlayerPrefs edit, or device-model spoof has been performed.
+
+
+## 2026-12-30 follow-up — exact generic components and saved-player source
+
+- Run #172 (ID `52775486577`, artifact `18251496697`, SHA-256 `480c989e850649b3e302ec1ff4dac53e0431fa8ba4dd99d012f0cc4b0d34f055`) completed successfully.
+- `PlayerSetup.OnStartLocalPlayer` references `MenuScript__TypeInfo` and reads the first MenuScript static field at offset `0x00`; that value is passed as the `savedPlayer` string to `CallCmdCreateChar`. The same method obtains the network identity ID and converts it to the uint command argument; the helper at `0x00F0715C` is not yet symbol-resolved.
+- `PlayerSetup.RpcCreateChar` generic instantiations are now confirmed: `GameObject.AddComponent<UMADynamicAvatar>()` and `GameObject.GetComponent<UMAData>()`.
+- `PlayerSetup.UMAFinished` generic instantiations are confirmed: `GameObject.GetComponent<UMADynamicAvatar>()`, `GameObject.AddComponent<CharacterController>()`, and `GameObject.GetComponent<PlayerController>()`.
+- `ArenaNPCPlayer.CreatePlayer` uses `GameObject.GetComponent<AvatarManager>()`; `ArenaPlayerManager.CreatePlayers` uses `GameObject.AddComponent<ArenaNPCPlayer>()`. This confirms the arena NPC avatar setup is a distinct path from the local PlayerSetup avatar.
+- `PlayerSetup.OnStartLocalPlayer` reads MenuScript static data, so the next type-layout artifact must identify the exact MenuScript field name and type. This will tell us whether the string is directly the saved avatar recipe or a related player-data field.
+- Run #173 (ID `52776520191`) adds disassembly for `UMAAvatarBase.Initialize`, `UMAContext.FindInstance/Validate`, `UMADynamicAvatar.Awake`, `UMADynamicCharacterAvatarRecipe.Load`, and UMA completion events.
+- Run #174 (ID `52776550639`) adds type layouts for `MenuScript`, `DynamicCharacterSystemBase`, `RaceLibraryBase`, `SlotLibraryBase`, `OverlayLibraryBase`, `UMAGeneratorBase`, and related UMA dependencies.
+- At this checkpoint, #173 and #174 are running; do not launch duplicate analysis runs. No APK build, game patch, PlayerPrefs edit, or device-model spoof has been performed.
