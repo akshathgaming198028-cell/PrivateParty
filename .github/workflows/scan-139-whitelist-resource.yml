@@ -58,7 +58,24 @@ jobs:
                                            "context_hex": data[max(0,pos-32):pos+len(needle)+64].hex()})
           (out / "apk-entry-inventory.json").write_text(json.dumps(rows, indent=2))
           (out / "whitelist-string-hits.json").write_text(json.dumps(hits, indent=2))
+
+          # Extract only configuration manifests already shipped inside this APK.
+          # Do not fetch remote CDN bundles in this inventory pass.
+          extracted = out / "extracted"
+          extracted.mkdir(parents=True, exist_ok=True)
+          extracted_rows = []
+          with zipfile.ZipFile(apk) as z:
+              for info in z.infolist():
+                  name = info.filename
+                  low = name.lower()
+                  if "resconf" in low or low.endswith("/localconfig.json"):
+                      dest = extracted / Path(name).name
+                      dest.write_bytes(z.read(info))
+                      extracted_rows.append({"path": name, "output": str(dest),
+                                             "size": info.file_size})
+          (out / "extracted-manifests.json").write_text(json.dumps(extracted_rows, indent=2))
           print("candidate entries:", len(rows), "literal hits:", len(hits))
+          print("extracted manifests:", json.dumps(extracted_rows, indent=2))
           for row in rows[:250]:
               print(row["path"], row["size"])
           print("literal hits:", json.dumps(hits, indent=2))
@@ -70,5 +87,7 @@ jobs:
             build/apk.sha256
             build/apk-entry-inventory.json
             build/whitelist-string-hits.json
+            build/extracted-manifests.json
+            build/extracted/*
           if-no-files-found: error
           retention-days: 30
