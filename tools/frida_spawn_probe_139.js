@@ -131,6 +131,21 @@ function safeReadU32(pointer, offset) {
 function safeReadPointer(pointer, offset) {
     try { return pointer.add(offset).readPointer(); } catch (e) { return ptr(0); }
 }
+function menuUmaStringLength(base) {
+    try {
+        // MenuScript.umaString is static field 0x00; type-info slot is
+        // resolved from the 1.39 metadata-usage scan.
+        const menuClass = methodAddress(base, 0x02DFBC04).readPointer();
+        if (menuClass.isNull()) return -1;
+        const staticFields = menuClass.add(0x50).readPointer();
+        if (staticFields.isNull()) return -1;
+        const umaString = staticFields.readPointer();
+        if (umaString.isNull()) return 0;
+        return safeReadU32(umaString, 0x08);
+    } catch (e) {
+        return -1;
+    }
+}
 
 function safeReadU8(pointer, offset) {
     try { return pointer.add(offset).readU8(); } catch (e) { return -1; }
@@ -1774,14 +1789,24 @@ function install() {
             const value = retval.toInt32();
             if (value) emit('NetworkIdentity.isLocalPlayer', 'identity=' + this.identity + ' value=1');
         });
+    attach(mod.base, 'MenuScript.SaveAndStart', 0x01B60D5C,
+        function(args) {
+            emit('MenuScript.SaveAndStart.enter',
+                'this=' + args[0] + ' selected_char=' + args[1] +
+                ' uma_string_len=' + menuUmaStringLength(mod.base));
+        }, function() {
+            emit('MenuScript.SaveAndStart.leave',
+                'uma_string_len=' + menuUmaStringLength(mod.base));
+        });
     attach(mod.base, 'PlayerSetup.OnStartLocalPlayer', 0x01B61688,
         function(args) {
-            emit('PlayerSetup.OnStartLocalPlayer', 'this=' + args[0]);
+            emit('PlayerSetup.OnStartLocalPlayer',
+                'this=' + args[0] + ' menu_uma_string_len=' + menuUmaStringLength(mod.base));
         });
     attach(mod.base, 'PlayerSetup.RpcCreateChar', 0x01B61C70,
         function(args) {
             emit('PlayerSetup.RpcCreateChar',
-                'this=' + args[0] + ' saved_player=' + args[1] +
+                'this=' + args[0] + ' saved_player_len=' + safeReadU32(args[1], 0x08) +
                 ' avatar_id=' + args[2].toUInt32());
         });
     attach(mod.base, 'PlayerSetup.CallCmdCreateChar', 0x01B61748,
@@ -1789,6 +1814,7 @@ function install() {
             playerSetupCmdDepth++;
             emit('PlayerSetup.CallCmdCreateChar',
                 'this=' + args[0] + ' saved_player_len=' + safeReadU32(args[1], 0x08) +
+                ' menu_uma_string_len=' + menuUmaStringLength(mod.base) +
                 ' avatar_id=' + args[2].toUInt32());
         }, function() {
             playerSetupCmdDepth = Math.max(0, playerSetupCmdDepth - 1);
@@ -1945,8 +1971,10 @@ function install() {
         function(args) {
             this.recipe = args[0];
             emit('UMADynamicCharacterAvatarRecipe.Load.enter',
-                'recipe=' + args[0] + ' uma_recipe=' + args[1] +
-                ' context=' + args[2]);
+                'recipe=' + args[0] + ' recipe_string_len=' +
+                safeReadU32(safeReadPointer(args[0], 0x3c), 0x08) +
+                ' uma_recipe=' + args[1] + ' context=' + args[2] +
+                ' context_dcs=' + safeReadPointer(args[2], 0x0c));
         }, function() {
             emit('UMADynamicCharacterAvatarRecipe.Load.leave', 'recipe=' + this.recipe);
         });
