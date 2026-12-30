@@ -3,7 +3,8 @@
 import sys
 import struct
 from io import BytesIO
-from capstone import Cs, CS_ARCH_ARM, CS_MODE_ARM, CS_MODE_THUMB, CS_MODE_LITTLE_ENDIAN, CS_OP_MEM, CS_REG_PC
+from capstone import Cs, CS_ARCH_ARM, CS_MODE_ARM, CS_MODE_THUMB, CS_MODE_LITTLE_ENDIAN, CS_OP_MEM
+from capstone.arm_const import ARM_REG_PC
 from elftools.elf.elffile import ELFFile
 
 METHODS = [
@@ -82,7 +83,7 @@ def main(path, out):
             if ins.mnemonic != "ldr" or len(ins.operands) < 2:
                 continue
             op = ins.operands[1]
-            if op.type == CS_OP_MEM and op.mem.base == CS_REG_PC and op.mem.index == 0:
+            if op.type == CS_OP_MEM and op.mem.base == ARM_REG_PC and op.mem.index == 0:
                 lit = (ins.address + 8 + op.mem.disp) & 0xFFFFFFFF
                 blob = read_va(lit, 4)
                 val = struct.unpack("<I", blob)[0] if blob else None
