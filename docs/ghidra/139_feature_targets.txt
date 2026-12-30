@@ -68,3 +68,4 @@ BI ResourceManager_LoadAssetBundleFromCache 0x01ABB900
 BJ ResourceManager_GetResourceIDByName 0x01ABCBA0
 BK ResourceManager_GetResourceAbName 0x01ABA450
 BL ResourceManager_AddResourceMapping 0x01AB9710
+BL UISettingController__OnUIInit_m__3 0x0197C500
