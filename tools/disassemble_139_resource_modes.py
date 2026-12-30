@@ -59,7 +59,10 @@ def main(path, out):
         for va, filesz, off in segments:
             if va <= addr and addr + size <= va + filesz:
                 start = off + addr - va
-                return file_data[start:start+size]
+                blob = file_data[start:start+size]
+                if text_addr <= addr and addr + size <= text_addr + len(code):
+                    blob = bytes(b ^ 0x4B for b in blob)
+                return blob
         return None
     arm = Cs(CS_ARCH_ARM, CS_MODE_ARM | CS_MODE_LITTLE_ENDIAN)
     thumb = Cs(CS_ARCH_ARM, CS_MODE_THUMB | CS_MODE_LITTLE_ENDIAN)
