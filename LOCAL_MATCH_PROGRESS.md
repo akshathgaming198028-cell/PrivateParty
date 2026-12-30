@@ -598,3 +598,11 @@ Next research step:
 4. Continue to recover CONFIG_DEVICE_SPEC_WHITELIST rows; no Pad 6 or ASUS row values have been recovered.
 
 Latest branch HEAD before this docs checkpoint: 40e07a190ddc4ca073aa9a22fbec1395263f082d. No graphics APK build, native patch, device spoof, or PlayerPrefs edit has been performed.
+
+## Method-aware ROG reference scan — in progress
+
+- Implemented in script commit ab407836afd532d10529fa566cbac12879d92d69.
+- The revised scanner checks metadata method starts individually, resolves ARM PC-relative LDR + ADD PC sequences using decrypted .text literal-pool bytes, and looks for references to GameFacade__TypeInfo / ASUS model literals. It then checks methods referencing GameFacade type info for reads/writes at static-field offset 0x78.
+- Analysis run #35: ID 52771150537, source commit ab407836afd532d10529fa566cbac12879d92d69. It was still in progress at checkpoint time; verify final status and artifact before drawing conclusions.
+- This is analysis-only. No game source, APK, native patch, device identity, or PlayerPrefs has been modified.
+- Current next step: inspect run #35 output for (a) whether VibrateManager.isAsusRogPhone and GameFacade.SetFrameRate resolve to the same GameFacade__TypeInfo pointer, and (b) any methods storing to GameFacade static offset 0x78. If none, investigate native/SDK field initialization or conclude the 90-FPS flag may be externally set/unset.
