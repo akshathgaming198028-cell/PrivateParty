@@ -285,6 +285,8 @@ def main():
             phases = {
                 "direct_pve": decode_capture_stream(row["DIRECT_STREAM_B64"], row["DIRECT_STREAM_COUNT"]),
             }
+            if row.get("DIRECT_JOIN_REQUEST_HEX"):
+                phases["client_join_request"] = [(0, bytes.fromhex(row["DIRECT_JOIN_REQUEST_HEX"]))]
         for phase_name, stream in phases.items():
             result["phases"][phase_name] = analyze_phase(stream, key, captured_uids)
         report.append(result)
