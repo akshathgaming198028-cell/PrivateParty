@@ -6,7 +6,7 @@ Build policy: analysis only; no APK build, device spoof, whitelist edit, or Play
 
 ## New device observation
 
-**CONFIRMED — user report:** The same 1.39 build running in LDPlayer 64-bit shows the High FPS, Shadow, and Brightness settings rows that are hidden on the Xiaomi Pad 6. This establishes that the emulator's reported identity reaches a whitelist result that exposes those rows. It does **not** establish that the Pad 6 matches, and it does not identify which individual input made the emulator row win.
+**CONFIRMED — user report:** The same 1.39 build running in LDPlayer 64-bit shows High FPS, Shadow, and Brightness rows that are hidden on the Xiaomi Pad 6. The High FPS row is a direct whitelist signal: `ShowHighFrameOption` returns the selected row's `bShowHighFramerateUI` flag. The Shadow row is less conclusive because `ShowShadowOption` also returns true when the `ShowShadow` PlayerPrefs key already exists; otherwise it uses the row's `bEnableRTShadow`. Brightness is not a field in `DevSpecWhitelistData`, so its visibility must be traced separately. This does **not** establish any Pad 6 match or identify which input made the LDPlayer row win.
 
 ## Exact 1.39 matcher inputs
 
