@@ -190,6 +190,27 @@ def find_proto_shape(data):
     return None
 
 
+def binary_identity_probe(payload, captured_uids):
+    """Return redacted checks for the leading UInt64/QWi fields in DTO payloads."""
+    result = {}
+    if len(payload) >= 12:
+        leading_uid = int.from_bytes(payload[:8], "little")
+        leading_qwi = payload[8:12]
+        result["leading_u64_zero"] = leading_uid == 0
+        result["leading_qwi_zero"] = int.from_bytes(leading_qwi, "little") == 0
+        result["leading_qwi_sha256"] = hashlib.sha256(leading_qwi).hexdigest()
+    for label, uid in (captured_uids or {}).items():
+        needle = struct.pack("<Q", uid)
+        offsets = [i for i in range(max(0, len(payload) - 7)) if payload[i:i + 8] == needle]
+        result.setdefault("captured_uid_offsets", {})[label] = offsets
+        if offsets:
+            qwi = payload[offsets[0] + 8:offsets[0] + 12]
+            if len(qwi) == 4:
+                result.setdefault("qwi_after_captured_uid_sha256", {})[label] = hashlib.sha256(qwi).hexdigest()
+                result.setdefault("qwi_after_captured_uid_zero", {})[label] = int.from_bytes(qwi, "little") == 0
+    return result
+
+
 def analyze_phase(stream, key, captured_uids=None):
     counts = {}
     samples = {}
@@ -214,12 +235,9 @@ def analyze_phase(stream, key, captured_uids=None):
                 "payload_sha256": hashlib.sha256(payload).hexdigest(),
                 "protobuf_shape": find_proto_shape(payload),
             }
-            if command in (100, 101) and captured_uids:
-                # Compare opaque 64-bit fields without ever writing identifier values.
-                sample["captured_login_uid_match_u64le"] = {
-                    label: struct.pack("<Q", uid) in payload
-                    for label, uid in captured_uids.items()
-                }
+            if command in (100, 101):
+                # Identity probes are boolean/hash-only; never emit raw identifiers or payload bytes.
+                sample["binary_identity_probe"] = binary_identity_probe(payload, captured_uids)
         except Exception as exc:
             decode_errors[command] = str(exc)
             sample = {
