@@ -1,4 +1,5 @@
 name: Analyze decrypted 1.39 UDP spawn payloads
+# Static-only: inspect captured JoinMatch/PlayerJoin protobuf shapes; no APK build.
 
 on:
   push:
