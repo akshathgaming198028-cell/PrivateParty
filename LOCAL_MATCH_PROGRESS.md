@@ -1517,3 +1517,7 @@ The 43,251-byte fixture was decoded structurally: top-level fields 1 and 2 are p
 **Analysis-only workflow:** Run **#60**, ID `52896762622`, was triggered by target-list commit `20e0069cd284c2c5a5a189bafd9a4119774ef20e`. At this checkpoint the workflow has successfully installed Ghidra/PyGhidra, built Il2CppInspector, and downloaded the exact 1.39 native library + metadata; metadata generation is still in progress. It is not an APK build. Await its decompilation output before answering whether `WeaponIsUnlock` reads `CSGetBackpackRes.items`, `selected_items`, or a different avatar ownership structure.
 
 **Current answer status:** Which HTTP method the client actually uses for the unlock source, Eve's exact item ID, and the owned marker are still **UNRESOLVED**. The 43,251-byte checked-in fixture is a POST response, not a GET response. No build started.
+
+
+## 2026-12-31 — Run #60 retry status
+Run #60 attempt 2 completed as failed: metadata generation was cancelled by a runner shutdown signal; later disassembly and artifact upload steps were skipped. No method-body evidence was generated. Eve item ID, ownership field, and the response consumed by `WeaponIsUnlock` remain unresolved. Continue with a more reliable/split static-analysis workflow; no APK build.
