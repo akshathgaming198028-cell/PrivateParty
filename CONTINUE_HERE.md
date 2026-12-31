@@ -1596,3 +1596,12 @@ No J7 dump, no Pad 6 test, no candidate/APK build. Weapon ownership remains paus
 2. Disassemble `Player_StartSkyDiving` (`0x008EAA44`) and record the exact `ChangeCamera` argument source.
 3. Trace `UIModelLogin_ProcessSuccessfulLogin`, `UIModelLogin_CreateLoginReqInfoData`, and `MajorLoginRes_get_account_id` to distinguish the server account ID from SDK OpenID and test UID semantics.
 4. Resolve the runtime type and identity of the object loaded from `yqE_RGM + 0x0C` and stored at `[sl,#0x0C]`; compare it against `GameFacade_CurrentLocalPlayer()` only with explicit dataflow evidence.
+
+
+## 2026-12-31 — Zombie capture identity cross-check (blocked on capture bytes)
+
+- Run #221 (GitHub Actions run `52929007432`) completed successfully; artifact `18314442584` contains the expanded narrow disassembly, metadata and type dump.
+- Requested direct test: decode the 64-bit value in `msg.su0080tWqNE.erCfu007Fm_` from each captured command-101 PlayerJoin payload in `zbi.pcap`, then compare with the MajorLogin account ID and OpenID in the same session.
+- I checked the current branch root and GitHub code search for `zbi.pcap`, and searched the available conversation/library files for the capture. The actual PCAP bytes were not present in the accessible locations; the repo only references the capture as research evidence. Therefore no packet value, login value, per-session change, or equality result can honestly be reported yet.
+- Current status: **UNVERIFIED / BLOCKED**, not confirmed and not inferred as a match. The type layout remains a structural lead only: the outer DTO has a nested-object reference at `+0x08`; the nested `ulong erCfu007Fm_` is at nested-object `+0x08`. Do not treat this as an absolute packet byte offset until the serializer/wire encoding and actual PCAP payload are decoded.
+- Next exact step once the capture is available: parse UDP payloads, isolate command-101 PlayerJoin messages, decode the nested DTO field according to its serializer/wire format, correlate timestamps/session boundaries with MajorLogin responses, and compare numeric account ID separately from string OpenID across all sessions. No build or patch.
