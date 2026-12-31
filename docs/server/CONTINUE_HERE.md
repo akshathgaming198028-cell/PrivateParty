@@ -776,3 +776,7 @@ Evidence correction after inspecting run #44 artifact 18253196056:
 - Account model exposes `CSGetBackpackRes.selected_items/items`, `SelectedItems.pve_primary_weapon_skin`, `CSSharedAvatarData.pvePrimaryWeapon`, and PVE model accessors `PrimaryWeapon`, `AvatarDefaultWeapon`, `CurrentAvatarDefaultWeapon`, `AllPVEWeapons`, `WeaponIsUnlock`. Account-backed weapon selection is a strong inference; exact MP5 ID, field-to-request flow, and group_id semantics are not yet proven.
 
 Continue analysis only: disassemble request caller, callback and both ProtoMember generators; trace Special/Character tab callsites and saved account data flow. No build.
+
+
+## Priority order (2026-12-31)
+Make Zombie PvE playable first (Slice 1: Revolta Mortal / Normal). FPS toggle/graphics settings work comes after the PvE slice is playable and validated. Do not start the FPS-toggle implementation ahead of Zombie PvE. Weapon-trace work in this checkpoint remains analysis-only; no APK build.
