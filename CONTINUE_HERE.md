@@ -1435,3 +1435,9 @@ To get actual decompiled bodies rather than assembly alone, added a dedicated Gh
 ### Current status
 
 Static route remains active; no J7 dump, no Pad 6 packet test, no candidate/APK build, and no device test. The HLAPI ownership candidates are explicitly kept separate from the production custom-UDP route; do not assume they are used by mode 101. After the Ghidra artifact arrives, report each target body/read failure with evidence and confirmed-vs-inferred labels. Weapon ownership remains paused.
+
+
+
+## 2026-12-31 — Narrow static extraction retry checkpoint
+
+Static recovery remains the default; no J7 memory dump, no Pad 6 packet tests, no candidate/APK build. Added `tools/disassemble_139_narrow.py` and narrowed `.github/workflows/inspect-139-spawn-methods.yml` to decryption/key helpers, PlayerNetwork DTO consumers, production UDP handler candidate, replication/ownership/local-player helpers, MatchGame registration, and FollowCamera/camera manager targets. The first retries #188/#189 failed due to target script setup and then a literal escaped-newline SyntaxError; run #190 used a commit that still contained the malformed line. Fixed it in commit `90a6990536a89c2498d41ae41a1d375b0b5f0489`. Run #191 (ID `52914451625`) uses the corrected script and had completed download/setup-dotnet; Il2CppInspector build was in progress, with resolve and artifact upload pending. Do not report method bodies as recovered until artifact `139-spawn-narrow-method-bodies` is downloaded and reviewed. Full retry details: `docs/research/139-static-recovery-check.md` (checkpoint commit `c75c31bc57cd719e71cc752f70a525d9e56dfdbf`).
