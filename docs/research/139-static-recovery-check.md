@@ -158,3 +158,11 @@ Date: 2026-12-31. No client/server build or runtime test was performed.
 - Not yet confirmed: command-101 delegate pointer / exact production PlayerJoin handler; caller of EGHhYfA; post-registration owner/local-player assignment; upstream caller passing the local Player into ChangeCamera.
 - Manual pseudocode, where used in notes, is a reconstruction from instructions and metadata, not compiler/decompiler output.
 - No build, no J7 dump, no Pad 6 test. Weapon ownership remains paused.
+
+
+
+### Additional correction from metadata cross-check
+- Player fields are now named by metadata: Player.LlCXrEP is ulong at +0x38; Player.aCmaLAM is QWiJtu0081D at +0x40. Thus Player.IsLocalPlayer passes its 64-bit player identity and the QWiJtu0081D value into the static identity predicate.
+- The helper at 0x015F7330 is not an unknown local-identity helper: metadata maps it to GameFacade.IsOnlineGame(). COWReplicationEntity.IsLocalEntity calls it with zero arguments and XORs the returned bool with 1, so this override is effectively !GameFacade.IsOnlineGame(). It is a replication-entity offline/online predicate, not the Player.IsLocalPlayer identity test and not evidence of a per-entity owner assignment.
+- COWReplicationEntity.RegisterEntity at 0x017D89B8 checks a global/current game object's runtime type and then tail-branches to MatchGame.RegisterRepEntity at 0x01D09FD4 with this entity. It does not set a Player local flag in its own visible instruction body.
+- ReplicationEntity.OnReplicationBind at 0x01AA2058 calls virtual methods through the entity vtable, creates/updates a replication wrapper, stores wrapper references at ReplicationEntity+0x20 and wrapper fields +0x14/+0x18, then invokes more virtual callbacks. No explicit Player local-player flag store is visible in this body.
