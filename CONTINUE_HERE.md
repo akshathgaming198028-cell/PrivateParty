@@ -1255,3 +1255,7 @@ The 43,251-byte fixture was decoded structurally: top-level fields 1 and 2 are p
 
 ## 2026-12-31 — Run #60 retry checkpoint
 Run #60 (ID `52896762622`, attempt 2/job `163778027114`) failed because the runner shut down during Il2CppInspector metadata generation. No decompilation output or artifact was produced. The PVE unlock question is still unresolved; do not treat this as a negative code finding. See `PVE_WEAPON_SELECTION_INVESTIGATION.md` for the exact status and next analysis-only step. No APK build.
+
+
+## 2026-12-31 — Diagnostic GetBackpack candidate #183
+The POST `/GetBackpack` route now temporarily returns the exact captured 43,251-byte inventory via the existing GET lookup/path fallback, and logs when the diagnostic route is active. The regression test now asserts byte-for-byte equality. Test workflow #571 passed. Incremental candidate build #183 (ID `52903648227`) passed the protocol-test step and is still running at the existing integrated build download step. Artifact name and SHA-256 are pending. Once available, install on Pad 6, open Zombie PvE weapon selection and tap MP5; record whether the Eve message disappears. This is diagnostic only; no final ownership implementation or unrelated gameplay changes.
