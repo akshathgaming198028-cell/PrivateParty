@@ -2032,3 +2032,23 @@ Install and test the run #46 candidate on Xiaomi Pad 6, select Zombie PvE, and m
 ## Direct-PvE command-101 identity finding (2027-01-01)
 
 See `docs/research/139-command101-identity-check.md` (commit `e53752efebe696064353fb0b6d5824d6dd6ff23c`). Reconciliation: the earlier always-false "command-101 registry candidate" was a different/incorrect candidate, not the actual RUDP command-101 registration. Static registration routine `UekDT_u_oZhEIs_` at `0x00AD886C` registers command 101 at `0x00AD8D78` as `RUDP_PLAYER_JOIN`; candidate DTO `EfBQTtW`, candidate handler `UekDT_u_Oku0081dGRK` at `0x00AEE9A0` (exact delegate binding still inferred). Run #29's decrypted direct-PvE command-101 sample (+352 ms, 580-byte packet, 555-byte payload, sequence 3, SHA-256 `82b189b7f3a306d943eb11654acbedb0c1986f25eae87ea93e65d859641266c9`) has captured MajorLogin UID 10980858 at decrypted offset 0. Bytes: `fa8da70000000000` (LE UInt64 10980858), versus local UID 897059078 bytes `0609783500000000`. Confirmed captured identity match; inference: client attributes joined player to captured Barbosa account/NeymarBBJr if candidate handler mapping holds. Proposed minimal rewrite only: payload bytes [0:8] to local UID, then TEA re-encrypt and rebuild length/CRC7. Not applied; no build or injection. Step 1 +3000 ms unchanged.
+
+
+## Direct-PvE identity scope audit — 2027-01-01
+
+Reconciled pre-audit branch HEAD: `35b935b6904bc37991f8b9a69c00620e45feeee8`. The command-101 identity report was present on that head and contained all three known values: command-101 payload offset 0, captured UID 10980858 (`fa8da70000000000`), and local UID 897059078 (`0609783500000000`).
+
+Full direct-PvE stream audit:
+- 38,030 packets decrypted with the captured match secret; zero identity-audit decode errors.
+- Exact leading 8-byte captured UID match count: command 101 = 1; total = 1.
+- Additional all-offset scan: command 101 = 1 at offset 0; total = 1. No other packet contains the same 8-byte UID sequence anywhere.
+- Run #34 / ID `53039232740`, success, commit `bd4f20802339077423102e682db89aec5e0e13ba`, artifact ID `18358954120`, SHA-256 `81771b270ecf28c090e7ff19a05cb06814130f48271a66b73d8d816e4c6363b7`.
+- Run #35 / ID `53039378036`, success, commit `55d9125a69c6480a31105b970e298c4ec67f231a`, artifact ID `18359698017`, SHA-256 `3e8e72a0bbe200ed28071ffe771f0b4ad9886d47bca97905a31c56cdbc473e35`.
+
+Conclusion:
+- The only packet carrying the captured 64-bit account UID is the command-101 PlayerJoin candidate.
+- Movement/state-update packets do not contain that same 64-bit UID byte sequence, even at nonzero offsets. Their compact player/entity ID or implicit association is still unknown.
+- Command 101's PlayerJoin semantics are supported by its registration enum and nested ulong DTO field, but exact delegate/DTO handler pairing remains inferred.
+- Do not broaden the account-UID rewrite to movement packets. Candidate scope remains command 101 only, pending exact handler/serializer and CRC/TEA framing confirmation.
+
+No rewrite, injection, build, or device test. Step 1 timing remains +3000 ms. See `docs/research/139-command101-identity-check.md`. Next: resolve the command-101 handler/serializer binding and identify the player/entity reference used by movement-state messages.
