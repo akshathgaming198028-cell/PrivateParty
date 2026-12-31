@@ -1630,3 +1630,13 @@ No J7 dump, no Pad 6 test, no candidate/APK build. Weapon ownership remains paus
 - The `/MajorRegister` checks now distinguish an access-token mismatch from an OpenID mismatch and log `protobuf_parse`, `guest_account_check`, or `profile_write` stage with the exact ValueError message. This identifies the failing check if a device trace still reproduces it.
 - Regression tests cover rejection of multiple account paths and production's single-path configuration; the existing valid-registration test still verifies nickname persistence into the next `/GetLoginData` reply.
 - Zombie PvE schedule extraction and 3-second notification timing were not edited. Build/test status is pending CI; no Android runtime retest is claimed.
+
+
+### Build #48 result — install-scoped guest fix
+
+- Source commit: `7376bba64ad902e932adfd33d1b374f106e80070`.
+- Build 1.39 offline run #48 / ID `52948694741`: **SUCCESS**. Manifest rebuild, data extraction, server validation, APK transplant, signing, artifact upload and release publish all passed.
+- Workflow artifact: `Barbosa139-srv-48`, artifact ID `18323287326`, 714,453,495 bytes; GitHub Actions artifact ZIP SHA-256 `4145f3e83a1216f94487098614ce1ad1c5c776f4e819e613ba5dc350d3a1fa4a`.
+- Signed APK release asset: `Barbosa139-srv.apk`, 825,483,059 bytes; APK SHA-256 `1e77d4cc6fb2521fdf7d783338d0fe45f8532bad9c13e0efaa87db00b68e8e2d`.
+- Protocol test workflow run #577 / ID `52948694688`: **SUCCESS**; `py_compile` passed, guest-login tests passed, and `tools/test_srv139_aux_tcp.py` passed all 47 tests, including valid nickname registration and the single-app-private-path regression checks.
+- CI success does not prove Android runtime behavior. Next device test should be a clean uninstall/reinstall: verify a new UID is granted, name creation appears, submit a nickname, confirm `/MajorRegister` logs `saved=True`, and confirm the name persists after relaunch. Preserve Zombie PvE's +3000 ms match-found timing unchanged.
