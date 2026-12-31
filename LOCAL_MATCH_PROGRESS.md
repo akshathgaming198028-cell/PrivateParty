@@ -1865,3 +1865,36 @@ No J7 dump, no Pad 6 test, no candidate/APK build. Weapon ownership remains paus
 - I checked the current branch root and GitHub code search for `zbi.pcap`, and searched the available conversation/library files for the capture. The actual PCAP bytes were not present in the accessible locations; the repo only references the capture as research evidence. Therefore no packet value, login value, per-session change, or equality result can honestly be reported yet.
 - Current status: **UNVERIFIED / BLOCKED**, not confirmed and not inferred as a match. The type layout remains a structural lead only: the outer DTO has a nested-object reference at `+0x08`; the nested `ulong erCfu007Fm_` is at nested-object `+0x08`. Do not treat this as an absolute packet byte offset until the serializer/wire encoding and actual PCAP payload are decoded.
 - Next exact step once the capture is available: parse UDP payloads, isolate command-101 PlayerJoin messages, decode the nested DTO field according to its serializer/wire format, correlate timestamps/session boundaries with MajorLogin responses, and compare numeric account ID separately from string OpenID across all sessions. No build or patch.
+
+
+## 2026-12-31 — Zombie PvE Step 1: accelerated match-start candidate
+
+### Captured wait and message order — confirmed
+
+The paired Zombie PvE capture `zbi.pcap` shows the client match-start request followed by:
+1. Server cmd=3 ACK at +347 ms (1 frame).
+2. Nine cmd=8 status/queue responses between +4.026 s and +68.033 s.
+3. Server cmd=3 MatchmakingSussNtf at +73.045 s (775 bytes).
+4. Further cmd=8 status frames after the notification.
+
+There are 30 cmd=8 status frames in the complete retained schedule, plus one ACK and one MatchmakingSussNtf: 32 frames total. The observed server response sequence is confirmed. The interpretation that the client is waiting for matchmaking success while receiving repeated status replies is inferred from that sequence; the capture alone does not expose the client's internal wait-state implementation.
+
+### Candidate change — complete, awaiting Pad 6 test
+
+- `tools/extract_139_tcp_schedule.py` now scales only Zombie PvE's pre-notification timeline so MatchmakingSussNtf is sent at +3000 ms after the match-start request.
+- No captured frame is removed, rewritten, or reordered by the timing transform. The original post-notification inter-frame deltas are preserved.
+- New Zombie PvE pre-notification timing: ACK +14 ms; nine status frames +165, +491, +821, +1154, +1478, +1806, +2134, +2463, +2794 ms; MatchmakingSussNtf +3000 ms.
+- First status after MatchmakingSussNtf remains +5921 ms, retaining its original 2921 ms relative delay.
+- The schedule validator now expects the 3-second Zombie PvE notification and checks retained counts/order.
+
+### CI/build evidence
+
+- Source change commit: `85bd66b511aa683db5c32b07d473811263cd79dc`.
+- Validator commit: `5b71e43876f92ddb46d317c93bef5cac3e08f47c`.
+- Schedule extraction run #17 / ID `52933510580`: PASS; artifact `139-mode-tcp-schedule-summary`, ID `18315773292`.
+- APK build run #46 / ID `52933510596`: PASS; artifact `Barbosa139-srv-46`, ID `18317071053`; 714,454,034 bytes; SHA-256 `ed9da70e66a28211a22d7c75b958bbdc511bf594cd8f9d9adef3717840646695`.
+- Build validation, server/runtime transplant, signing and artifact upload succeeded. No Android runtime test has been performed for this candidate.
+
+### Strict next action
+
+Install and test the run #46 candidate on Xiaomi Pad 6, select Zombie PvE, and measure whether MatchmakingSussNtf arrives and the client advances within approximately 3 seconds. Record the actual screen transition, logcat and server timestamps. Do not investigate spawn, PlayerJoin identity, or camera until this Step 1 test result is known.
