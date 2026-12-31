@@ -1514,12 +1514,13 @@ class H(http.server.BaseHTTPRequestHandler):
             return
 
         if self.command.upper() == 'POST' and path == '/GetBackpack':
-            profile = load_local_profile()
-            response = build_local_backpack_response(profile)
-            log("HTTP GetBackpack local_items=%d clothes=%d" % (
-                len(profile.get("inventory", {}).get("owned_items", [])),
-                len(profile.get("equipment", {}).get("clothes_ids", [])),
-            ))
+            # One-shot diagnostic: match the captured inventory already served by the GET fallback.
+            response = lookup_http_response('GET', '/GetBackpack')
+            if response is None:
+                log("DIAGNOSTIC GetBackpack captured route unavailable")
+                self._reply(b'', code=502)
+                return
+            log("DIAGNOSTIC GetBackpack captured-inventory route ACTIVE bytes=%d" % len(response))
             self._reply(response)
             return
 
