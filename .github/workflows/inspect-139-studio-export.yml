@@ -49,6 +49,7 @@ jobs:
             build/studio-export/key-source/**
             build/studio-export/metadata/**
             build/studio-export/managed/**
+            build/studio-export/spawn-source/**
             build/studio-export/managed-src/**
             build/studio-export/managed-source-hits.txt
           if-no-files-found: error
