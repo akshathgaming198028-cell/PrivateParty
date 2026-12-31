@@ -1292,3 +1292,52 @@ The observed ID changes with selected character. This confirms per-character var
 **Analysis artifact limitation:** Run #44 artifact `139-feature-method-decompilation` was downloaded and inspected. It contains `types.cs`, `metadata.json`, `139-feature-methods.txt`, and a disassembly report, but the report does not contain the machine-code bodies for `WeaponIsUnlock`, `AvatarDefaultWeapon`, `AvatarAssociatedWithDefaultWeapon`, the relevant avatar-list builders, or the purchase-button UI caller. Run #60 failed during Il2CppInspector metadata generation and produced no artifact. Do not present metadata signatures/field declarations as method-body proof.
 
 **Next step — analysis only, no APK build:** extend the exact 1.39 disassembly target set and emit method bodies for `UIModelPVE.WeaponIsUnlock`, `AvatarDefaultWeapon`, `CurrentAvatarDefaultWeapon`, `AvatarAssociatedWithDefaultWeapon`, `CSSharedAvatarDataManager.FindAvatarDataByPVEWeapon`, `UIModelAvatar.GetBackpackAvatarDict`, `AfterGetBackPack`, `UpdateAvatarList`, `UpdateAvatar`, `UIModelInventory.UpdateBackPackInfo(CSGetBackpackRes, bool)`, plus the UI method that renders the PvE weapon purchase/owned state. Trace callers and field reads/writes. Only then label the ownership structure and purchase-button branch confirmed. No build authorized or started.
+
+
+## 2026-12-31 — Priority switched to playable Zombie PvE match (no build)
+
+User priority: pause Eve/weapon ownership tracing and make mode 101 (Revolta Mortal, Normal) enter a real playable match. Order: (1) start in about 3 seconds; (2) spawn this install's own character and make the camera follow it; later (3) live zombie waves/damage/death; (4) boss win/player-health-zero loss, results and return to lobby. No APK build or guessed packet implementation is authorized at this checkpoint.
+
+### Step 1 — match start
+
+**CONFIRMED from current `docs/server/srv_139.py`:**
+- Main TCP service is `127.0.0.1:10701`. `tcp_conn` parses the client's six-byte cmd=3 request, extracts `mode_value`, and starts `MODE_TCP_SCHEDULES[mode_value]` through `send_mode_tcp_schedule`.
+- The sender replays captured mode-specific frames at their original relative `delay_ms`; it does not compress or synthesize a fresh match start.
+- For mode 101, the captured TCP schedule has one ACK, 30 status frames and one `MatchmakingSussNtf`; the final notification is currently delayed about **73,045 ms**, so the existing replay cannot meet the ~3-second target.
+- The success notification is a 1.39 cmd=3 server frame. Existing parser validates its nested endpoint, opaque token, 16-byte match secret and metadata fields 6/7/8; the mode-101 metadata is `map_id=6`, `game_mode=101`, `match_mode=1`. The server rewrites the advertised match endpoint to local UDP `127.0.0.1:10112`.
+- Once the client starts sending UDP, `udp_serve` associates the source IP with the pending mode and selects `flow_type=direct_pve` for mode 101.
+
+**Smallest proposed server change — INFERRED, not implemented:** add a mode-101-only schedule timing transform that preserves the captured ACK/status/success frame bytes and their order but compresses the cumulative schedule to finish around 2.5–2.8 seconds. Do not remove the status frames or fabricate a new success notification. Keep PvP mode schedules unchanged. Runtime acceptance of the shortened cadence must be checked on device.
+
+**Client message needed — CONFIRMED family, exact timing acceptance INFERRED:** client cmd=3 match-start request → ordered captured cmd=3 ACK/status replies → `MatchmakingSussNtf` with mode 101/map 6/match mode 1 and local UDP endpoint/secret → client UDP HELLO and direct-PvE command-100 traffic. The client must enter the actual PvE scene within ~3 seconds; TCP success alone is not the pass.
+
+### Step 2 — own player spawn and camera follow
+
+**CONFIRMED from current server source:** mode 101 currently selects `direct_stream` and replays the entire captured direct-PvE UDP stream (38,030 packets over about 913 seconds) when the first client cmd=100 arrives. It does not maintain a per-client live player entity or synthesize state from the saved profile. The stream is replayed as recorded traffic; `process_udp_packet` itself only handles HELLO/ACK/heartbeat and logs cmd=100.
+
+**CONFIRMED from exact 1.39 `types.cs` metadata (artifact #44):**
+- `MatchGame` owns `m_ReplicationEntitis` and `m_CameraControllerManager`; it exposes `RegisterRepEntity`, `UnRegisterRepEntity`, `OnSyncReplicationData`, and `GetCameraControllerManager`.
+- Production match-session class `uMXDrLu` derives from `MatchGame` and implements `ISessionHanlder`; it owns/returns a `MatchGameClient` and has `OnConnected`, `OnDisconnected`, update and callback methods. This is the production path to disassemble next.
+- `MatchGameClient` derives from `GCommon.NetworkClient` and owns a `UDPSession`, send/receive streams and UDP message queue. This is the custom game UDP transport; do not confuse it with the separate Unity HLAPI `PlayerSetup` class.
+- `PlayerSetup` is a Unity `NetworkBehaviour` with `OnStartLocalPlayer`, `CmdCreateChar(savedPlayer, avatarId)`, `RpcCreateChar(savedPlayer, avatarId)` and `UMAFinished`. Its existence is confirmed, but its participation in the mode-101 production spawn path is **not yet proven**.
+- The shared RUDP command enum confirms IDs: `RUDP_JOIN_MATCH=100`, `RUDP_PLAYER_JOIN=101`, `RUDP_BATTLE_START=110`, `RUDP_JOIN_MATCH_FINISHED=130`, `RUDP_AI_Create_Batch=417`, `RUDP_AI_Culling_Batch=418`, `RUDP_AI_DEAD=419`, `RUDP_PVE_ROUND_NOTIFY=431`, `RUDP_PVE_PLAYER_DAMAGE=432`, and `RUDP_SHOW_MATCH_RESULT=451`. Enum names/IDs are metadata-confirmed; direction, exact payloads and the production mode-101 handler semantics still need disassembly/capture correlation.
+- The `StressTest.RobotClient.GameBase` metadata has callbacks named `OnMsgJoinMatchRes`, `OnMsgPlayerJoin`, `OnMsgBattleStart` and `OnMsgMatchEnd`, with message DTO types `u007FnSa_rX`, `i_u0080u0080tuP`, `B_vNjXD` and `GSwbdM_`. This is a stress-test harness, not proof of the production handler path; use it only as a message-family lead.
+- `PVEAISpawnPoint` exposes `Id`, `SpawnAIType`, `SpecificPathGroupId`, `AttackSafeDoorId`, `isGroundPoint`, `isBossOnly`, and `RoundsId`. `AISpawnInfo` exposes `AIType`, `AISkinID`, `SpawnNum`, `HealthScaleOnBase`, `SpeedScale`, and `isBoss`. `RoundInfo` exposes `RoundID`, `GeneralHPScaleOnBase`, `IsRoundEndTeleport`, `RoundAISpawnInterval`, and `AISpawnInfos`. `PVEHyakkiMatchConfig` exposes `GeneralSpawnMaxAliveCount` and `DifficultyRelatedConfigs`. These define level/config data, not a complete server spawn packet contract.
+
+**Smallest proposed server change — INFERRED, not implemented:** stop treating the captured 913-second direct-PvE stream as the live authority for this client. Keep only the verified initial transport/session handshake, then create one per-install player record from the saved local profile and emit a single correctly mapped self-player join/initial-state sequence with a unique player ID and the real avatar/appearance payload. Do not replay another capture's player transforms as the local player. Exact send order and payload bytes must wait for production `uMXDrLu`/`MatchGame` handler and serializer evidence.
+
+**Client message needed — PARTLY CONFIRMED / PARTLY UNRESOLVED:** command families `RUDP_JOIN_MATCH (100)` and `RUDP_PLAYER_JOIN (101)` exist, and `RUDP_BATTLE_START (110)` exists. The precise server response direction, fields and order that create the owned local player are not yet proven. The production `MatchGame` replication/ownership path must be traced to show how a received player record becomes the local entity and how `CameraControllerManager` attaches to it. `PlayerSetup.CmdCreateChar`/`RpcCreateChar` must not be assumed to be the correct mode-101 wire path without that trace.
+
+### Why the current result looks wrong
+
+**INFERRED:** blind replay of a captured direct-PvE stream can reproduce another session's position/state and cannot guarantee that the current local profile is assigned an owned player identity. That is a credible explanation for the odd camera angle and missing own character, but it is not yet a confirmed root cause. The next trace must prove the production handler and camera ownership chain before changing packets.
+
+### Next analysis-only work
+
+1. Disassemble `uMXDrLu.OnConnected`, `OnDisconnected`, its four callback methods, `MatchGame.OnSceneLoaded`, `RegisterRepEntity`, `OnSyncReplicationData`, and all `MatchGameClient` connect/send/receive methods.
+2. Resolve the production registration/dispatch for RUDP IDs 100, 101, 110 and 130, then recover the exact DTO serializers/deserializers and which message creates/owns the local player.
+3. Trace `CameraControllerManager` local-player selection and the player/UMA appearance construction path; determine whether `PlayerSetup` is used in mode 101 or is an unrelated HLAPI path.
+4. Correlate the first direct-PvE capture packets with those exact handlers. Separate the initial join/own-player bootstrap from later remote-player/AI replay.
+5. Only after step 1/2 wire contracts are established, implement the minimal mode-101 schedule compression and local-player bootstrap. Unit/protocol checks first; **no APK build yet**.
+
+Weapon ownership work is paused. Do not resume it unless it becomes the direct blocker to creating the player's initial character; use the selected/default weapon temporarily only if the verified spawn contract requires a value.
