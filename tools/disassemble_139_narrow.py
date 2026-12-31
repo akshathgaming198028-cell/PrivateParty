@@ -26,6 +26,7 @@ EXACT = {
     "uMXDrLu_Mu0081__B_O", "uMXDrLu__rZ_ka_", "uMXDrLu_chtIQ__", "uMXDrLu_Kitxo__",
     "uMXDrLu_OnUpdate", "uMXDrLu_OnFixedUpdate", "uMXDrLu_OnNetworkFixedUpdate",
     "yTXBUny_Oc_rVNO",
+    "yTXBUny_u0082nl_A_f", "yTXBUny_xGVLcqT",
     "MatchGameClient__ctor", "MatchGameClient_HandleRecvPacket", "MatchGameClient_Update",
     "MatchGameClient_OnConnected", "MatchGameClient_OnDisconnected", "MatchGameClient_Send",
     "NetworkClient_RegisterHandler",
