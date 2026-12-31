@@ -1461,3 +1461,20 @@ That tap caused two observed `POST /ChoosePVEPrimaryWeapon` calls. The server re
 Exact request fields/types, success reply fields/types, matching zbi.pcap event, and the next outbound PvE request after successful selection are all **UNRESOLVED**. They must be traced from exact 1.39 request/response DTO metadata, caller/serializer and callback, then correlated with capture order. Do not guess field tags, response bytes, or next request. No APK build.
 
 Detailed confirmed-vs-unresolved ledger and next evidence steps: `PVE_WEAPON_SELECTION_INVESTIGATION.md`. Scope remains Slice 1 only: Revolta Mortal (mode 101), Normal. Smokey remains excluded as a PvE reference.
+
+
+## 2026-12-31 — Separate LDPlayer graphics whitelist finding
+
+User reports the same 1.39 build in LDPlayer 64-bit shows High FPS, Shadow and Brightness rows. This confirms a matching emulator whitelist result with the relevant UI flags; it does not prove any Pad 6 match.
+
+Run #44 artifact `139-feature-method-decompilation` (ID 18253196056; SHA-256 `2e8231c3ef404573e1ad9ff439d86d332bdebae57a108692f7e05631a5d54112`) confirms the four matcher inputs:
+- device model: `SystemInfo.deviceModel`, RVA 0x02314950
+- CPU: `SystemInfo.processorType`, RVA 0x02313E98
+- GPU: `SystemInfo.graphicsDeviceName`, RVA 0x02314168
+- RAM: `SystemInfo.systemMemorySize`, RVA 0x02314048
+
+`SetupSortPriority` (0x01E4BD18) receives exactly those four values. CPU/GPU populated row values are optional case-insensitive equality constraints; a mismatch resets row priority to zero. A configured RAM range changes priority when the current memory value is inside its bounds. Device model participates in the weighted `GetStringCompDistance` comparison; the exact distance routine is now queued as an analysis target. The exact LDPlayer runtime values and winning row are not in evidence, so we cannot attribute the match to one specific field. Keep this separate from weapon selection. See `LDPLAYER_WHITELIST_MATCH_INVESTIGATION.md`.
+
+## 2026-12-31 — Zombie PvE weapon DTO recovery
+
+Run #44 metadata also recovered TypeDefIndex 5233 `CSChoosePVEPrimaryWeaponReq`: `primary_weapon_id` is UInt32 and `group_id` is UInt64. Caller `UIModelPVE.ChoosePVEPrimaryWeapon` is at RVA 0x01564AC0; response callback is at 0x01565B5C. Numeric ProtoMember tags, concrete response DTO, callback success branch, and next request remain open. Analysis targets were added in commits 657809e5 and 9440d6a9; no new analysis run or APK build is claimed. See `PVE_WEAPON_SELECTION_INVESTIGATION.md`.
