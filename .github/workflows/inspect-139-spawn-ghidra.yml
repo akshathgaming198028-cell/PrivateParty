@@ -51,7 +51,7 @@ jobs:
       - name: Decompile only the narrowed method set
         run: |
           set -euo pipefail
-          python3 docs/ghidra/run_map.py \
+          python3 docs/ghidra/run_map_narrow.py \
             input/libil2cpp.v7a.so \
             docs/ghidra/139_spawn_targets.txt \
             build/139-spawn-method-decompilation.txt \
