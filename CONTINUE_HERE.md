@@ -1478,3 +1478,28 @@ Confirmed interpretation:
 - ResDecryption, replication/ownership/local-player and FollowCamera bodies are present as disassembly, not C-like decompiled output.
 
 Next: obtain actual high-level native pseudocode (e.g. Ghidra decompiler) for the selected methods and resolve helper/vtable calls; preserve static-only route. Do not use J7 dump unless static route is exhausted and user decides together. No build, no Pad 6 test, no candidate patch.
+
+
+## 2026-12-31 — Capstone run #191: join → replication and camera target chain
+
+**Capstone run #191** (ID `52914451625`) completed successfully. Artifact ID `18308627923`, ZIP SHA-256 `9cea8d15d25958daaac7473906a0e07b9dfd830172986234a62f25463675f7bf`. It decoded 66 selected method bodies from the exact 1.39 library after the 0x4B XOR transform.
+
+Key confirmed findings:
+
+- `i_u0080u0080tuP` layout: `x_ya_u0080F*` at `+0x08`, uint `Eu0081nPccr` at `+0x0C`, and `NaLeUvx*` at `+0x10`.
+- `UekDT_u_u0080qUe_u0081m` at `0x00AD35C4` handles that DTO and directly calls `uMXDrLu_l__fu0081_J` at `0x00AD3A0C` with the DTO's uint field. `RUDP_PLAYER_JOIN=101` exists in metadata, but the numeric 101 → handler registration still needs confirmation from `UekDT_u_oZhEIs_`.
+- `PlayerNetwork_w_EKynB` and `EGHhYfA` copy `NaLeUvx` fields into `PlayerNetwork.EYM_bas` (`BaseProfileInfo`, offset `+0x4C8)) and related profile fields. They are profile/appearance-data routines, not the direct spawn-registration point.
+- `COWReplicationEntity_RegisterEntity` checks runtime type metadata and tail-calls `MatchGame_RegisterRepEntity` at `0x01D09FD4` with `this`. `MatchGame` stores `m_ReplicationEntitis` as `Dictionary<uint,ReplicationEntity>` at `+0x48`; its register method calls helper `0x01AA21EC` and tail-branches to `0x006C03CC` with the dictionary, helper result, and entity. Dictionary insertion is strongly indicated; helper semantics are still pending.
+- `ReplicationEntity_OnReplicationBind` creates/stores a binding object at entity `+0x20`, with the entity pointer at binding-object `+0x14` and replication ID at `+0x18`, then invokes virtual callbacks.
+- `COWReplicationEntity_IsLocalEntity` returns `!helper_0x015F7330()`; the helper is still unresolved.
+- `CameraControllerBase.TargetEntity` setter/getter are `0x017CFC6C` / `0x017CFC8C`; base field `_iX_jG_` is at `+0x10`. `CameraControllerManager.ChangeCamera` stores its target argument into the selected controller's `+0x10` field and invokes camera callbacks. `FollowCamera_zn_F_NQ` reads that TargetEntity and returns it as a Player when compatible.
+- `Player_get_MyFollowCamera` calls `CameraControllerManager_GetCameraController` at `0x00BBC3AC` with enum 0 (Follow), then caches the returned controller at `Player+0xD8`.
+- Still missing: the method that calls `ChangeCamera` with the local Player as target, the registration mapping from RUDP 101 to the UekDT handler, and helper semantics for `0x01AA21EC`, `0x006C03CC`, and `0x015F7330`.
+
+Full assembly findings: `docs/research/139-spawn-static-findings-run191.md` (commit `f3527753570d03613266243ca7240f393635f4ec`).
+
+### Correction: Ghidra run #2 was not the clean-context pass
+
+The first Ghidra workflow update added `run_map_narrow.py` to the trigger paths but accidentally left the command invoking `run_map.py`. Therefore Ghidra run #2 (ID `52914763487`) repeated the old 44 context warnings; it did **not** validate the preclear fix. The workflow command is now corrected in commit `c6882a8fa979e70bfc4344150cc236c611a55185`. Ghidra run #3 (ID `52915343825`) was already in progress on the old command; **run #4** (ID `52915400279`) is the first actual `run_map_narrow.py` execution. It includes the expanded target manifest and corrected CameraControllerManager getter address.
+
+Capstone run #192 (ID `52915273460`) and #193 (ID `52915285463`) are in progress; #193 includes the direct helper-address fix and expanded join/session targets. No J7 dump, Pad 6 test, candidate/APK build, or weapon work.
