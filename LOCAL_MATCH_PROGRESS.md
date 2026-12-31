@@ -1701,3 +1701,20 @@ To get actual decompiled bodies rather than assembly alone, added a dedicated Gh
 ### Current status
 
 Static route remains active; no J7 dump, no Pad 6 packet test, no candidate/APK build, and no device test. The HLAPI ownership candidates are explicitly kept separate from the production custom-UDP route; do not assume they are used by mode 101. After the Ghidra artifact arrives, report each target body/read failure with evidence and confirmed-vs-inferred labels. Weapon ownership remains paused.
+
+
+## 2026-12-31 — Ghidra narrow run #1 completed; clean-context rerun underway
+
+**Ghidra run #1** (workflow run ID `52914251005`) completed successfully. Artifact ID `18308648263`, ZIP SHA-256 `3479a8a5ce1906d35ad4c44c93945c712c068f417af92e9a20b4b72035a82cce`. Input `libil2cpp.v7a.so` SHA-256 confirmed as `2c940d89b4ae6ca5e8733a3adc258fc63ececae384fdc8551cfe21508e50b011`.
+
+- Ghidra emitted bodies for 71/71 target entries; no `decompile failed` or `no function at this address` entries.
+- **44/71** target bodies had `mode-context reset skipped` because Ghidra retained conflicting instructions. This materially limits confidence in those pseudocode bodies. The decompiler also leaves PIC globals and indirect calls unresolved.
+- Key results: `MatchGame_RegisterRepEntity` body at `0x01D09FD4` is short and calls `0x024F77CC`, `0x024F77EC`, and `0x01D0A054`; `PlayerNetwork_w_EKynB` and `EGHhYfA` bodies emitted but argument/DTO semantics unresolved; `UekDT_u_u0080qUe_u0081m` visibly makes a virtual call via vtable offset `0x16C`, not enough to map command 101; `Player_get_MyFollowCamera` appears to use cached component references, but the FollowCamera target assignment remains unproven; `CameraControllerManager_ChangeCamera` does update camera-manager state.
+- The separate Unity HLAPI route is visible: `NetworkIdentity_SetLocalPlayer` sets local-player/controller fields and `NetworkIdentity_SetClientOwner` constructs an owner-message-like object. This does **not** establish the production custom-UDP path for mode 101.
+- Decryption route remains incomplete: `ResDecryption_Decryption` emitted pseudocode but had mode-context conflict, unresolved PIC/global references, and a signature mismatch. Key getters reference helper addresses `0x021F21C8` and `0x02618BE4`; their helper bodies need another focused pass.
+
+Full evidence/target-by-target report: `docs/research/139-spawn-method-decompilation-run1.md` (commit `a23b4c8f4acb7e6e2067cb59f561efdfa95de38d`). Raw workflow artifact remains available for 30 days under artifact ID `18308648263`.
+
+**Clean-context rerun:** added `docs/ghidra/run_map_narrow.py`, which clears every target code range before applying ARM TMode to all target ranges, then decompiles. Workflow run #2 (ID `52914763487`) is queued. This directly targets the 44 context conflicts. Capstone narrow extraction run #191 (ID `52914451625`) is also in progress after the syntax/operand fixes.
+
+No J7 dump, no Pad 6 test, no APK/candidate build. Static recovery is not exhausted. Keep Step 1 and Step 2 together in one future candidate; weapon ownership remains paused.
