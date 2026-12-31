@@ -83,3 +83,8 @@ The native and managed metadata now align on the actual target field:
 Capstone run #192/#193 is extracting the new dispatch/session/helper targets. Ghidra run #4 is the first run wired to `run_map_narrow.py`; it also includes the corrected `CameraControllerManager_GetCameraController` address, TargetEntity setter/getter, join handler registration, session callback, and key helpers.
 
 No J7 dump, no Pad 6 test, no candidate/APK build. Static route remains open; keep Step 1 and Step 2 together in one future candidate; weapon ownership remains paused.
+
+
+## Later registration-map correction (Capstone run #193)
+
+The DTO handler `UekDT_u_u0080qUe_u0081m` described above maps to command 100 (`RUDP_JOIN_MATCH`), not command 101. The registration method `UekDT_u_oZhEIs_` contains a command-100 registration at `0x00AD8CA0` and a separate command-101 registration at `0x00AD8D78`. Metadata generic instantiation #7 for the latter has DTO `EfBQTtW`, matching `UekDT_u_Oku0081dGRK` at `0x00AEE9A0`; this pairing is strongly inferred but the exact delegate method pointer still needs direct static resolution. See `docs/research/139-rudp-join-handler-registration.md`.
