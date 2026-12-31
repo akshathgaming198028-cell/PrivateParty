@@ -3072,3 +3072,14 @@ Run #44 artifact `139-feature-method-decompilation` (ID 18253196056; SHA-256 `2e
 ## 2026-12-31 — Zombie PvE weapon DTO recovery
 
 Run #44 metadata also recovered TypeDefIndex 5233 `CSChoosePVEPrimaryWeaponReq`: `primary_weapon_id` is UInt32 and `group_id` is UInt64. Caller `UIModelPVE.ChoosePVEPrimaryWeapon` is at RVA 0x01564AC0; response callback is at 0x01565B5C. Numeric ProtoMember tags, concrete response DTO, callback success branch, and next request remain open. Analysis targets were added in commits 657809e5 and 9440d6a9; no new analysis run or APK build is claimed. See `PVE_WEAPON_SELECTION_INVESTIGATION.md`.
+
+
+## 2026-12-31 — Weapon menu clarification and evidence correction
+
+Slice 1 weapon menu is **main weapon only**: three slots total, with fixed bat melee and USP sidearm; MP5 is the default main weapon and other owned main weapons can be selected from Special or Character tabs. Round one starts with the player in a graveyard on the dedicated PvE map. Do not implement a four-selectable-slot system.
+
+Re-audited the actual run #44 artifact (ID 18253196056). It confirms the DTO fields/types and method addresses but does not include the weapon method or ProtoMember generator machine-code bodies. Thus numeric protobuf tags remain unresolved; earlier generator addresses are not the tag values. `ChoosePVEPrimaryWeapon` callback metadata takes `HttpErrorCode` plus generic `Object res`; the concrete response DTO and whether generic success is enough remain unresolved pending callback disassembly.
+
+Account evidence: `CSGetBackpackRes` exposes `selected_items` and `items`; `SelectedItems` includes `pve_primary_weapon_skin`; `CSSharedAvatarData` includes `pvePrimaryWeapon`; UIModelPVE exposes `PrimaryWeapon`, `AvatarDefaultWeapon`, `CurrentAvatarDefaultWeapon`, `AllPVEWeapons`, and `WeaponIsUnlock`. This supports an inference that weapon choices/current default are backed by account/shared-avatar state, but the exact MP5 ID, selected field flow, and `group_id` meaning remain unproven.
+
+See `PVE_WEAPON_SELECTION_INVESTIGATION.md` for the full evidence classification. Next analysis: exact caller/callback + ProtoMember generator disassembly, then trace the Special/Character tab callsites. No build.
