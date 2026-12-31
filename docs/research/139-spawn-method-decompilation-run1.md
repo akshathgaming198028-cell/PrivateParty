@@ -83,6 +83,6 @@ These are **not evidence of the production custom-UDP mode-101 path**; they are 
 
 ## Next static pass
 
-Ghidra run #2 uses `docs/ghidra/run_map_narrow.py`, which clears all bounded target code ranges before setting ARM TMode for all targets. This is specifically intended to eliminate the 44 context-reset conflicts from run #1. Then add the key getter helper bodies (`0x021F2154`, `0x021F21C8`, `0x02618BE4`) and inspect the indirect helper targets before concluding whether static recovery is exhausted.
+Ghidra run #2 (ID `52914763487`) was mistakenly wired to the original `run_map.py` despite the new `run_map_narrow.py` file being present; it repeated the same 44 context warnings and did not test the preclear change. The workflow command was corrected in commit `c6882a8fa979e70bfc4344150cc236c611a55185`. Ghidra run #4 (ID `52915400279`) is the first actual `run_map_narrow.py` execution; it also includes the join dispatcher, session callback, camera TargetEntity setter/getter, and key helper targets. Capstone run #191 subsequently provided cleaner instruction-level evidence for the PlayerNetwork profile handlers, COW→MatchGame registration chain, and camera target assignment mechanism. See `docs/research/139-spawn-static-findings-run191.md`.
 
 No J7 dump, no Pad 6 test, no APK/candidate build. Keep Step 1 and Step 2 combined in one future candidate; weapon ownership remains paused.
