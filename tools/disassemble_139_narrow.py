@@ -170,7 +170,7 @@ def main(lib_path, metadata_path, output_path, xor_key=0x4B):
     lines.append("## Direct call references to selected methods")
     target_names = {v: k for k, v in target_addrs.items()}
     for ins in decoder_arm.disasm(code, text_addr):
-        if ins.mnemonic not in ("bl", "blx") or not ins.operands or ins.operands[0].type != 2:
+        if ins.mnemonic not in ("bl", "blx", "b") or not ins.operands or ins.operands[0].type != 2:
             continue
         dest = ins.operands[0].imm & ~1
         if dest not in target_names:
@@ -180,7 +180,7 @@ def main(lib_path, metadata_path, output_path, xor_key=0x4B):
         caller_addr = starts[ix] if ix >= 0 else text_addr
         caller_names = method_by_start.get(caller_addr, [])
         caller = caller_names[0][1] if caller_names else "unknown"
-        lines.append(f"0x{ins.address:08X}: {caller} @ 0x{caller_addr:08X} -> {target_names[dest]} @ 0x{dest:08X}")
+        lines.append(f"0x{ins.address:08X}: {ins.mnemonic} {caller} @ 0x{caller_addr:08X} -> {target_names[dest]} @ 0x{dest:08X}")
     with open(output_path, "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
     print(f"Wrote {output_path}: {len(selected)} selected methods, {len(in_text)} metadata method entries")
