@@ -1797,3 +1797,18 @@ No J7 dump, no Pad 6 test, no candidate/APK build. Weapon ownership remains paus
 
 - Metadata cross-check: Player.LlCXrEP is the ulong at +0x38; Player.aCmaLAM is QWiJtu0081D at +0x40. The identity predicate therefore compares the Player's actual 64-bit identity against GameFacade.GetLocalPlayerUserID.
 - Corrected COW interpretation: 0x015F7330 is GameFacade.IsOnlineGame; COWReplicationEntity.IsLocalEntity returns its inverse. This is not the Player.IsLocalPlayer predicate. COWReplicationEntity.RegisterEntity tail-branches to MatchGame.RegisterRepEntity after a game/runtime-type check; neither visible body writes a Player local flag. ReplicationEntity.OnReplicationBind stores replication-wrapper state and calls virtual callbacks, but no explicit Player local flag store is confirmed.
+
+
+
+## 2026-12-31 confirmed local-player/camera checkpoint — Capstone #212/#213, Ghidra #13
+
+- Confirmed assignment method: `yTXBUny_u0082nl_A_f` at `0x00E68808`. It calls `Player.IsLocalPlayer(ulong,QWiJtu0081D)`; on true it stores the created Player into `yTXBUny.clPeVU_` at offset `+0x10` (instruction `0x00E68DCC`). `GameFacade.CurrentLocalPlayer()` reads the same field through getter `0x00E5BDB4`.
+- In the same true branch, it gets the Follow camera controller (`FbFMXjr.Follow=0`, generic controller type FollowCamera) and calls `CameraControllerBase.set_TargetEntity` at `0x017CFC6C` from callsite `0x00E68E54`, passing the just-stored local Player pointer. This directly proves FollowCamera target = local Player.
+- Identity check: Player QWi identity is compared with a global client/game identity value loaded via +0x54; if unequal and account ID nonzero, compare the 64-bit account ID against `GameFacade.GetLocalPlayerUserID()` at `0x015F5FD4`. This is both client identity and account-ID matching, not a simple bool flag.
+- Production command-100 JoinMatch handler `UekDT_u_u0080qUe_u0081m` at `0x00AD35C4` directly calls the assignment method at `0x00AD3764`, passing account ID, QWi ID, and bool from nested `x_ya_u0080F` in the `i_u0080u0080tuP` DTO.
+- Command-101 candidate `UekDT_u_Oku0081dGRK` at `0x00AEE9A0` still matches `EfBQTtW` and registration generic type, but exact delegate pointer remains unresolved. Its visible body updates spectator/UI match info; it does not create the local Player.
+- Separate UekDT `_gCn_UL` at `0x00AD27C8` accepts `_ChdTZA` and calls the same add-player method at `0x00AD2A44`; command ID remains unresolved. Do not conflate it with command 101 or 149.
+- `pGrcqix.yRquIYz` at `0x008E5160` and `pGrcqix.BBYZPMl` at `0x008E5CC0` also call the same add-player method. Their lifecycle/mode role is next to investigate.
+- Capstone run #212 artifact ID `18311047407`; run #213 artifact ID `18312246552`; Ghidra #13 artifact ID `18310559198`. Ghidra C-like output is unreliable and does not independently confirm the instruction-level reconstruction.
+- `PlayerNetwork.w_EKynB` direct caller remains `PlayerNetwork_InitProperties` at `0x0094F008`; no direct caller to `EGHhYfA` found in scanned ranges.
+- No build, no J7 dump, no Pad 6 test. Next: inspect pGrcqix mode/lifecycle and command-101 delegate resolution, then continue replication bind.
