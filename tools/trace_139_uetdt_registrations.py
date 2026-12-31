@@ -53,7 +53,8 @@ def main(binary, metadata, output):
         for seg in elf.iter_segments():
             if seg["p_type"] == "PT_LOAD":
                 segments.append((int(seg["p_vaddr"]), int(seg["p_filesz"]), int(seg["p_offset"])))
-        file_data = stream.read() if False else None
+        stream.seek(0)
+        file_data = stream.read()
 
         def read32(va):
             if not isinstance(va, int):
@@ -63,8 +64,8 @@ def main(binary, metadata, output):
                 return int.from_bytes(decoded_text[off:off+4], "little")
             for pva, psize, poff in segments:
                 if pva <= va and va + 4 <= pva + psize:
-                    stream.seek(poff + va - pva)
-                    raw = stream.read(4)
+                    off = poff + va - pva
+                    raw = file_data[off:off+4]
                     return int.from_bytes(raw, "little") if len(raw) == 4 else None
             return None
 
