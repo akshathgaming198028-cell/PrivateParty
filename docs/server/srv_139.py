@@ -1513,6 +1513,7 @@ class H(http.server.BaseHTTPRequestHandler):
             self._reply(response)
             return
 
+        # Temporary probe only: compare the client's POST path against the captured inventory.
         if self.command.upper() == 'POST' and path == '/GetBackpack':
             # One-shot diagnostic: match the captured inventory already served by the GET fallback.
             response = lookup_http_response('GET', '/GetBackpack')
