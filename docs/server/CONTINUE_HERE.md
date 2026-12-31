@@ -749,3 +749,17 @@ Read `PVE_REFERENCE_CORRECTION.md` (root-level correction is also recorded in bo
 Run #39 is confirmed for install/server startup only. User has not entered Revolta Mortal or tested gameplay. The only PvE interaction was tapping the Zombie menu weapon option, which generated two `POST /ChoosePVEPrimaryWeapon` calls; current server returned UNKNOWN/empty replies. Read `PVE_WEAPON_SELECTION_INVESTIGATION.md` for the confirmed/unresolved evidence ledger.
 
 Next: trace exact 1.39 request DTO + fields/tags/types, response DTO + client callback, and the next outbound request/transition after success. Correlate with `zbi.pcap` only if that event is actually present. Current repo handler has no route. Do not invent a success reply, field layout or next request. No APK build. Keep scope limited to Revolta Mortal mode 101, Normal; no gameplay pass is claimed.
+
+
+## 2026-12-31 — Latest investigation checkpoint
+
+Two separate analysis threads; do not mix their evidence:
+
+1. **Zombie PvE weapon selection:** run #44 metadata confirms request DTO TypeDefIndex 5233 with `primary_weapon_id: UInt32` and `group_id: UInt64`; caller RVA 0x01564AC0 and callback RVA 0x01565B5C. ProtoMember numeric tags, response DTO/fields, callback success behavior and next request remain unresolved. Continue from `PVE_WEAPON_SELECTION_INVESTIGATION.md`.
+2. **LDPlayer graphics whitelist:** user reports High FPS, Shadow and Brightness rows appear in LDPlayer 64-bit. Run #44 disassembly confirms matcher inputs are Unity device model, processor type, graphics device name and system memory. CPU/GPU non-empty row fields are case-insensitive equality constraints; RAM range changes ranking; model uses a weighted distance comparison whose helper is now queued for focused disassembly. Actual LDPlayer values/winning row are unknown; do not claim Pad 6 match. Continue from `LDPLAYER_WHITELIST_MATCH_INVESTIGATION.md`.
+
+Analysis target commits:
+- 657809e5 — add exact model string-distance helper to focused target set.
+- 9440d6a9 — add weapon caller/callback, request accessors and ProtoMember generator addresses.
+
+No APK build, device spoof, whitelist edit, or PlayerPrefs mutation. The existing Run #39 device result remains install/server-startup only; no PvE gameplay pass.
