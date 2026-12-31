@@ -1341,3 +1341,28 @@ User priority: pause Eve/weapon ownership tracing and make mode 101 (Revolta Mor
 5. Only after step 1/2 wire contracts are established, implement the minimal mode-101 schedule compression and local-player bootstrap. Unit/protocol checks first; **no APK build yet**.
 
 Weapon ownership work is paused. Do not resume it unless it becomes the direct blocker to creating the player's initial character; use the selected/default weapon temporarily only if the verified spawn contract requires a value.
+
+
+## 2026-12-31 — Production PvE join/camera trace narrowed (analysis only)
+
+This pass added the exact production match/session and player-join methods to `tools/disassemble_139_methods.py` so the next native-method analysis run can extract their bodies. The target expansion was committed as `c954f341b0adf68260d0774a5db8b42c3710f7cf`. The metadata target names were checked against artifact #44's `metadata.json`; the requested symbols exist. No analysis workflow was run from this commit and no APK was built.
+
+### Step 1 — what the client waits for
+
+- **CONFIRMED:** the captured mode-101 TCP schedule sends the `MatchmakingSussNtf` success notification only after the long recorded delay (about 73,045 ms). The server schedule is therefore the immediate source of the wait in the current implementation.
+- **CONFIRMED from client disassembly:** `LobbyServiceConnectionHandler.OnMsgMatchMakingSussNtf(uint ret, byte[] data)` is the client handler for the success notification (RVA `0x01CF86EC`). It deserializes the notification and reads/stores its `match_id`, `server_addr`, `secret`, `prepare_token`, `sleep_ms`, `map_id`, `game_mode`, and `match_mode` fields. The `sleep_ms` getter at `0x0232BB48` simply reads the field at offset `0x1C`; the handler stores that value in match-making state. It is not the 73-second server-side schedule delay.
+- **CONFIRMED:** a separate `OnMsgMatchMakingStartNtf` handler exists at `0x01CF8FCC`; its body posts its own UI/model notification (message ID `0xDD`). The success handler is distinct.
+- **INFERRED:** the client is waiting for the server's success notification to advance from matchmaking into the match-session setup; no evidence so far shows that it waits for a special extra packet during the 73-second gap. The captured 30 status frames are still required to remain in order per the task, but their necessity for the client's state transition has not been proven. Do not remove them. The minimal safe candidate remains mode-101-only schedule compression, preserving every original frame and order.
+
+### Step 2 — own player and camera path
+
+- **CONFIRMED from exact 1.39 metadata:** the production custom-UDP handler class `UekDT` has a method `u0080qUe_u0081m(i_u0080u0080tuP)` at RVA `0x00AD35C4`. The same DTO type `i_u0080u0080tuP` is used by the stress-test `OnMsgPlayerJoin` callback, so it is a strong player-join message-family match. Exact registration to enum ID 101 still needs the handler-constructor/dispatcher method body.
+- **CONFIRMED:** the DTO `i_u0080u0080tuP` contains `x_ya_u0080F`, a uint field, and `NaLeUvx`. `x_ya_u0080F` itself carries player identity/profile/equipment-like fields (including a 64-bit value, uints, strings, nested data and a list); `NaLeUvx` carries additional uint lists and fields. Field meanings and wire field semantics are not yet decoded.
+- **CONFIRMED:** `PlayerNetwork` derives from `Player` → `AttackableEntity` → `COWReplicationEntity` → `ReplicationEntity`. It has two methods accepting the same player-join DTO: `w_EKynB(i_u0080u0080tuP)` at `0x0094C728` and `EGHhYfA(i_u0080u0080tuP)` at `0x00953660`, plus `InitProperties(object,bool)` at `0x0094EB08`. This ties the player-join DTO to the production PlayerNetwork class at the signature level.
+- **CONFIRMED:** `ReplicationEntity.OnReplicationBind(uint)` exists at `0x01AA2058`; `COWReplicationEntity.IsLocalEntity()` and `RegisterEntity()` exist at `0x017D8914` and `0x017D89B8`; `MatchGame.RegisterRepEntity(ReplicationEntity)` exists at `0x01D09FD4`. These are the replication/registration stages to trace.
+- **CONFIRMED:** `CameraControllerManager.ChangeCamera(Follow,...)` exists at `0x017D0384`; `CameraControllerBase.LateUpdate` exists; `FollowCamera` has a `Player` property and methods that read player/target state. **INFERRED:** the local-player ownership decision likely feeds this follow-camera path, but the exact owner-to-camera call chain is not yet proven.
+- **CONFIRMED:** the metadata provides all these method RVAs, but artifact #44 does not include the required native method bodies. The target list has now been expanded for the production callbacks, join DTO serializers, PlayerNetwork join helpers, replication bind/register methods, MatchGame registration, camera manager and FollowCamera. A new native disassembly artifact is still required before writing server payloads.
+
+### Combined candidate / device-test status
+
+**NOT IMPLEMENTED / NOT BUILT / NOT DEVICE-TESTED.** There is no run number or artifact name for this pass. The current evidence is sufficient to identify the client-side success-notification gate and narrow the production player-join chain, but not sufficient to safely synthesize the own-player join packet or camera ownership state. Do not create a guessed candidate. Next: run the expanded native-method extraction; resolve UekDT registration for command 101, DTO serialization, PlayerNetwork initialization, local-entity registration, and FollowCamera target selection. Then implement both Step 1 and Step 2 together in one mode-101-only candidate, with stage logs for match start, scene load, entity registered, owner set and camera attached, and perform one Pad 6 test. Weapon ownership remains excluded/paused.
