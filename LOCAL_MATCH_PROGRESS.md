@@ -1450,3 +1450,14 @@ This correction supersedes the earlier Slice 1 wording that attributed general a
 ### Run #39 device feedback
 
 The user reports that run #39 was tested and confirmed. The exact on-device actions, screens and pass/fail observations have not yet been specified in this checkpoint; do not infer that Zombie PvE gameplay or Slice 1 passed from the word “confirmed” alone.
+
+
+## 2026-12-31 — Run #39 confirmed install/startup; PvE weapon route investigation
+
+User clarified the run #39 result: install and embedded server startup only. The three “unavailable” log lines are gone; TCP schedules and UDP streams load for modes 1, 15 and 101. The user has NOT entered Revolta Mortal and has NOT tested gameplay. The only PvE interaction was tapping the Zombie menu's weapon option.
+
+That tap caused two observed `POST /ChoosePVEPrimaryWeapon` calls. The server returned `UNKNOWN` / empty replies for both. The checked `docs/server/srv_139.py` has no handler/string for this route. This confirms an unhandled HTTP route, not the request schema or the correct response.
+
+Exact request fields/types, success reply fields/types, matching zbi.pcap event, and the next outbound PvE request after successful selection are all **UNRESOLVED**. They must be traced from exact 1.39 request/response DTO metadata, caller/serializer and callback, then correlated with capture order. Do not guess field tags, response bytes, or next request. No APK build.
+
+Detailed confirmed-vs-unresolved ledger and next evidence steps: `PVE_WEAPON_SELECTION_INVESTIGATION.md`. Scope remains Slice 1 only: Revolta Mortal (mode 101), Normal. Smokey remains excluded as a PvE reference.
