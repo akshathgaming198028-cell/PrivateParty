@@ -166,3 +166,68 @@ Date: 2026-12-31. No client/server build or runtime test was performed.
 - The helper at 0x015F7330 is not an unknown local-identity helper: metadata maps it to GameFacade.IsOnlineGame(). COWReplicationEntity.IsLocalEntity calls it with zero arguments and XORs the returned bool with 1, so this override is effectively !GameFacade.IsOnlineGame(). It is a replication-entity offline/online predicate, not the Player.IsLocalPlayer identity test and not evidence of a per-entity owner assignment.
 - COWReplicationEntity.RegisterEntity at 0x017D89B8 checks a global/current game object's runtime type and then tail-branches to MatchGame.RegisterRepEntity at 0x01D09FD4 with this entity. It does not set a Player local flag in its own visible instruction body.
 - ReplicationEntity.OnReplicationBind at 0x01AA2058 calls virtual methods through the entity vtable, creates/updates a replication wrapper, stores wrapper references at ReplicationEntity+0x20 and wrapper fields +0x14/+0x18, then invokes more virtual callbacks. No explicit Player local-player flag store is visible in this body.
+
+
+
+## Confirmed local-player assignment and FollowCamera target — Capstone runs #212/#213; Ghidra #13
+
+Date: 2026-12-31. Static-only; no candidate or APK build, no J7 dump, no Pad 6 test.
+
+### Exact assignment function
+
+The decisive method is `yTXBUny_u0082nl_A_f` at `0x00E68808–0x00E69518` (signature: `bool yTXBUny.u0082nl_A_f(ulong CRnDXQx, QWiJtu0081D baLUu0080Ai, bool _PSmoKe, object cd_o_d_, bool lPOKBQT)`).
+
+Instruction sequence, with register/field roles grounded by metadata:
+- At `0x00E6892C`, it calls `Player.IsLocalPlayer(ulong, QWiJtu0081D)` at `0x008E6AAC` using the incoming 64-bit account/user ID and QWi player identity.
+- The returned bool is preserved in a stack local and tested at `0x00E68DC0`.
+- On the true path, `0x00E68DCC` stores the newly created Player pointer (`sb`, returned from one of the `Player.CreatePlayer` calls at `0x00E68C8C` / `0x00E68D28`) to `[sl,#0x10]`. At `0x00E68D40`, `sl` is copied from the original `this` pointer.
+- Metadata identifies `yTXBUny.clPeVU_` as a `Player` field at offset `0x10`. `GameFacade.CurrentLocalPlayer()` at `0x015F6198` calls the `yTXBUny` getter at `0x00E5BDB4`, which reads that same field. Therefore this store is the actual current-local-Player assignment; there is no separate bool "local flag" store here.
+- Immediately afterward, it obtains `GameFacade.CurrentCameraControllerManager` at `0x015F7ABC`, calls `CameraControllerManager.GetCameraController<T>` at `0x00BBC3AC` with enum value `0` (`FbFMXjr.Follow = 0)), loads `[sl,#0x10]` at `0x00E68E4C`, and calls `CameraControllerBase.set_TargetEntity` at `0x017CFC6C` from callsite `0x00E68E54`.
+- The generic controller is `FollowCamera`: `Player.get_MyFollowCamera()` at `0x008E77A0` uses the same `GetCameraController<T>` body and returns `FollowCamera`. Thus the target supplied is the newly created local Player stored in `yTXBUny.clPeVU_`.
+
+Manual pseudocode reconstruction (not decompiler output):
+```csharp
+// Evidence-level reconstruction; unrelated validation and setup omitted.
+bool AddPlayer(ulong userId, QWiJtu0081D playerId, /* other args */)
+{
+    bool isLocal = Player.IsLocalPlayer(userId, playerId);
+    Player player = Player.CreatePlayer(/* mode-dependent arguments */);
+
+    if (isLocal)
+    {
+        this.clPeVU_ = player; // yTXBUny + 0x10
+        FollowCamera follow =
+            GameFacade.CurrentCameraControllerManager()
+                      .GetCameraController<FollowCamera>(Follow);
+        follow.TargetEntity = this.clPeVU_;
+    }
+    // Remaining setup omitted.
+}
+```
+
+### What the identity predicate compares
+
+- `Player.IsLocalPlayer(Player)` at `0x008D5020` loads the Player identity fields at `+0x38` (ulong low half), `+0x3C` (ulong high half), and `+0x40` (QWiJtu0081D), then calls `Player_IsLocalPlayer_1` at `0x008E6AAC`.
+- The static predicate first converts/normalizes the QWi identity via helper `0x00A7FE40`, then compares the result against a global client/game identity value loaded through a global object at `+0x50`, then `+0x04` (effective field path `+0x54`). If that comparison fails and the 64-bit ID is nonzero, it calls `GameFacade.GetLocalPlayerUserID()` at `0x015F5FD4` and compares both 32-bit halves exactly.
+- So the predicate checks both a client-side QWi identity and the local account/user ID fallback. The semantic name/type of the global `+0x54` identity field is not yet decoded; don't rename it beyond "global client/game identity value."
+
+### Production handler/caller chain
+
+- `UekDT_u_u0080qUe_u0081m` at `0x00AD35C4` has signature `void(..., i_u0080u0080tuP msg)` and is the command-100 JoinMatch handler candidate (registration site `0x00AD8CA0`, enum `RUDP_JOIN_MATCH=100`). It directly calls `yTXBUny_u0082nl_A_f` at `0x00AD3764`.
+- At that callsite it takes the nested `x_ya_u0080F` from `i_u0080u0080tuP.su0080tWqNE` (+0x08), loads `erCfu007Fm_` ulong (+0x08), `QWiJtu0081D` (+0x10), and `StU_ePc` bool (+0x20), and passes them into the local-player creation method along with `GameFacade.CurrentMatch()`. This is a confirmed direct call and the clearest initial local-player creation route.
+- `UekDT_u_Oku0081dGRK` at `0x00AEE9A0` accepts `EfBQTtW` and is still the strong signature/generic-instantiation candidate for command 101 `RUDP_PLAYER_JOIN` (registration site `0x00AD8D78`). Its visible body gets CurrentMatch, calls `yTXBUny.Oc_rVNO` at `0x00E655C4` (8-byte body returns false), updates a spectator/UI model's `GroupIconEnabled`, and records match info. It does **not** call the local-player creation method in its visible body. The exact delegate method pointer at the command-101 registration site remains unresolved, so keep the pairing as strong inference, not confirmed.
+- Separate UekDT method `_gCn_UL` at `0x00AD27C8` accepts `_ChdTZA` and also calls `yTXBUny_u0082nl_A_f` at `0x00AD2A44`. Its command ID is not resolved; do not label it command 101 or 149. Command 149 is `RUDP_NOTIFY_AI_INFO`, and the generic registration sequence points to `xSu007FX_Sq` / `UekDT_u_F_jaWu0080K`, not this `_ChdTZA` handler.
+- Scene/mode callers also invoke the same add-player method: `pGrcqix.yRquIYz(int)` at `0x008E5160` calls it at `0x008E5264`, and `pGrcqix.BBYZPMl()` at `0x008E5CC0` calls it at `0x008E5F44`. Their exact mode/lifecycle role needs another pass.
+
+### Caller scan and Ghidra
+
+- Capstone run #212 fixed the call-reference scanner's address/name-map inversion. The new call graph confirms `PlayerNetwork.w_EKynB` has direct caller `PlayerNetwork_InitProperties` at `0x0094F008`; no direct caller to `PlayerNetwork.EGHhYfA` was found in the scanned production ranges.
+- It also confirms direct callers of `yTXBUny_u0082nl_A_f`: command-100 handler at `0x00AD3764`, separate `_gCn_UL` handler at `0x00AD2A44`, and the two `pGrcqix` lifecycle methods above.
+- Ghidra run #13 completed and emitted C-like text for `yTXBUny_u0082nl_A_f`, but it contains unresolved registers/parameters and does not faithfully reconstruct the local-field store and camera setter sequence. It does not independently validate the semantics. Capstone instructions + metadata remain authoritative.
+- Capstone run #212 artifact: `139-spawn-narrow-method-bodies`, ID `18311047407`. Run #213 artifact: same name, ID `18312246552`. Ghidra #13 artifact: `139-spawn-method-decompilation`, ID `18310559198`.
+
+### Next static targets
+1. Inspect `pGrcqix.BBYZPMl` and its subclass/callers to establish whether it is the mode-101 waiting-island spawn path.
+2. Resolve exact command-101 delegate pointer, while preserving the current strong-inference label.
+3. Trace why `PlayerNetwork.EGHhYfA` has no direct caller and whether it is invoked through a delegate/virtual path.
+4. Continue from the confirmed `yTXBUny.clPeVU_` assignment into the replication bind and player entity setup path.
