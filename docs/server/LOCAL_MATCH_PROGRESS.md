@@ -3020,3 +3020,27 @@ Therefore the table specifies the required client message families and outcomes,
 5. Reduce mode-101 match-start delay to <=3 seconds only after validating the 1.39 client accepts the compressed captured ACK/status sequence.
 6. Implement and test dynamic wave/boss/damage/result messages only after their exact 1.39 wire contracts are proven.
 7. Keep HighFPS three-key write unchanged; High FPS and Shadow toggles remain separate open items.
+
+
+## 2026-12-31 — Correction: Smokey is not a Zombie PvE reference
+
+This correction supersedes the earlier Slice 1 wording that attributed general authoritative match-state/lifecycle rules to Smokey 2022 for Revolta Mortal.
+
+- Smokey has no Zombie PvE / Revolta Mortal mode and no boss implementation. Its bot logic is relevant only to its BR and Clash Squad contexts. It must not be used to infer Zombie wave, enemy, boss, damage, death, or PvE settlement rules.
+- Training is Smokey-only and is excluded from the original 1.39 feature scope.
+- For 1.39 Revolta Mortal (mode 101), use the direct PvE `zbi.pcap` capture as evidence for the actual message sequence, direction, cadence and timing. Recorded capture inventory: 38,030 packets over approximately 913 seconds. Numeric command IDs remain semantically unmapped until correlated with 1.39 registrations and serializers.
+- Use the original 1.39 client classes—including `PVEAISpawnPoint` and `AISpawnInfo`—to recover the PvE spawn/state data model and its actual method/field behavior. Follow references, callers, serializers/deserializers and state transitions in the 1.39 build. Class names alone do not prove a complete runtime lifecycle.
+- The quoted correction did not include the class addresses. Do not invent RVAs: resolve and record the exact 1.39 addresses, fields, methods and cross-references from the generated metadata/disassembly before relying on them.
+- The Slice 1 state machine and acceptance checklist remain a proposed implementation contract only. Their PvE semantics must now be justified by 1.39 evidence, not Smokey. Keep the wire contract grounded in 1.39 capture/client code; do not copy Smokey/1.70 packets or Training behavior.
+
+### Revised next research order
+
+1. Resolve `PVEAISpawnPoint` and `AISpawnInfo` in the exact 1.39 metadata; record TypeDef/field/method identities and method RVAs.
+2. Trace their constructors, spawn selection, AI creation, update/state, health/damage/death and wave/boss callers. Separate directly observed behavior from inferred design.
+3. Correlate each relevant 1.39 method/serializer with `zbi.pcap` command IDs and packet timing. Decode only where the client code or capture supports the mapping.
+4. Establish whether the capture contains normal-wave, boss, player-death and result sequences; identify gaps explicitly rather than filling them from Smokey.
+5. Revise the Slice 1 state machine only after the 1.39 PvE lifecycle is evidenced. No APK build is authorized by this correction.
+
+### Run #39 device feedback
+
+The user reports that run #39 was tested and confirmed. The exact on-device actions, screens and pass/fail observations have not yet been specified in this checkpoint; do not infer that Zombie PvE gameplay or Slice 1 passed from the word “confirmed” alone.
