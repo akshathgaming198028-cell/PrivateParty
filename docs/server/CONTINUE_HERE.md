@@ -742,3 +742,10 @@ No FPS overlay was added. No unrelated server, login, mode, or graphics logic wa
 ## Mandatory PvE reference correction — 2026-12-31
 
 Read `PVE_REFERENCE_CORRECTION.md` (root-level correction is also recorded in both progress/handoff files) before continuing Zombie PvE work. Smokey 2022 has no Revolta Mortal/Zombie PvE or boss and is not a PvE state-rule reference; its bot logic is BR/CS-only. Training is Smokey-only and excluded from 1.39. Base PvE sequence/timing on `zbi.pcap`, and base spawn/state semantics on exact 1.39 classes such as `PVEAISpawnPoint` and `AISpawnInfo`, with addresses and cross-references independently verified. The previous Smokey-for-PvE statement is superseded. Run #39 has been reported tested/confirmed by the user, but the exact device observations remain unspecified.
+
+
+## 2026-12-31 — Immediate next step: ChoosePVEPrimaryWeapon
+
+Run #39 is confirmed for install/server startup only. User has not entered Revolta Mortal or tested gameplay. The only PvE interaction was tapping the Zombie menu weapon option, which generated two `POST /ChoosePVEPrimaryWeapon` calls; current server returned UNKNOWN/empty replies. Read `PVE_WEAPON_SELECTION_INVESTIGATION.md` for the confirmed/unresolved evidence ledger.
+
+Next: trace exact 1.39 request DTO + fields/tags/types, response DTO + client callback, and the next outbound request/transition after success. Correlate with `zbi.pcap` only if that event is actually present. Current repo handler has no route. Do not invent a success reply, field layout or next request. No APK build. Keep scope limited to Revolta Mortal mode 101, Normal; no gameplay pass is claimed.
