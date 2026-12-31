@@ -69,7 +69,7 @@ The run #44 metadata contains `ASUS_Z01QD` at string VA `0x02E14C10`; it contain
 - **Confirmed:** populated CPU/GPU row values are case-insensitive match constraints; mismatches zero the row's score.
 - **Confirmed:** RAM range affects priority when configured; in-range adds priority.
 - **Confirmed:** device model participates in a weighted comparison; exact string-distance behavior is pending a dedicated method disassembly.
-- **Confirmed from user observation:** LDPlayer 64-bit selects a row exposing High FPS, Shadow, and Brightness.
+- **Confirmed from user observation:** High FPS is visible in LDPlayer, which means the matching row's `bShowHighFramerateUI` gate is true. Shadow is visible, but may be enabled by an existing `ShowShadow` preference key instead of the row's `bEnableRTShadow`. Brightness is outside the whitelist schema and needs a separate UI-gate trace.
 - **Not established:** the actual LDPlayer model/CPU/GPU/RAM strings; which one of the four fields is decisive in that run; the winning row contents; or any Xiaomi Pad 6 match.
 
 No APK build or runtime modification was made.
