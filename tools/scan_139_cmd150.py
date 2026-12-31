@@ -2,7 +2,7 @@
 """Scan every retained 1.39 PCAP for server/client command-150 packets.
 
 This is a research extractor. It records exact packet and decrypted payload
-bytes in a private workflow artifact so the command-150 DTO can be compared
+bytes in a private workflow artifact for serializer and packet-template correlation so the command-150 DTO can be compared
 with its IL2CPP serializer. Never print access tokens or login HTTP bodies.
 """
 from __future__ import annotations
