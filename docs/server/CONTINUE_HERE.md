@@ -737,3 +737,8 @@ No FPS overlay was added. No unrelated server, login, mode, or graphics logic wa
 - Full backlog remains OPEN: original 1.39 mode inventory, Classic BR, Zombie PvE beyond Slice 1, Ranked BR (route unverified), Clash Squad, Big Head (availability unverified), and Custom Rooms (later).
 - No APK build is authorized until Slice 1 reaches its finish line and PC/wire checks pass. Next work is protocol research and server-side state/test design; user can install existing run #39 and provide mode-101 observations.
 - Keep HighFPS three-key write unchanged; High FPS and Shadow toggles remain separate open items.
+
+
+## Mandatory PvE reference correction — 2026-12-31
+
+Read `PVE_REFERENCE_CORRECTION.md` (root-level correction is also recorded in both progress/handoff files) before continuing Zombie PvE work. Smokey 2022 has no Revolta Mortal/Zombie PvE or boss and is not a PvE state-rule reference; its bot logic is BR/CS-only. Training is Smokey-only and excluded from 1.39. Base PvE sequence/timing on `zbi.pcap`, and base spawn/state semantics on exact 1.39 classes such as `PVEAISpawnPoint` and `AISpawnInfo`, with addresses and cross-references independently verified. The previous Smokey-for-PvE statement is superseded. Run #39 has been reported tested/confirmed by the user, but the exact device observations remain unspecified.
