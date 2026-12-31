@@ -167,3 +167,6 @@ yTXBUny_pRY__aH yTXBUny_pRY__aH 0x00E5629C 0x00E563F8
 yTXBUny_xGVLcqT yTXBUny_xGVLcqT 0x00E56580 0x00E56AC8
 yTXBUny_ylXDs__ yTXBUny_ylXDs__ 0x00E5E598 0x00E5ECB0
 yTXBUny_HHJJoMg yTXBUny_HHJJoMg 0x00E644BC 0x00E648DC
+
+# Player object initialization after avatar readiness (camera/local-player handoff candidate).
+Player_InitWhenAvatarReady Player_InitWhenAvatarReady 0x00929470 0x00929574
