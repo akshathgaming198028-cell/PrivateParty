@@ -215,11 +215,28 @@ def analyze_phase(stream, key, captured_uids=None):
     counts = {}
     samples = {}
     decode_errors = {}
+    identity_matches = {}
+    identity_decode_errors = {}
+    captured_uid = (captured_uids or {}).get("captured_major_login_uid")
+    captured_uid_bytes = struct.pack("<Q", captured_uid) if captured_uid is not None else None
+    identity_match_total = 0
     for delta_ms, raw in stream:
         if len(raw) < 5:
             continue
         command = int.from_bytes(raw[3:5], "little")
         counts[command] = counts.get(command, 0) + 1
+
+        # Full-stream audit: decrypt every packet, not only the three structural
+        # samples retained below. Count only exact leading UInt64 byte matches.
+        if captured_uid_bytes is not None:
+            try:
+                audited = parse_udp_packet(raw, key)
+                if audited["payload"][:8] == captured_uid_bytes:
+                    identity_matches[command] = identity_matches.get(command, 0) + 1
+                    identity_match_total += 1
+            except Exception as exc:
+                identity_decode_errors[command] = identity_decode_errors.get(command, 0) + 1
+
         if command not in TARGET_COMMANDS or len(samples.get(command, [])) >= 3:
             continue
         try:
@@ -250,6 +267,9 @@ def analyze_phase(stream, key, captured_uids=None):
     return {
         "packet_count": len(stream),
         "command_counts": dict(sorted(counts.items())),
+        "captured_major_login_uid_leading8_match_counts": dict(sorted(identity_matches.items())),
+        "captured_major_login_uid_leading8_match_total": identity_match_total,
+        "identity_audit_decode_error_counts": dict(sorted(identity_decode_errors.items())),
         "samples": {str(k): v for k, v in sorted(samples.items())},
         "decode_errors": {str(k): v for k, v in sorted(decode_errors.items())},
     }
