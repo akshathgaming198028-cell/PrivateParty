@@ -37,7 +37,7 @@ EXACT = {
     "MatchGame_GetRepEntity", "MatchGame_OnSyncReplicationData", "MatchGame_OnSceneLoaded",
     "ReplicationEntity_OnReplicationBind", "ReplicationEntity_InvokeInitialCallback",
     "COWReplicationEntity_IsLocalEntity", "COWReplicationEntity_RegisterEntity",
-    "Player_get_MyFollowCamera", "Player_IsLocalPlayer", "Player_IsLocalPlayer_1", "Player_StartSkyDiving", "yTXBUny_LzK__oY", "RobotClient_GameBase_OnMsgPlayerJoin", "EPPlayerInfo__ctor", "LoginManager_ProcessSuccessfulLogin", "LoginManager_CreateLoginReqInfoData", "MajorLoginRes_get_account_id",
+    "Player_get_MyFollowCamera", "Player_IsLocalPlayer", "Player_IsLocalPlayer_1", "Player_StartSkyDiving", "yTXBUny_LzK__oY", "RobotClient_GameBase_OnMsgPlayerJoin", "EPPlayerInfo__ctor", "UIModelLogin_ProcessSuccessfulLogin", "UIModelLogin_CreateLoginReqInfoData", "MajorLoginRes_get_account_id",
     "CameraControllerManager_ChangeCamera",
     "CameraControllerManager_GetCameraController", "CameraControllerBase_LateUpdate",
     "ArenaPlayerManager_CreatePlayers", "ArenaPlayerManager_OnUmaDCReady", "ArenaPlayerManager_Start",
