@@ -1812,3 +1812,13 @@ No J7 dump, no Pad 6 test, no candidate/APK build. Weapon ownership remains paus
 - Capstone run #212 artifact ID `18311047407`; run #213 artifact ID `18312246552`; Ghidra #13 artifact ID `18310559198`. Ghidra C-like output is unreliable and does not independently confirm the instruction-level reconstruction.
 - `PlayerNetwork.w_EKynB` direct caller remains `PlayerNetwork_InitProperties` at `0x0094F008`; no direct caller to `EGHhYfA` found in scanned ranges.
 - No build, no J7 dump, no Pad 6 test. Next: inspect pGrcqix mode/lifecycle and command-101 delegate resolution, then continue replication bind.
+
+
+## 2026-12-31 follow-up — Capstone #214
+
+- Current branch HEAD verified as `980e53c82f74343bfed77f66932ab33018cfa702`; run #214 (`52922209098`) succeeded, artifact `18312870227`.
+- Command-101 registration site is confirmed (`0x00AD8D78`, delegate creation `0x00AD8D4C`, parent method `0x00AD886C`), but handler method pointer is still unresolved at metadata/GOT table `0x02D567FC`; message type and ID-storage instruction remain unknown.
+- Local-owner method remains `yTXBUny_u0082nl_A_f` at `0x00E68808`, which calls `Player_IsLocalPlayer_1` at `0x00E6892C`; on the matching path it stores the created Player at `yTXBUny.clPeVU_ + 0x10` (`0x00E68DCC`) and sets FollowCamera target at `0x00E68E54`. Identity test uses client/game identity and 64-bit local account ID fallback.
+- Camera manager candidate `yTXBUny_LzK__oY` at `0x00E57914` calls `CameraControllerManager_ChangeCamera` at `0x00E58424` and `0x00E586FC`; second call's `r3` comes from `[sl,#0x0C]` at `0x00E586E8`. It is not yet proven to be the local Player; earlier `CurrentLocalPlayer()` call at `0x00E57A50` has not been data-flow linked to this argument.
+- `Player_CreatePlayer_1` at `0x01002B6C` is called from `0x00E68C8C` and `0x00E68D28`; its `Player_IsLocalPlayer` call at `0x010031FC` is a predicate, not proof it owns the assignment.
+- Next: resolve command-101 handler pointer/message/ID store and trace the ChangeCamera argument. No build, patch, J7 dump, or Pad 6 test.
