@@ -11,7 +11,7 @@ spec.loader.exec_module(module)
 summary = json.loads(summary_path.read_text())
 assert set(module.MODE_TCP_SCHEDULES) == {1, 15, 101}
 by_mode = {row["mode_value"]: row for row in summary}
-expected = {1: (14000, 17000, 777), 15: (70000, 76000, 772), 101: (70000, 76000, 775)}
+expected = {1: (14000, 17000, 777), 15: (70000, 76000, 772), 101: (2900, 3100, 775)}
 for mode, (lo, hi, notification_size) in expected.items():
     row = by_mode[mode]
     assert lo <= row["notification_delay_ms"] <= hi, (mode, row["notification_delay_ms"])
@@ -20,4 +20,12 @@ for mode, (lo, hi, notification_size) in expected.items():
     assert schedule and all(isinstance(delay, int) and isinstance(frame, bytes)
                             for delay, frame in schedule)
     assert all(frame != b"\x02" for _, frame in schedule)
-print("Validated three mode-specific timed TCP schedules; opaque frames were not printed.")
+    if mode == 101:
+        assert sum(frame[0] == 3 for _, frame in schedule) == 2
+        assert sum(frame[0] == 8 for _, frame in schedule) == 30
+        notification_positions = [i for i, (_, frame) in enumerate(schedule)
+                                  if frame[0] == 3 and i > 0]
+        assert len(notification_positions) == 1
+        assert schedule[notification_positions[0]][0] == 3000
+        assert [delay for delay, _ in schedule] == sorted(delay for delay, _ in schedule)
+print("Validated three mode-specific schedules; Zombie PvE notification is at 3000ms with all frames retained.")
