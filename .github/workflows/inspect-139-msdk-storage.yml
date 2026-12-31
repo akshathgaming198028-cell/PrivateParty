@@ -68,6 +68,10 @@ jobs:
               for key in ("allowBackup", "fullBackupContent", "dataExtractionRules", "backupAgent"):
                   m = re.search(r'android:' + key + r'="([^"]+)"', text)
                   lines.append(f"{key}: {m.group(1) if m else 'not explicitly declared (platform default applies)'}")
+              lines.append("[MSDK/app-related manifest metadata]")
+              for name, value in re.findall(r'<meta-data[^>]*android:name="([^"]+)"[^>]*android:value="([^"]+)"', text):
+                  if re.search(r"garena|msdk|app.?id|application.?id", name, re.I):
+                      lines.append(f"{name} = {value}")
               lines.append("")
           source_root = root / "sources"
           if not source_root.exists():
@@ -112,7 +116,7 @@ jobs:
                       raw = path.read_text(errors="replace")
                   except Exception:
                       continue
-                  if any(key in raw for key in needles):
+                  if any(key in raw for key in needles) or path.name == "Helper.java":
                       target = out / path.relative_to(root)
                       target.parent.mkdir(parents=True, exist_ok=True)
                       shutil.copyfile(path, target)
