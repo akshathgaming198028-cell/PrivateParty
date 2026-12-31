@@ -41,6 +41,36 @@ PROFILE_LOCK = threading.RLock()
 from guest_accounts import GuestAccountStore
 ACCOUNT_STORE = GuestAccountStore(PROFILE_PATHS[0])
 
+# A 404 from MajorLogin is the 1.39 client's NewUser UI signal. The client
+# proceeds to PlatformRegister; it does not automatically request a new OAuth
+# guest grant. Keep a short-lived, process-local authorization for the UID that
+# this MajorLogin just prepared, so stale SDK credentials restored by Android
+# backup cannot strand first-time registration.
+_PENDING_REGISTRATION_LOCK = threading.RLock()
+_PENDING_REGISTRATION = {"uid": None, "expires_at": 0}
+
+
+def _mark_pending_registration(uid, ttl_seconds=600):
+    with _PENDING_REGISTRATION_LOCK:
+        _PENDING_REGISTRATION["uid"] = int(uid)
+        _PENDING_REGISTRATION["expires_at"] = time.time() + ttl_seconds
+
+
+def _pending_registration_matches(uid):
+    with _PENDING_REGISTRATION_LOCK:
+        if time.time() > _PENDING_REGISTRATION["expires_at"]:
+            _PENDING_REGISTRATION["uid"] = None
+            _PENDING_REGISTRATION["expires_at"] = 0
+            return False
+        return uid is not None and _PENDING_REGISTRATION["uid"] == int(uid)
+
+
+def _clear_pending_registration(uid=None):
+    with _PENDING_REGISTRATION_LOCK:
+        if uid is None or _PENDING_REGISTRATION["uid"] == int(uid):
+            _PENDING_REGISTRATION["uid"] = None
+            _PENDING_REGISTRATION["expires_at"] = 0
+
 def log(msg):
     line = msg + '\n'
     for p in LOG_PATHS:
@@ -1478,15 +1508,35 @@ class H(http.server.BaseHTTPRequestHandler):
             try:
                 registration = parse_platform_register_request(request_body)
                 register_stage = "guest_account_check"
-                account = ACCOUNT_STORE.inspect(registration["access_token"])
-                if account is None:
-                    raise ValueError("PlatformRegister access token does not match app-private guest account")
-                if account.get("open_id") != registration["open_id"]:
-                    raise ValueError("PlatformRegister open_id does not match app-private guest account")
+                # The client sends no UID in PlatformRegisterReq (confirmed
+                # fields: nickname/access_token/open_id/region/avatar/platform...).
+                # Bind the one-time exception to the server-owned UID prepared
+                # by the immediately preceding MajorLogin 404, not to stale
+                # client credentials or a client-supplied identity.
+                current = ACCOUNT_STORE.major_login()
+                prepared = bool(
+                    current
+                    and current.get("needs_nickname")
+                    and _pending_registration_matches(current.get("uid"))
+                )
+                if prepared:
+                    log("HTTP %s accepted prepared first-registration uid=%d stale_access_token=%s stale_open_id=%s" % (
+                        path, current["uid"],
+                        registration["access_token"] != current["access_token"],
+                        registration["open_id"] != current["open_id"],
+                    ))
+                else:
+                    account = ACCOUNT_STORE.inspect(registration["access_token"])
+                    if account is None:
+                        raise ValueError("PlatformRegister access token does not match app-private guest account")
+                    if account.get("open_id") != registration["open_id"]:
+                        raise ValueError("PlatformRegister open_id does not match app-private guest account")
                 register_stage = "profile_write"
                 saved = save_local_profile(
                     registration["nickname"], registration.get("avatar_id", 0)
                 )
+                if saved and prepared:
+                    _clear_pending_registration(current["uid"])
                 response = build_platform_register_response(
                     saved,
                     "" if saved else "local profile storage unavailable",
@@ -1558,7 +1608,8 @@ class H(http.server.BaseHTTPRequestHandler):
                 _log_guest_account_store_status('MajorLogin-missing-account')
                 try:
                     grant = ACCOUNT_STORE.grant()
-                    log('HTTP MajorLogin prepared guest regrant uid=%d' % grant['uid'])
+                    _mark_pending_registration(grant['uid'])
+                    log('HTTP MajorLogin prepared guest regrant uid=%d registration_window_seconds=600' % grant['uid'])
                 except Exception as exc:
                     log('HTTP MajorLogin guest regrant failed (%s)' % type(exc).__name__)
                     self._reply(b'', code=500)
@@ -1570,8 +1621,9 @@ class H(http.server.BaseHTTPRequestHandler):
             # Scope that signal to this install's first login only; returning
             # accounts must continue through the normal HTTP-200 protobuf path.
             if account.get('needs_nickname'):
+                _mark_pending_registration(account['uid'])
                 self._reply(b'', code=404)
-                log('HTTP MajorLogin new guest uid=%d returned 404 for name creation' % account['uid'])
+                log('HTTP MajorLogin new guest uid=%d returned NewUser 404; registration window opened' % account['uid'])
                 return
             body = lookup_http_response(self.command, path)
             if body is None:

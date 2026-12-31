@@ -1,0 +1,95 @@
+name: Inspect 1.39 Garena MSDK guest credential storage
+
+on:
+  push:
+    branches: [feature/legendary-139-aux-tcp]
+    paths:
+      - ".github/workflows/inspect-139-msdk-storage.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Download exact 1.39 APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh release download Anniversary --pattern "base_kill2.apk" --dir "$RUNNER_TEMP"
+          ls -lh "$RUNNER_TEMP/base_kill2.apk"
+      - name: Download JADX
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          URL=$(gh api repos/skylot/jadx/releases/latest --jq '.assets[] | select(.name | endswith(".zip")) | .browser_download_url' | head -1)
+          test -n "$URL"
+          curl -fsSL "$URL" -o "$RUNNER_TEMP/jadx.zip"
+          mkdir "$RUNNER_TEMP/jadx"
+          unzip -q "$RUNNER_TEMP/jadx.zip" -d "$RUNNER_TEMP/jadx"
+          find "$RUNNER_TEMP/jadx" -type f -path '*/bin/jadx' -print -quit
+      - name: Decompile Android SDK and manifest
+        run: |
+          set -euo pipefail
+          JADX=$(find "$RUNNER_TEMP/jadx" -type f -path '*/bin/jadx' -print -quit)
+          chmod +x "$JADX"
+          "$JADX" --no-res --show-bad-code -d "$RUNNER_TEMP/decompiled" "$RUNNER_TEMP/base_kill2.apk" > "$RUNNER_TEMP/jadx.log" 2>&1
+          test -d "$RUNNER_TEMP/decompiled/sources"
+      - name: Extract credential-storage evidence
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          root = Path("'"$RUNNER_TEMP"'/decompiled")
+          out = Path("msdk-storage-report.txt")
+          needles = re.compile(r"GuestAccessToken|GuestOpenID|guest_access_token|guestAccessToken|access_token|AccessToken|SharedPreferences|getSharedPreferences|putString|getString", re.I)
+          focus = re.compile(r"GuestAccessToken|GuestOpenID|guest_access_token|guestAccessToken", re.I)
+          lines = ["1.39 Garena MSDK credential-storage static inspection", ""]
+          manifest = root / "resources" / "AndroidManifest.xml"
+          if manifest.exists():
+              text = manifest.read_text(errors="replace")
+              lines += ["[AndroidManifest.xml]", "package: " + (re.search(r'package="([^"]+)"', text).group(1) if re.search(r'package="([^"]+)"', text) else "not parsed")]
+              for key in ("allowBackup", "fullBackupContent", "dataExtractionRules", "backupAgent"):
+                  m = re.search(r'android:' + key + r'="([^"]+)"', text)
+                  lines.append(f"{key}: {m.group(1) if m else 'not explicitly declared (platform default applies)'}")
+              lines.append("")
+          files = list((root / "sources").rglob("*.java"))
+          selected = []
+          for path in files:
+              try: data = path.read_text(errors="replace").splitlines()
+              except Exception: continue
+              if any(focus.search(line) for line in data):
+                  selected.append((path, data, "credential-property"))
+              elif any("getSharedPreferences" in line or "SharedPreferences" in line for line in data) and any(re.search(r"guest|token|access", line, re.I) for line in data):
+                  selected.append((path, data, "preference-and-credential"))
+          lines.append(f"Java source files scanned: {len(files)}")
+          lines.append(f"Relevant source files: {len(selected)}")
+          for path, data, label in selected[:100]:
+              lines += ["", f"[{label}] {path.relative_to(root / 'sources')}"]
+              hits = [i for i, line in enumerate(data) if needles.search(line)]
+              keep = set()
+              for i in hits:
+                  keep.update(range(max(0, i-5), min(len(data), i+8)))
+              for i in sorted(keep):
+                  lines.append(f"{i+1}: {data[i][:500]}")
+          out.write_text("\n".join(lines) + "\n", encoding="utf-8")
+          print("\n".join(lines[:500]))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 139-msdk-storage-report
+          path: msdk-storage-report.txt
+          if-no-files-found: error
+          retention-days: 30

@@ -414,6 +414,56 @@ class AuxiliaryTcpTests(unittest.TestCase):
             finally:
                 self.srv.ACCOUNT_STORE = old_store
 
+    def test_major_login_prepared_uid_accepts_stale_sdk_registration_once(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            old_store = self.srv.ACCOUNT_STORE
+            store = self.srv.GuestAccountStore(Path(tmp) / "privateparty-profile.json")
+            self.srv.ACCOUNT_STORE = store
+            try:
+                login = self._invoke_http(
+                    "/MajorLogin", method="POST", body=bytes(762),
+                    headers={"Content-Type": "application/octet-stream"})
+                self.assertEqual(login.status, 404)
+                account = store.snapshot()["account"]
+                self.assertEqual(self.srv._PENDING_REGISTRATION["uid"], account["uid"])
+
+                def string_field(number, value):
+                    raw = value.encode("utf-8")
+                    return (self.srv._encode_varint((number << 3) | 2)
+                            + self.srv._encode_varint(len(raw)) + raw)
+
+                def varint_field(number, value):
+                    return self.srv._encode_varint(number << 3) + self.srv._encode_varint(value)
+
+                # PlatformRegisterReq has no UID field. Authorize this one request
+                # only through the server-owned UID prepared by the preceding 404.
+                stale_request = b"".join((
+                    string_field(1, "FreshInstallGuest"),
+                    string_field(2, "stale-sdk-access-token"),
+                    string_field(3, "stale-sdk-open-id"),
+                    string_field(4, "BR"),
+                    varint_field(5, 7), varint_field(6, 4),
+                    varint_field(7, 0), varint_field(8, 0),
+                ))
+                registered = self._invoke_http(
+                    "/MajorRegister", method="POST", body=stale_request,
+                    headers={"Content-Type": "application/octet-stream"})
+                self.assertEqual(registered.status, 200)
+                self.assertEqual(registered.wfile.getvalue(), b"\x08\x01")
+                self.assertEqual(store.snapshot()["nickname"], "FreshInstallGuest")
+                self.assertIsNone(self.srv._PENDING_REGISTRATION["uid"])
+
+                rejected = self._invoke_http(
+                    "/MajorRegister", method="POST", body=stale_request,
+                    headers={"Content-Type": "application/octet-stream"})
+                self.assertEqual(rejected.status, 200)
+                fields = self.srv.parse_proto_fields(rejected.wfile.getvalue())
+                self.assertEqual(next(v for f, w, v in fields if f == 1 and w == 0), 0)
+                self.assertEqual(store.snapshot()["nickname"], "FreshInstallGuest")
+            finally:
+                self.srv.ACCOUNT_STORE = old_store
+                self.srv._clear_pending_registration()
+
     def test_guest_account_store_rejects_multiple_paths(self):
         with tempfile.TemporaryDirectory() as tmp:
             primary = Path(tmp) / "private" / "privateparty-profile.json"
