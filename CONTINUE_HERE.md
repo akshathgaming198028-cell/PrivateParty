@@ -1217,3 +1217,16 @@ Analysis target commits:
 - 9440d6a9 — add weapon caller/callback, request accessors and ProtoMember generator addresses.
 
 No APK build, device spoof, whitelist edit, or PlayerPrefs mutation. The existing Run #39 device result remains install/server-startup only; no PvE gameplay pass.
+
+
+## 2026-12-31 — Zombie PvE weapon-selection clarification
+
+Slice 1 weapon selection is **only the main weapon**. Three total slots: main weapon (MP5 default, other owned weapons selectable), fixed bat melee, fixed USP sidearm. Special tab and Character tab can change the main weapon. First round spawn is in the graveyard on the special PvE map. Do not implement bat/USP as selectable requests or create four weapon slots.
+
+Evidence correction after inspecting run #44 artifact 18253196056:
+- DTO fields/types confirmed: `primary_weapon_id: UInt32`, `group_id: UInt64`.
+- Numeric ProtoMember tags **not decoded**: generated `types.cs` strips attribute constructor args; metadata only lists generator addresses 0x0041B3E8 and 0x0041B3FC. Need generator body disassembly.
+- Callback metadata signature is `(HttpErrorCode, Object res)`; concrete response type and success handling are unresolved. Do not assume generic success or empty body.
+- Account model exposes `CSGetBackpackRes.selected_items/items`, `SelectedItems.pve_primary_weapon_skin`, `CSSharedAvatarData.pvePrimaryWeapon`, and PVE model accessors `PrimaryWeapon`, `AvatarDefaultWeapon`, `CurrentAvatarDefaultWeapon`, `AllPVEWeapons`, `WeaponIsUnlock`. Account-backed weapon selection is a strong inference; exact MP5 ID, field-to-request flow, and group_id semantics are not yet proven.
+
+Continue analysis only: disassemble request caller, callback and both ProtoMember generators; trace Special/Character tab callsites and saved account data flow. No build.
