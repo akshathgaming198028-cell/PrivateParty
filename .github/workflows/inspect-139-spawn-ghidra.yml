@@ -8,6 +8,7 @@ on:
       - ".github/workflows/inspect-139-spawn-ghidra.yml"
       - "docs/ghidra/139_spawn_targets.txt"
       - "docs/ghidra/run_map.py"
+      - "docs/ghidra/run_map_narrow.py"
   workflow_dispatch:
 
 permissions:
