@@ -1505,3 +1505,15 @@ Make Zombie PvE playable first (Slice 1: Revolta Mortal / Normal). FPS toggle/gr
 - **UNRESOLVED:** callback response DTO/fields/success branch; do not guess a reply. `WeaponIsUnlock` exact account field is also unresolved. User reports backpack `local_items=0`, `clothes=4`, Adam only, and Eve must be unlocked before MP5 is accepted; these observations do not identify the exact unlock field.
 - Full evidence ledger and next analysis tasks: `PVE_WEAPON_SELECTION_INVESTIGATION.md` (commit `5ffd8940273e83490cdd10a9c45205eaf6677ba9`).
 - No APK build was started by this investigation. Continue analysis only; Zombie PvE Slice 1 remains ahead of FPS settings.
+
+## 2026-12-31 — Backpack reply provenance and unlock trace queued
+
+**Repository capture audit:** `docs/server/replies.json` contains one GetBackpack response entry: `POST /GetBackpack`, with declared body length **43,251 bytes**. There is no `GET /GetBackpack` entry in that file. This is important because the user described a captured GET reply while the checked-in 43,251-byte fixture is labelled POST; do not silently treat them as the same transaction or method. The local server's `POST /GetBackpack` response observation (`local_items=0`) is separate from the captured fixture and does not establish what the client-side unlock check consumes.
+
+The 43,251-byte fixture was decoded structurally: top-level fields 1 and 2 are present, followed by **1,773 repeated field-3 nested records**. The nested record's numeric ProtoMember tags have not yet been fully verified, so no item ID is being labelled Eve and no ownership flag is being guessed from provisional field numbers.
+
+**Exact 1.39 method metadata:** `UIModelPVE.WeaponIsUnlock(UInt32)` is at RVA `0x01565480–0x01565614`. Related methods and the data path were added to the focused Ghidra target set, including `UIModelPVE.PrimaryWeapon` (`0x01564908`), `AvatarDefaultWeapon` (`0x01564D4C`), `CurrentAvatarDefaultWeapon` (`0x01564EDC`), `AllPVEWeapons` (`0x01564FE8`), `AvatarAssociatedWithDefaultWeapon` (`0x01565614`), `CSSharedAvatarDataManager.FindAvatarDataByPVEWeapon` (`0x01E44248`), `UIModelInventory.RequestBackpack` (`0x01105D8C`), `UIModelInventory.UpdateBackPackInfo(CSGetBackpackRes, Boolean)` (`0x011087E4`), and avatar-backpack dictionary processing.
+
+**Analysis-only workflow:** Run **#60**, ID `52896762622`, was triggered by target-list commit `20e0069cd284c2c5a5a189bafd9a4119774ef20e`. At this checkpoint the workflow has successfully installed Ghidra/PyGhidra, built Il2CppInspector, and downloaded the exact 1.39 native library + metadata; metadata generation is still in progress. It is not an APK build. Await its decompilation output before answering whether `WeaponIsUnlock` reads `CSGetBackpackRes.items`, `selected_items`, or a different avatar ownership structure.
+
+**Current answer status:** Which HTTP method the client actually uses for the unlock source, Eve's exact item ID, and the owned marker are still **UNRESOLVED**. The 43,251-byte checked-in fixture is a POST response, not a GET response. No build started.
