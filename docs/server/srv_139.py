@@ -1420,6 +1420,15 @@ class H(http.server.BaseHTTPRequestHandler):
         ))
         request_body = self.rfile.read(length) if length else b''
 
+        # One-shot protocol probe: preserve the existing empty HTTP 200 reply.
+        # This route is called from the pre-match Zombie PvE weapon menu.
+        if self.command.upper() == 'POST' and path == '/ChoosePVEPrimaryWeapon':
+            log('HTTP BODY %s length=%d hex=%s' % (
+                path, len(request_body), request_body.hex()
+            ))
+            self._reply(b'')
+            return
+
         # Local OAuth guest identity: no captured credentials are replayed.
         if path == '/oauth/guest/token/grant' and self.command.upper() == 'POST':
             try:
