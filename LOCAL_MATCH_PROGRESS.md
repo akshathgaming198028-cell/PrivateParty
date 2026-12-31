@@ -1763,3 +1763,20 @@ Full assembly findings: `docs/research/139-spawn-static-findings-run191.md` (com
 The first Ghidra workflow update added `run_map_narrow.py` to the trigger paths but accidentally left the command invoking `run_map.py`. Therefore Ghidra run #2 (ID `52914763487`) repeated the old 44 context warnings; it did **not** validate the preclear fix. The workflow command is now corrected in commit `c6882a8fa979e70bfc4344150cc236c611a55185`. Ghidra run #3 (ID `52915343825`) was already in progress on the old command; **run #4** (ID `52915400279`) is the first actual `run_map_narrow.py` execution. It includes the expanded target manifest and corrected CameraControllerManager getter address.
 
 Capstone run #192 (ID `52915273460`) and #193 (ID `52915285463`) are in progress; #193 includes the direct helper-address fix and expanded join/session targets. No J7 dump, Pad 6 test, candidate/APK build, or weapon work.
+
+
+## 2026-12-31 — RUDP 100 vs 101 registration distinction (run #193)
+
+**Critical correction:** `UekDT_u_u0080qUe_u0081m` is the command-100 JoinMatch handler candidate, not command-101 PlayerJoin. The 1.39 enum contains `RUDP_JOIN_MATCH=100` and `RUDP_PLAYER_JOIN=101`.
+
+- `UekDT_u_oZhEIs_` at `0x00AD886C` contains repeated generic `NetworkClient_1_RegisterHandler` registrations through native body `0x01BACCA8`. The command IDs are loaded into `r1` immediately before those calls.
+- Confirmed registration sites include command 100 at `0x00AD8CA0`, command 149 at `0x00AD8D0C`, and command 101 at `0x00AD8D78`.
+- Metadata maps generic registration instantiation #5 to DTO `i_u0080u0080tuP`, #6 to `xSu007FX_Sq`, and #7 to `EfBQTtW`. The sequence strongly indicates command 100 → `i_u...` / `UekDT_u_u0080qUe_u0081m`, command 149 → `xSu...` / `UekDT_u_F_jaWu0080K`, and command 101 → `EfBQTtW` / `UekDT_u_Oku0081dGRK`.
+- Command 101's registration site and ID are confirmed. The exact delegate method pointer for the 101 site still needs direct static resolution, so the `EfBQTtW` / `UekDT_u_Oku0081dGRK` pairing remains a strong inference, not yet a final confirmation.
+- `EfBQTtW` has nested `FHztu0082I*` at `+0x08) and a uint at `+0x0C). `FHztu0082I` carries a ulong, uint and bool. This is the current command-101 payload candidate.
+
+Full evidence: `docs/research/139-rudp-join-handler-registration.md` (commit `edaf11e366464cb1a30f21fa524e54b172ddc111`).
+
+Next target extraction now includes `UekDT_u_Oku0081dGRK`, the PVE session/scene lifecycle, ArenaPlayerManager player creation, PlayerNetwork constructor/profile getter, Player.CreatePlayer, GameFacade local-player/camera getters, and MatchGameClient receive/update callbacks. Capstone run #194 and Ghidra run #5 are in progress.
+
+No J7 dump, no Pad 6 test, no candidate/APK build. Weapon ownership remains paused.
