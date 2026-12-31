@@ -42,3 +42,29 @@ Build policy: no APK build or runtime implementation in this investigation.
 ## Current conclusion
 
 The immediate defect is confirmed: the local server does not answer the client's `POST /ChoosePVEPrimaryWeapon` call. The correct fix is blocked on the exact 1.39 request/response contract and the success callback's next transition. This checkpoint records the observed failure without fabricating a reply or claiming a gameplay pass.
+
+
+## 2026-12-31 — 1.39 request DTO recovered from run #44 metadata
+
+New evidence source: successful analysis run #44 (ID `52778899594`), artifact `139-feature-method-decompilation` (ID `18253196056`, SHA-256 `2e8231c3ef404573e1ad9ff439d86d332bdebae57a108692f7e05631a5d54112`), generated from exact 1.39 metadata/disassembly.
+
+**CONFIRMED request DTO identity and fields**
+- TypeDefIndex 5233: `CSChoosePVEPrimaryWeaponReq`, marked `ProtoContract`.
+- `primary_weapon_id`: UInt32; backing field offset `0x08`; getter RVA `0x02575A30`; setter RVA `0x02575A38`; ProtoMember custom-attribute generator at `0x0041B3E8`.
+- `group_id`: UInt64; backing field offset `0x10`; getter RVA `0x02575A40`; setter RVA `0x02575A48`; ProtoMember custom-attribute generator at `0x0041B3FC`.
+- Caller: `UIModelPVE.ChoosePVEPrimaryWeapon(UInt32 weapon, UInt64 groupid, Boolean showTips, UInt32 httpOption)`, RVA `0x01564AC0–0x01564D4C`.
+- Callback: `UIModelPVE+<ChoosePVEPrimaryWeapon>c__AnonStorey0.<>m__0(HttpErrorCode, Object)`, RVA `0x01565B5C–0x01565DB8`.
+- Metadata also contains the string literal `PVEPrimaryWeapon` at VA `0x02E14C88`.
+
+**Still unresolved**
+- The numeric ProtoMember tags have not yet been decoded from the two custom-attribute generator bodies. Their generator addresses are now included in the analysis target script.
+- The callback's response object has not yet been identified as a concrete response DTO; its success/error behavior and required response fields remain unresolved.
+- The next outbound request/state transition after an accepted response remains unresolved.
+- The request DTO proves the two semantic fields, but does not yet prove exact serialized bytes, HTTP headers, or whether additional transport metadata is added outside the DTO.
+
+Analysis target updates:
+- `657809e5cd8a64e1b57b17b75603c142d8e3a70e` adds the whitelist string-distance method to the focused disassembly target set.
+- `9440d6a94e8f2c23057893793bc2365d4e1fff2c` adds the PvE weapon caller/callback, request accessors, and ProtoMember generator addresses.
+- No new workflow run or APK build is claimed by those target-list commits.
+
+The earlier route observation remains unchanged: the user's run #39 log showed two `POST /ChoosePVEPrimaryWeapon` calls and the local server returned UNKNOWN/empty replies. No gameplay test has occurred.
