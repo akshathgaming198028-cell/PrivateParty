@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import base64
 import collections
+import hashlib
 import json
 import socket
 import struct
@@ -295,6 +296,7 @@ def extract_direct_pve(pcap_data: bytes):
     module = "\n".join([
         '"""Generated from the private 1.39 direct-start Zombie PvE capture."""',
         "DIRECT_WELCOME_HEX = %r" % welcome.hex(),
+        "DIRECT_JOIN_REQUEST_HEX = %r" % request[5].hex(),
         "DIRECT_STREAM_B64 = %r" % encode_stream(stream),
         "DIRECT_STREAM_COUNT = %d" % len(stream),
         "DIRECT_STREAM_DURATION_MS = %d" % max(x[0] for x in stream),
@@ -304,6 +306,8 @@ def extract_direct_pve(pcap_data: bytes):
         "direct_packets": len(stream),
         "direct_duration_ms": max(x[0] for x in stream),
         "direct_welcome_crc": welcome[1],
+        "join_request_bytes": len(request[5]),
+        "join_request_sha256": hashlib.sha256(request[5]).hexdigest(),
         "module_bytes": len(module.encode()),
         "commands": sorted(commands),
         "command_counts": dict(sorted(collections.Counter(
