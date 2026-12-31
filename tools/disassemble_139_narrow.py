@@ -144,8 +144,9 @@ def main(lib_path, metadata_path, output_path, xor_key=0x4B):
     for name, item in sorted(selected.items(), key=lambda kv: (kv[1][0], kv[0])):
         addr, _, signature, thumb = item
         target_addrs[addr] = name
-        idx = starts.index(addr)
-        end = starts[idx + 1] if idx + 1 < len(starts) else min(text_end, addr + MAX_BODY)
+        import bisect
+        next_idx = bisect.bisect_right(starts, addr)
+        end = starts[next_idx] if next_idx < len(starts) else min(text_end, addr + MAX_BODY)
         end = min(end, addr + MAX_BODY, text_end)
         decoder = decoder_thumb if thumb else decoder_arm
         body = reachable(decoder, code, text_addr, addr, end)
