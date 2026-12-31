@@ -200,3 +200,32 @@ Updated the existing route regression test to assert the POST body is byte-for-b
 
 ## 2026-12-31 — Diagnostic GetBackpack candidate #183 completed
 Incremental candidate build workflow #183 (run ID `52903648227`, head SHA `76803faf390891e550df3fa151d1bac508430798`) completed **successfully**. All 13 candidate steps passed, including syntax/protocol regression tests, incremental patch, Chaquopy payload verification, APK signing, final DEX redirect verification, and artifact upload. Artifact: `legendary-barbosa-139-match-replay-candidate` (artifact ID `18304533289`, ZIP size 719,356,047 bytes). GitHub artifact SHA-256 digest: `6d2312ef1ab6cf88123b45f32e7edc996b43e9bd7f98a167563fc16b11e48b7e`. The diagnostic candidate is built; **Pad 6 runtime validation is still pending**. Install it, open Zombie PvE weapon selection, and tap MP5. Record whether MP5 is accepted without the Eve message. Do not treat build success as proof that the client uses this response or that Eve ownership is fixed.
+
+
+## 2026-12-31 — Pad 6 diagnostic result: captured backpack is insufficient
+
+**CONFIRMED — user-reported device result, candidate #183:** The diagnostic route logged the 43,251-byte captured-inventory route as active. User selected Eve in the character section, then tapped MP5 in Zombie PvE weapon selection. MP5 still displayed a purchase button with Eve's icon and opened the store, where Eve was listed for gold. Therefore the captured 43,251-byte backpack response does **not** satisfy the unlock condition in this tested flow. This is a negative result for the captured-backpack-only hypothesis; it does not yet identify the actual ownership field.
+
+**CONFIRMED — device-reported weapon IDs:**
+- MP5 while Adam selected: decimal `907100098` = `0x36113FC2`.
+- MP5 while Eve selected: `0x36113F74`.
+- Difference: `0x4E` (78).
+The observed ID changes with selected character. This confirms per-character variation in the emitted ID for these two tested selections, but does not establish a general arithmetic formula or prove that the ID is literally `base + avatar offset`.
+
+**CONFIRMED from exact 1.39 metadata (`types.cs` in artifact #44):**
+- `CSSharedAvatarData` (TypeDefIndex 3203) has `iID` and `pvePrimaryWeapon` (field offset `0x84`).
+- `UIModelPVE.AvatarDefaultWeapon(uint avatarId)` exists at RVA `0x01564D4C`; `CurrentAvatarDefaultWeapon()` at `0x01564EDC`; `WeaponIsUnlock(uint weaponID)` at `0x01565480`; `AvatarAssociatedWithDefaultWeapon(uint weaponID)` at `0x01565614`.
+- `CSSharedAvatarDataManager` has `m_dictIdToAvatarData`, `m_dictGenderToAvatarData`, and `m_DefaultPVEWeapons`; it exposes `AllPVEWeapons()` and `FindAvatarDataByPVEWeapon(uint weaponID)`.
+- `UIModelAvatar` has `m_DictBackpackAvatar` (dictionary by gender to `List<CSSharedAvatarData>`), `m_Avatars` (dictionary by avatar ID to `AvatarData`), and methods `GetBackpackAvatarDict()` / `AfterGetBackPack(...)`.
+- `CSGetBackpackRes` has `wallet`, `selected_items`, and `items`; `SelectedItems` includes `avatar_id` and `pve_primary_weapon_skin`. These fields are distinct from the shared-avatar static data's `pvePrimaryWeapon`.
+
+**INFERRED, not confirmed:** `CSSharedAvatarData.pvePrimaryWeapon` plus `AvatarDefaultWeapon(avatarId)` / `AvatarAssociatedWithDefaultWeapon(weaponID)` strongly suggest a per-avatar default-weapon mapping, likely explaining why the MP5 request ID differs when Adam vs Eve is selected. The exact method body is not in artifact #44, so the formula and direction of mapping are not proven.
+
+**UNRESOLVED — requested ownership/purchase trace:**
+1. We cannot yet state which field marks Eve as owned or prove that `WeaponIsUnlock` reads `m_DictBackpackAvatar`, a character/profile list, `CSGetBackpackRes.items`, or another field. `m_DictBackpackAvatar` is a plausible avatar-list candidate, not a proven ownership gate.
+2. The two observed MP5 IDs prove the selected-character-dependent ID changes for those test cases, not a general base-plus-offset formula. Exact callsite and body of `AvatarDefaultWeapon` / `WeaponIsUnlock` are still needed.
+3. `WeaponIsUnlock` is a bool method and likely participates in the UI unlock decision, but the current evidence does not prove that the purchase button is directly selected by its false return, nor what the method reads.
+
+**Analysis artifact limitation:** Run #44 artifact `139-feature-method-decompilation` was downloaded and inspected. It contains `types.cs`, `metadata.json`, `139-feature-methods.txt`, and a disassembly report, but the report does not contain the machine-code bodies for `WeaponIsUnlock`, `AvatarDefaultWeapon`, `AvatarAssociatedWithDefaultWeapon`, the relevant avatar-list builders, or the purchase-button UI caller. Run #60 failed during Il2CppInspector metadata generation and produced no artifact. Do not present metadata signatures/field declarations as method-body proof.
+
+**Next step — analysis only, no APK build:** extend the exact 1.39 disassembly target set and emit method bodies for `UIModelPVE.WeaponIsUnlock`, `AvatarDefaultWeapon`, `CurrentAvatarDefaultWeapon`, `AvatarAssociatedWithDefaultWeapon`, `CSSharedAvatarDataManager.FindAvatarDataByPVEWeapon`, `UIModelAvatar.GetBackpackAvatarDict`, `AfterGetBackPack`, `UpdateAvatarList`, `UpdateAvatar`, `UIModelInventory.UpdateBackPackInfo(CSGetBackpackRes, bool)`, plus the UI method that renders the PvE weapon purchase/owned state. Trace callers and field reads/writes. Only then label the ownership structure and purchase-button branch confirmed. No build authorized or started.
