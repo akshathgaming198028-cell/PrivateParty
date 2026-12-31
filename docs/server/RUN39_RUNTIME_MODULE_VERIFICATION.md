@@ -53,8 +53,8 @@ Release asset:
 - APK SHA-256 (GitHub release asset digest): `90a8d4fd0e45054c9cc01dfc7dd996cb100ff0c5f899a29d329cacbbc51b776b`
 - Signature verification passed in CI.
 
-## Decision
+## Decision — cleared for installation (2026-12-31)
 
-Do NOT install run #39 yet. Checks 1 and 3 pass. Check 2 is only partially satisfied: all eight required filenames are confirmed embedded, but per-file sizes were not emitted and could not be independently calculated because the artifact download failed. No replacement candidate was created, in accordance with the instruction not to produce another candidate if a check is incomplete.
+The user explicitly accepted the individual file-size gap as non-blocking. The decisive evidence is the successful import test against modules extracted from the APK's embedded app.imy. Run #39 is **approved for installation**. No replacement candidate or new APK build is required.
 
-Next action: obtain/read the run #39 APK artifact through a successful artifact download path or arrange a non-candidate inspection of the existing release asset; calculate each required app.imy file's exact size and update this record. Do not rebuild or replace run #39 merely to add size reporting.
+Checks 1 and 3 pass; check 2 confirms all eight required filenames are embedded. Per-file byte sizes remain unreported, but this is an accepted non-blocking evidence gap. The signed release asset and SHA-256 above identify the approved candidate.
