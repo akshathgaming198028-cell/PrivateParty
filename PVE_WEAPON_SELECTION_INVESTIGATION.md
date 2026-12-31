@@ -171,3 +171,19 @@ The 43,251-byte fixture was decoded structurally: top-level fields 1 and 2 are p
 **Analysis-only workflow:** Run **#60**, ID `52896762622`, was triggered by target-list commit `20e0069cd284c2c5a5a189bafd9a4119774ef20e`. At this checkpoint the workflow has successfully installed Ghidra/PyGhidra, built Il2CppInspector, and downloaded the exact 1.39 native library + metadata; metadata generation is still in progress. It is not an APK build. Await its decompilation output before answering whether `WeaponIsUnlock` reads `CSGetBackpackRes.items`, `selected_items`, or a different avatar ownership structure.
 
 **Current answer status:** Which HTTP method the client actually uses for the unlock source, Eve's exact item ID, and the owned marker are still **UNRESOLVED**. The 43,251-byte checked-in fixture is a POST response, not a GET response. No build started.
+
+
+## 2026-12-31 — Run #60 attempt 2 result (still unresolved)
+
+Run #60 (ID `52896762622`, attempt 2; job `163778027114`) is **completed/failed**, not successful. Ghidra/PyGhidra setup, Il2CppInspector build, and exact 1.39 binary + metadata download all completed. The job was cancelled during the **Il2CppInspector metadata-generation** step after the runner received a shutdown signal; the disassembly step and artifact upload were skipped. There are **no artifacts** for this run. This is an infrastructure/runner interruption, not a decompilation result. Do not infer any method behavior from it.
+
+The workflow source was audited: it invokes `tools/disassemble_139_methods.py` only after Il2CppInspector has generated `build/metadata.json`, then invokes Ghidra using `docs/ghidra/139_feature_targets.txt`. The current disassembly script's explicit target list does not include the PVE `WeaponIsUnlock` chain; the Ghidra target file does include the PVE methods and protobuf accessor/generator RVAs. Therefore even a successful pass of the existing workflow would need its artifact checked to ensure the relevant method bodies and data-flow are actually present before making claims.
+
+A previous non-PVE artifact (`139-resource-manager-decompilation`, artifact `18261747395`) was inspected; it contains only resource-manager disassembly and cannot answer the unlock question.
+
+**Answers requested by Claude remain unconfirmed:**
+- Which GetBackpack response `WeaponIsUnlock` reads: **UNRESOLVED**. The 43,251-byte checked-in fixture is labelled `POST /GetBackpack`; there is no GET entry in `docs/server/replies.json`. This capture label alone does not prove the client's active call path.
+- Eve's inventory item ID and the owned marker: **UNRESOLVED**. No verified Eve record or verified ownership-field semantics have been extracted.
+- Whether Eve must be added to starter inventory or ownership is checked elsewhere: **UNRESOLVED**. The local `local_items=0, clothes=4` observation is not enough to establish the client-side gate.
+
+Next: replace/extend the analysis workflow so metadata generation can finish and the PVE method bodies plus required protobuf generators are emitted in the artifact; then trace the client call chain and decode the captured inventory against verified DTO tags. No APK build.
