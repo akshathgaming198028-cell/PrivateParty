@@ -1521,3 +1521,7 @@ The 43,251-byte fixture was decoded structurally: top-level fields 1 and 2 are p
 
 ## 2026-12-31 — Run #60 retry status
 Run #60 attempt 2 completed as failed: metadata generation was cancelled by a runner shutdown signal; later disassembly and artifact upload steps were skipped. No method-body evidence was generated. Eve item ID, ownership field, and the response consumed by `WeaponIsUnlock` remain unresolved. Continue with a more reliable/split static-analysis workflow; no APK build.
+
+
+## 2026-12-31 — Captured backpack diagnostic probe
+POST `/GetBackpack` temporarily serves the captured 43,251-byte backpack response (the GET lookup falls back to the captured path entry) and logs `DIAGNOSTIC GetBackpack captured-inventory route ACTIVE`. Regression test updated to require byte-for-byte equality; workflow #571 passed. Candidate build #183 / ID `52903648227` passed protocol tests and remains in progress during the integrated Barbosa build download. No artifact/hash yet. Pad 6 test after artifact: Zombie PvE weapon selection → tap MP5 → note whether Eve message disappears. Diagnostic only; no other gameplay logic changed.
