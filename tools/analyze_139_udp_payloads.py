@@ -166,6 +166,22 @@ def notification_secret(schedule):
     raise ValueError("no MatchmakingSussNtf in mode TCP schedule")
 
 
+def captured_login_uids():
+    """Read only the captured login UIDs needed for equality checks; never emit them."""
+    replies_path = Path(__file__).resolve().parents[1] / "docs" / "server" / "replies.json"
+    replies = json.loads(replies_path.read_text(encoding="utf-8"))
+    result = {}
+    major = base64.b64decode(replies["POST /MajorLogin"]["b64"])
+    for number, wire, value in parse_fields(major):
+        if number == 1 and wire == 0:
+            result["captured_major_login_uid"] = int(value)
+            break
+    grant = json.loads(base64.b64decode(replies["POST /oauth/guest/token/grant"]["b64"]))
+    if isinstance(grant.get("uid"), int):
+        result["captured_guest_grant_uid"] = int(grant["uid"])
+    return result
+
+
 def find_proto_shape(data):
     for offset in range(min(9, len(data))):
         shape = safe_proto_shape(data[offset:])
@@ -174,7 +190,7 @@ def find_proto_shape(data):
     return None
 
 
-def analyze_phase(stream, key):
+def analyze_phase(stream, key, captured_uids=None):
     counts = {}
     samples = {}
     decode_errors = {}
@@ -198,6 +214,12 @@ def analyze_phase(stream, key):
                 "payload_sha256": hashlib.sha256(payload).hexdigest(),
                 "protobuf_shape": find_proto_shape(payload),
             }
+            if command in (100, 101) and captured_uids:
+                # Compare opaque 64-bit fields without ever writing identifier values.
+                sample["captured_login_uid_match_u64le"] = {
+                    label: struct.pack("<Q", uid) in payload
+                    for label, uid in captured_uids.items()
+                }
         except Exception as exc:
             decode_errors[command] = str(exc)
             sample = {
@@ -224,6 +246,7 @@ def main():
 
     modes = load_module(args.mode_streams, "mode_streams_data").MODE_STREAMS
     schedules = load_module(args.tcp_schedules, "mode_tcp_schedule_data").MODE_TCP_SCHEDULES
+    captured_uids = captured_login_uids()
     report = []
     for mode_name, row in modes.items():
         mode_value = row["game_mode"]
@@ -245,7 +268,7 @@ def main():
                 "direct_pve": decode_capture_stream(row["DIRECT_STREAM_B64"], row["DIRECT_STREAM_COUNT"]),
             }
         for phase_name, stream in phases.items():
-            result["phases"][phase_name] = analyze_phase(stream, key)
+            result["phases"][phase_name] = analyze_phase(stream, key, captured_uids)
         report.append(result)
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
