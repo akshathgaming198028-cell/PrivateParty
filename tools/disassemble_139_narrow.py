@@ -43,7 +43,7 @@ EXACT = {
     "GameFacade_CurrentLocalPlayer", "GameFacade_CurrentCameraControllerManager",
     "GameFacade_LoadMPBattleGame", "GameFacade_LoadMPWaitingGame",
     "yOHrnqZ_OnPreloadLoaded", "yOHrnqZ_NzFHsa_", "yOHrnqZ_Opu007FW_OC", "yOHrnqZ_OnSceneLoaded",
-    "yTXBUny_Oc_rVNO", "yTXBUny_u0082aSTHWo", "yTXBUny_qAdmgNQ",
+    "yTXBUny_Oc_rVNO", "yTXBUny_RPiKu0082qV", "yTXBUny_u0082aSTHWo", "yTXBUny_qAdmgNQ",
     "yTXBUny__Uu0080zkrO", "yTXBUny_PJJPuBJ", "yTXBUny__qKY_eJ",
     "yTXBUny_iRcbhbK", "yTXBUny_YsXuP_A", "yTXBUny_u007Fjo_lCT",
     "yTXBUny__Y_epkG", "yTXBUny_p_D__wz", "yTXBUny_r_zu007FmBi",
@@ -65,6 +65,7 @@ DIRECT = {
     "MatchGame_RegisterRepEntity_CollectionHelper_006C03CC": 0x006C03CC,
     "FollowCamera_TargetValidationHelper_023A6C18": 0x023A6C18,
     "FollowCamera_TargetFallbackHelper_017DB310": 0x017DB310,
+    "Helper_021F5128": 0x021F5128,
 }
 
 def walk(node, out):
