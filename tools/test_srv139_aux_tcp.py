@@ -815,23 +815,11 @@ class AuxiliaryTcpTests(unittest.TestCase):
 
                 backpack = make_handler("/GetBackpack")
                 self.srv.H._handle(backpack)
-                top = self.srv.parse_proto_fields(backpack.wfile.getvalue())
-                self.assertEqual([f for f, w, _ in top], [1, 2])
-                selected = next(v for f, w, v in top if f == 2 and w == 2)
-                selected_fields = self.srv.parse_proto_fields(selected)
-                self.assertEqual(
-                    next(v for f, w, v in selected_fields if f == 1 and w == 0),
-                    7,
-                )
-                backpack_clothes = next(
-                    v for f, w, v in selected_fields if f == 3 and w == 2
-                )
-                decoded_backpack_clothes = []
-                offset = 0
-                while offset < len(backpack_clothes):
-                    value, offset = self.srv._read_varint(backpack_clothes, offset)
-                    decoded_backpack_clothes.append(value)
-                self.assertEqual(decoded_backpack_clothes, [11, 22, 33, 44])
+                # Diagnostic POST must return byte-for-byte the same captured body as GET.
+                captured = self.srv.lookup_http_response("GET", "/GetBackpack")
+                self.assertIsNotNone(captured)
+                self.assertEqual(len(captured), 43251)
+                self.assertEqual(backpack.wfile.getvalue(), captured)
             finally:
                 self.srv.PROFILE_PATHS = old_paths
 
