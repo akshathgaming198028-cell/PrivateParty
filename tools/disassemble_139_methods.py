@@ -120,6 +120,10 @@ TARGETS = [
     "UIModelLogin__RequestLogin_m__1", "UIModelLogin__RequestLogin_m__2",
     "UIModelLogin_RequestServerStatus", "UIModelLogin__RequestServerStatus_m__0",
     "DevSpecWhitelistDataManager_OnInit", "DevSpecWhitelistData_ParseData", "DevSpecWhitelistData_GetStringCompDistance", "DevSpecWhitelistData_SetupSortPriority", "DevSpecWhitelistData_SetupSortPriorityForItems",
+    "UIModelPVE_ChoosePVEPrimaryWeapon", "UIModelPVE_ChoosePVEPrimaryWeapon_c_AnonStorey0___m__0",
+    "CSChoosePVEPrimaryWeaponReq__ctor", "CSChoosePVEPrimaryWeaponReq_get_primary_weapon_id",
+    "CSChoosePVEPrimaryWeaponReq_set_primary_weapon_id", "CSChoosePVEPrimaryWeaponReq_get_group_id",
+    "CSChoosePVEPrimaryWeaponReq_set_group_id",
     "String_IsNullOrEmpty", "String_Compare_1",
     "DevSpecWhitelistData_SetupSortPriorityForItems",
     "DevSpecWhitelistDataManager_get_MatchingDevSpecWhitelistData",
@@ -263,6 +267,9 @@ def main(lib_path, metadata_path, output_path, xor_key=0x4B):
         "ProtoMember_PlatformRegisterReq_source": 0x0040C6E4,
         "ProtoMember_PlatformRegisterRes_success": 0x0040C7B0,
         "ProtoMember_PlatformRegisterRes_reason": 0x0040C7C4,
+        # 1.39 Zombie PvE weapon-selection request ProtoMember generators.
+        "ProtoMember_CSChoosePVEPrimaryWeaponReq_primary_weapon_id": 0x0041B3E8,
+        "ProtoMember_CSChoosePVEPrimaryWeaponReq_group_id": 0x0041B3FC,
     })
 
     thumb = Cs(CS_ARCH_ARM, CS_MODE_THUMB | CS_MODE_LITTLE_ENDIAN)
