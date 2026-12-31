@@ -1653,3 +1653,14 @@ No J7 dump, no Pad 6 test, no candidate/APK build. Weapon ownership remains paus
 - Added research workflow `.github/workflows/inspect-139-msdk-storage.yml` to decompile the original 1.39 APK's DEX and inspect MSDK SharedPreferences/file access plus manifest backup attributes. Its report will establish whether the SDK credential store is app-private and whether Android Auto Backup can restore it after reinstall.
 - New server behavior has a regression test for a freshly prepared UID registering with stale access_token and stale OpenID, one-time authorization consumption, and rejection after the window is consumed. Existing non-prepared token/OpenID security checks remain in place.
 - Zombie PvE Step 1 timing is not modified; the +3000 ms match-found schedule remains untouched.
+
+
+## 2026-12-31 — Garena MSDK uninstall-persistent guest cache and registration fix
+
+- Exact external MSDK file confirmed from DEX: /storage/emulated/0/com.garena.msdk/guest100067.dat. It is outside package-scoped Android/data and survives uninstall. It contains the guest_account_info map, including MSDK guest UID/password/token keys. PersistentCache.load() reads this file and syncs values back into its private fallback cache after reinstall.
+- MSDK also uses private SharedPreferences file com.garena.msdk.token_cache.xml (key com.garena.msdk.token); manifest allowBackup=true means backup restore may also restore eligible private preferences. The external guest file is the confirmed uninstall-persistent copy.
+- Confirmed manifest application ID: 100067; exact external filename is guest100067.dat.
+- The 1.39 client treats MajorLogin HTTP 404 as PropID_LoginRetNewUser and proceeds directly to RequestPlatformRegister; it does not request a new OAuth grant.
+- Server fix: 10-minute process-local pending marker bound to the server-prepared UID. Registration bypasses stale SDK token/OpenID only while the current nickname-less account UID matches that marker; after successful save the marker is consumed. All non-prepared accounts retain strict token/OpenID validation. PlatformRegisterReq itself has no UID field.
+- Protocol test run #580 passed 48/48. Build #50 succeeded; signed APK SHA-256 20540b0936c79259e18b54c967db4248fb7f75fde505e14b44d26881bd1ac220, artifact Barbosa139-srv-50.
+- Detailed evidence and code references: docs/research/139-msdk-guest-storage.md. Android device retest remains pending. Zombie PvE +3000 ms timing untouched.
