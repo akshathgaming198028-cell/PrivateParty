@@ -115,6 +115,8 @@ UekDT_u_F_jaWu0080K UekDT_u_F_jaWu0080K 0x00AE7DCC 0x00AE82F8
 # MatchGame/PvE session lifecycle and player creation/camera caller candidates.
 uMXDrLu_OnSceneLoaded uMXDrLu_OnSceneLoaded 0x00AB0F88 0x00AB1294
 yTXBUny_Oc_rVNO yTXBUny_Oc_rVNO 0x00E655C4 0x00E655CC
+yTXBUny_xGVLcqT yTXBUny_xGVLcqT 0x00E56580 0x00E56AC8
+yTXBUny_u0082nl_A_f yTXBUny_u0082nl_A_f 0x00E68808 0x00E69518
 uMXDrLu_OnAwake uMXDrLu_OnAwake 0x00AF5F48 0x00AF6030
 uMXDrLu_OnPreloadLoaded uMXDrLu_OnPreloadLoaded 0x00AF6038 0x00AF610C
 yOHrnqZ_OnPreloadLoaded yOHrnqZ_OnPreloadLoaded 0x00E51B5C 0x00E51C9C
