@@ -55,7 +55,7 @@ Input library SHA-256: `2c940d89b4ae6ca5e8733a3adc258fc63ececae384fdc8551cfe2150
 - `CameraControllerManager_ChangeCamera` @ `0x017D0384`: body emitted (300 addresses), no context warning. It reads manager fields around `+0x50` and `+0x90), changes state through several calls, and writes manager fields around `+0x20`, `+0x24`, `+0x28`, and `+0x30`. It is a camera-switch path, but the target player assignment is not directly identified.
 - `CameraControllerManager_GetCameraController` and `CameraControllerManager_Awake`: bodies emitted; mode-context reset skipped.
 - `CameraControllerBase_LateUpdate` @ `0x017CFEDC`: body emitted (452 addresses), no context warning.
-- All **27** metadata-listed `FollowCamera_*` methods were included and emitted bodies. However, **20** of those 27 had mode-context reset skipped. `FollowCamera_zn_F_NQ` @ `0x011DE874` emitted a body but context reset was skipped; its pseudocode includes calls at `0x024ECAA4`, `0x01ACA538), `0x008EAE68), and a virtual call at vtable offset `0x214`. The decompiler output does not yet establish the target Player assignment.
+- All **27** metadata-listed `FollowCamera_*` methods were included and emitted bodies. However, **24** of those 27 had mode-context reset skipped. `FollowCamera_zn_F_NQ` @ `0x011DE874` emitted a body but context reset was skipped; its pseudocode includes calls at `0x024ECAA4`, `0x01ACA538), `0x008EAE68), and a virtual call at vtable offset `0x214`. The decompiler output does not yet establish the target Player assignment.
 
 ### Separate Unity HLAPI ownership candidates
 
