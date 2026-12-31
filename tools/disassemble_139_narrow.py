@@ -19,8 +19,16 @@ EXACT = {
     "Key_get_InitVectorKeys", "Key_get_Keys",
     "PlayerNetwork_w_EKynB", "PlayerNetwork_EGHhYfA",
     "PlayerNetwork_InitProperties", "PlayerNetwork_RSvOx_E",
-    "UekDT_u_u0080qUe_u0081m",
+    "UekDT_u_u0080qUe_u0081m", "UekDT_u__ctor", "UekDT_u_oZhEIs_", "UekDT_u__X_ro_m",
+    "uMXDrLu_l__fu0081_J", "uMXDrLu_OnConnected", "uMXDrLu_OnDisconnected",
+    "uMXDrLu_Mu0081__B_O", "uMXDrLu__rZ_ka_", "uMXDrLu_chtIQ__", "uMXDrLu_Kitxo__",
+    "uMXDrLu_OnUpdate", "uMXDrLu_OnFixedUpdate", "uMXDrLu_OnNetworkFixedUpdate",
+    "MatchGameClient__ctor", "NetworkClient_RegisterHandler",
+    "NetworkClient_RegisterHandlerSafe", "NetworkMessageDispatcher_RegisterHandler",
+    "NetworkMessageDispatcher_Invoke", "NetworkMessageDispatcher_GetCmdType",
+    "CameraControllerBase_set_TargetEntity", "CameraControllerBase_Z__jf_X",
     "MatchGame_RegisterRepEntity", "MatchGame_UnRegisterRepEntity",
+    "MatchGame_GetRepEntity", "MatchGame_OnSyncReplicationData", "MatchGame_OnSceneLoaded",
     "ReplicationEntity_OnReplicationBind", "ReplicationEntity_InvokeInitialCallback",
     "COWReplicationEntity_IsLocalEntity", "COWReplicationEntity_RegisterEntity",
     "Player_get_MyFollowCamera", "Player_IsLocalPlayer",
@@ -37,7 +45,14 @@ EXACT = {
     "NetworkBehaviour_get_isLocalPlayer", "NetworkBehaviour_get_hasAuthority",
 }
 PREFIXES = ("FollowCamera_",)
-MAX_BODY = 0x3000
+MAX_BODY = 0x8000
+DIRECT = {
+    "COWReplicationEntity_IsLocalEntity_Helper_015F7330": 0x015F7330,
+    "MatchGame_RegisterRepEntity_BindHelper_01AA21EC": 0x01AA21EC,
+    "MatchGame_RegisterRepEntity_CollectionHelper_006C03CC": 0x006C03CC,
+    "FollowCamera_TargetValidationHelper_023A6C18": 0x023A6C18,
+    "FollowCamera_TargetFallbackHelper_017DB310": 0x017DB310,
+}
 
 def walk(node, out):
     if isinstance(node, dict):
@@ -106,6 +121,9 @@ def main(lib_path, metadata_path, output_path, xor_key=0x4B):
     for name, entries in by_name.items():
         if name in EXACT or name.startswith(PREFIXES):
             selected[name] = entries[0]
+    for name, addr in DIRECT.items():
+        if text_addr <= addr < text_end:
+            selected[name] = (addr, name, "direct helper address; prototype unknown", 0)
     starts = sorted(set(m[0] for m in in_text))
     method_by_start = {}
     for m in in_text:
