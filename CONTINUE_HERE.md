@@ -1411,3 +1411,27 @@ Inspected the existing Studio key-inspection export (artifact #18262401160), res
 - **CONFIRMED:** workflow run #187 (run ID `52911882200`, job ID `163811044569`) successfully downloaded the exact native library and metadata, built Il2CppInspector, resolved metadata, extracted 158 selected type declarations and mapped 8 offsets against 179,697 methods. The runner then received a shutdown signal during the resolve/disassembly step; the job was cancelled before uploading a complete spawn-method artifact. This is not a static-analysis failure.
 
 **Decision: static route remains OPEN; do not move to J7 runtime dump or Pad 6 packet experiments yet.** No APK/candidate build and no device test. Next: complete the authorized static method-body review and validate disassembly quality before trusting pseudocode. Keep Step 1 and Step 2 together in one eventual candidate; weapon ownership remains paused. Full evidence and artifact hashes: `docs/research/139-static-recovery-check.md` (commit `5acd0057402cdb914340af667652b546c16a0730`).
+
+
+## 2026-12-31 — Narrowed static extraction rerun
+
+User explicitly confirmed authorization: their own installed 1.39 game copy, own devices, personal offline use; static native-code analysis is authorized. J7 memory dumping remains off-limits unless static analysis has been fully tried and failed, with any decision to move there reserved for the user.
+
+### Narrow extraction attempts
+
+- Added `tools/disassemble_139_narrow.py` to avoid the broad all-target scanner. It applies the reported 0x4B bytewise XOR transform to the ELF `.text` bytes in memory and disassembles only named spawn/ownership/camera methods.
+- **Run #188** (ID `52913857341`): downloaded exact Research binary + metadata and built Il2CppInspector successfully. Narrow disassembly failed because Capstone operand details were not enabled. No artifact uploaded.
+- **Run #189** (ID `52913933025`): same setup succeeded; failed immediately on a literal escaped-newline syntax error in the target list. No artifact uploaded.
+- Fixed both issues in `tools/disassemble_139_narrow.py` commit `3d44bebcb05e422fc311e0b23bc22c5fc8d678e5`; **run #190** is pending/in progress for the corrected Capstone route.
+
+### Source-level decompilation route
+
+To get actual decompiled bodies rather than assembly alone, added a dedicated Ghidra/PyGhidra workflow that skips Il2CppInspector entirely and consumes the already-resolved exact 1.39 metadata RVAs. It XOR-decodes a temporary working copy of `.text` (key 0x4B), then forces Ghidra to decompile only metadata-bounded method regions.
+
+- Target manifest: `docs/ghidra/139_spawn_targets.txt` (core `ResDecryption` + key getters, production custom-UDP dispatcher, PlayerNetwork DTO consumers, MatchGame registration, ReplicationEntity/COW ownership, Player local/camera getters, CameraControllerManager, all FollowCamera methods, and separate Unity HLAPI owner/authority candidates).
+- Workflow: `.github/workflows/inspect-139-spawn-ghidra.yml`.
+- **Ghidra run #1** (ID `52914251005`) started at 2026-12-31 06:14 UTC; currently running. This is the primary decompiled-body extraction. No result claimed yet.
+
+### Current status
+
+Static route remains active; no J7 dump, no Pad 6 packet test, no candidate/APK build, and no device test. The HLAPI ownership candidates are explicitly kept separate from the production custom-UDP route; do not assume they are used by mode 101. After the Ghidra artifact arrives, report each target body/read failure with evidence and confirmed-vs-inferred labels. Weapon ownership remains paused.
