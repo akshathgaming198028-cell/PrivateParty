@@ -1579,3 +1579,20 @@ No J7 dump, no Pad 6 test, no candidate/APK build. Weapon ownership remains paus
 2. Resolve the semantics/source of the two leading ulong fields and trace the remaining request fields from the session/profile object.
 3. Identify the subgame type/lifecycle represented by `Su007Fu007FvnjM` and verify whether its command-100 sender is used by mode 101.
 4. Continue command-101 delegate resolution and the local-player/camera path; do not infer that command 101 itself performs the local-player assignment.
+
+
+## 2026-12-31 follow-up — Capstone run #219: PlayerJoin DTO structure and camera trace leads
+
+- Run #219 completed successfully: workflow `52928084796`, artifact `18314777479`, artifact SHA-256 `c415364f3ce4f7dedf8ec77890dcae4528b614392316ba3a76d9ae4da2b10038`. Branch head at that run: `a11918f94b3907eb8cd331f92d52d269e8c1c7cd`.
+- **Confirmed DTO layout:** `i_u0080u0080tuP` (TypeDefIndex 4588) contains nested `x_ya_u0080F su0080tWqNE` at +0x08, a uint at +0x0C, and nested `NaLeUvx svu007FpCeb` at +0x10. The nested `x_ya_u0080F` (TypeDefIndex 4526) has a 64-bit `ulong erCfu007Fm_` at offset +0x08. Therefore the candidate 64-bit identity slot in the command-101 join DTO is `msg.su0080tWqNE.erCfu007Fm_`, at nested-object offset +0x08 (absolute from the outer DTO only after the nested reference is dereferenced; do not call it outer offset +0x10).
+- **Not yet confirmed as the command-101 handler's account ID:** the DTO's field layout and type are directly confirmed, but the inbound handler's dataflow into `EPPlayerInfo.userID` / Player creation has not yet been extracted. `EPPlayerInfo` has `ulong userID` at +0x08 and a constructor accepting `ulong uID` plus `i_u0080u0080tuP info`; this is a strong structural lead, not proof of the argument source.
+- **MajorLogin comparison remains open:** `MajorLoginRes.account_id` is a `ulong` (backing field +0x08; getter at `0x024CB90C`). SDK `OpenID` is a string property, distinct in type and representation. This supports the inference that the numeric join identity is an account ID rather than OpenID, but it does not yet prove the exact runtime equality to MajorLoginRes.account_id or to test UID `751221179`. The successful-login method `UIModelLogin_ProcessSuccessfulLogin` at `0x00F5AB64` and request builder `UIModelLogin_CreateLoginReqInfoData` at `0x00F55D64` are now scheduled for direct instruction tracing.
+- **Skydiving camera lead:** call-reference scan confirms `Player_StartSkyDiving` at `0x008EAA44` calls `Player_IsLocalPlayer` (`0x008D5020`), `GameFacade_CurrentCameraControllerManager` (`0x015F7ABC`), and `CameraControllerManager_ChangeCamera` (`0x017D0384`). The actual body and argument registers were not part of run #219, so the camera argument is not yet confirmed.
+- **yTXBUny_LzK__oY local-player question remains open:** at `0x00E57E88`, `str r5, [sl,#0x0C]` stores the candidate object. Earlier, at `0x00E57AF8`, `r5` is loaded from `[r1,#0x0C]` where `r1` was loaded from `[sl,#0x08]` (the incoming `yqE_RGM` message). This traces the source to message field +0x0C, but does not prove the object is the local Player. At `0x00E58410` and `0x00E586E8`, the stored value is passed in r3 to `CameraControllerManager_ChangeCamera`; the method also obtains `GameFacade_CurrentLocalPlayer()` at `0x00E57A50`, but continuous identity of these values is not yet established.
+- No build, patch, server change, J7 dump, or Pad 6 test.
+
+### Next static-only extraction (run #220 and follow-up)
+1. Disassemble `RobotClient_GameBase_OnMsgPlayerJoin` (`0x0240234C`) and trace `msg.su0080tWqNE.erCfu007Fm_` into the `EPPlayerInfo` constructor / local-player path.
+2. Disassemble `Player_StartSkyDiving` (`0x008EAA44`) and record the exact `ChangeCamera` argument source.
+3. Trace `UIModelLogin_ProcessSuccessfulLogin`, `UIModelLogin_CreateLoginReqInfoData`, and `MajorLoginRes_get_account_id` to distinguish the server account ID from SDK OpenID and test UID semantics.
+4. Resolve the runtime type and identity of the object loaded from `yqE_RGM + 0x0C` and stored at `[sl,#0x0C]`; compare it against `GameFacade_CurrentLocalPlayer()` only with explicit dataflow evidence.
