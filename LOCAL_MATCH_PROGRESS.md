@@ -1974,3 +1974,24 @@ Install and test the run #46 candidate on Xiaomi Pad 6, select Zombie PvE, and m
 - The `pGrcqix_BBYZPMl` scene callsite obtains its arguments through local scene/session objects and a QWi identity constructor; the current static trace does not yet prove that the first 64-bit argument equals the current MajorLogin account ID. Do not substitute UID `897059078` into a packet until the field and comparison semantics are proven.
 - Updated Step 2 decision: first resolve the command registration for `_gCn_UL`, trace the scene-local identity source and the local-owner comparison, and extract the direct-PvE PCAP's corresponding server packet bytes. Only then choose the smallest server change. Keep Zombie PvE Step 1's +3000 ms timing untouched.
 - No spawn patch, APK build, or device test has been made. Candidate run/artifact/SHA and successful runtime spawn-stage logs remain **pending**, not available yet.
+
+
+## 2026-12-31 — Zombie PvE spawn path narrowed to command 150
+
+### Confirmed command and client path
+- Run #221's registration metadata shows `NetworkClient_1_RegisterHandler_150` is the generic handler for DTO `_ChdTZA`. In the UekDT registration routine, command 150 is registered at `0x00ADAB1C`.
+- The actual handler is `UekDT_u__gCn_UL` at `0x00AD27C8` (DTO `_ChdTZA`, TypeDefIndex 4803). It calls `yTXBUny_u0082nl_A_f` at `0x00E68808` at callsite `0x00AD2A44`. This is the client method that constructs the Player, assigns local ownership when the identity matches, stores it in `yTXBUny.clPeVU_` (+0x10), and sets the FollowCamera controller's TargetEntity to that Player at `0x00E68E54`.
+- DTO layout: outer `_ChdTZA.su0080tWqNE` is `x_ya_u0080F*` at outer +0x24. Nested `x_ya_u0080F.erCfu007Fm_` is a 64-bit ID at nested +0x08; `QWiJtu0081D` is at nested +0x10. The handler reads the 64-bit ID as two words and the QWi value, then passes them to the local-player creation method.
+- The local-owner predicate `Player_IsLocalPlayer_1` at `0x008E6AAC` first compares the QWi identity against the match's local QWi value; if that does not match, it compares the supplied 64-bit ID against `GameFacade_GetLocalPlayerUserID()` at `0x015F5FD4` (the local 64-bit ID is read from the facade object at +0x20). This gives us the exact identity fallback needed for a dynamic local-player spawn.
+- Important correction: command 101 is not the spawn message. Its candidate registry method `yTXBUny_Oc_rVNO` at `0x00E655C4` is a two-instruction false-return stub. Command 150 is the player-join/spawn handler.
+
+### Captured-stream finding
+- Decrypted payload analysis run #29: Actions run ID `52980371808`; artifact `139-decrypted-udp-payload-structure`, artifact ID `18334959796`, ZIP SHA-256 `51323cd3e1e1515a556ad5642b8f8cf06da38796e0d99e58860e4414e3b87229`.
+- The direct Zombie PvE server stream contains 38,030 packets and **zero command-150 packets**. Its client join-request capture also contains zero command-150 packets. The Classic BR battle stream contains two command-150 packets, while Classic BR waiting and both Clash Squad phases contain none.
+- Therefore the current Zombie PvE replay cannot create the local player through its existing captured stream. The smallest likely server change is to inject one correctly serialized command-150 `_ChdTZA` PlayerJoin into the direct-PvE stream after the client MatchGame is ready, using the current local account UID in nested `x_ya_u0080F.erCfu007Fm_`. Preserve the captured stream and all Step 1 timing; do not alter command 101.
+- The command-150 serializer must be mapped before injection. A focused static workflow was queued as run #222 (ID `52980318542`) after adding `_ChdTZA` Serialize/UnSerialize and `My_x_u0081o` UnSerialize targets to the narrow disassembly. Its artifact is pending at this checkpoint.
+- The payload-analysis workflow was extended to include command-150 identity probes. It confirms command counts and reports redacted identity offsets only; no tokens or raw payloads are emitted.
+
+### Candidate/build status
+- No command-150 packet has been synthesized or injected yet. No Step 2 APK candidate has been built or device-tested. Candidate run number, artifact name, APK SHA-256, and successful spawn-stage logs are pending until the serializer layout and packet framing are confirmed.
+- Proposed runtime logs (emit only after the corresponding operation is actually reached): `spawn_stage=direct_pve_welcome`; `spawn_stage=captured_stream_started`; `spawn_stage=command150_injected`; `spawn_stage=command150_identity_local account_uid_match=<bool> qwi_match=<bool>`; `spawn_stage=player_created`; `spawn_stage=local_player_assigned`; `spawn_stage=follow_camera_target_assigned`.
