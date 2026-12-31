@@ -79,3 +79,40 @@ CD GameSettingData_HasHighFPSSetting 0x0126F268
 CE GameSettingData_GetHighFPSSetting 0x0126F328
 CF UISettingToggleGroup_OnValueChange 0x01CAA424
 CG UISettingToggleGroup_SetToggleValue 0x01CAAC30
+
+# 2026-12-31 Zombie PvE unlock/backpack provenance: determine whether WeaponIsUnlock
+# consumes CSGetBackpackRes.items, selected_items, or another avatar ownership source.
+DA UIModelPVE_PrimaryWeapon 0x01564908
+DB UIModelPVE_AvatarDefaultWeapon 0x01564D4C
+DC UIModelPVE_CurrentAvatarDefaultWeapon 0x01564EDC
+DD UIModelPVE_AllPVEWeapons 0x01564FE8
+DE UIModelPVE_WeaponIsUnlock 0x01565480
+DF UIModelPVE_AvatarAssociatedWithDefaultWeapon 0x01565614
+DG UIModelPVE_UpdateWeapon 0x015650BC
+DH CSSharedAvatarDataManager_OnInit 0x01E4373C
+DI CSSharedAvatarDataManager_AllPVEWeapons 0x01E43EC0
+DJ CSSharedAvatarDataManager_FindAvatarDataByPVEWeapon 0x01E44248
+DK UIModelInventory_RequestBackpack 0x01105D8C
+DL UIModelInventory_UpdateBackPackInfo_1 0x011087E4
+DM UIModelAvatar_GetBackpackAvatarDict 0x01181C98
+DN UIModelAvatar_AfterGetBackPack 0x01182D90
+DO CSGetBackpackRes_get_wallet 0x0259D7F4
+DP CSGetBackpackRes_get_selected_items 0x0259D804
+DQ CSGetBackpackRes_get_items 0x0259D814
+DR Item_get_id 0x024C9928
+DS Item_get_cnt 0x024C9938
+DT Item_get_item_status 0x024C9988
+DU Item_get_item_type 0x024C9998
+DV Item_get_item_sub_type 0x024C99A8
+DW ProtoMember_Item_id 0x004055A4
+DX ProtoMember_Item_cnt 0x004055B8
+DY ProtoMember_Item_expire_time 0x004055CC
+DZ ProtoMember_Item_left_use_times 0x004055E0
+EA ProtoMember_Item_history_owned_cnt 0x004055F4
+EB ProtoMember_Item_left_expire_time 0x00405608
+EC ProtoMember_Item_item_status 0x0040561C
+ED ProtoMember_Item_item_type 0x00405630
+EE ProtoMember_Item_item_sub_type 0x00405644
+EF ProtoMember_CSGetBackpackRes_wallet 0x0041B214
+EG ProtoMember_CSGetBackpackRes_selected_items 0x0041B228
+EH ProtoMember_CSGetBackpackRes_items 0x0041B23C
