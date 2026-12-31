@@ -1,0 +1,164 @@
+#!/usr/bin/env python3
+"""Narrow 1.39 ARM32 IL2CPP method extractor for authorized static analysis.
+
+The Research build's .text is bytewise XOR-protected with key 0x4B (as reported
+by Il2CppInspector). This script reverses that storage transform in memory only,
+then disassembles a deliberately narrow set of spawn/ownership/camera methods.
+It does not patch or write the binary.
+"""
+import json
+import sys
+from collections import defaultdict
+from capstone import Cs, CS_ARCH_ARM, CS_MODE_ARM, CS_MODE_THUMB, CS_MODE_LITTLE_ENDIAN
+from elftools.elf.elffile import ELFFile
+
+EXACT = {
+    "ResDecryption_Decryption",
+    "PlayerNetwork_w_EKynB", "PlayerNetwork_EGHhYfA",
+    "PlayerNetwork_InitProperties", "PlayerNetwork_RSvOx_E",
+    "UekDT_u_u0080qUe_u0081m",
+    "MatchGame_RegisterRepEntity", "MatchGame_UnRegisterRepEntity",
+    "ReplicationEntity_OnReplicationBind", "ReplicationEntity_InvokeInitialCallback",
+    "COWReplicationEntity_IsLocalEntity", "COWReplicationEntity_RegisterEntity",
+    "Player_get_MyFollowCamera", "Player_IsLocalPlayer",
+    "CameraControllerManager_ChangeCamera",
+    "CameraControllerManager_GetCameraController",
+    "CameraControllerBase_LateUpdate",
+    "NetworkIdentity_SetLocalPlayer", "NetworkIdentity_SetNotLocalPlayer",
+    "NetworkIdentity_get_isLocalPlayer", "NetworkIdentity_get_hasAuthority",
+    "NetworkIdentity_HandleClientAuthority", "NetworkIdentity_OnStartAuthority",
+    "NetworkIdentity_OnStopAuthority",
+    "ClientScene_CheckForOwner", "ClientScene_OnOwnerMessage",
+    "ClientScene_OnClientAuthority", "LocalClient_AddLocalPlayer",
+    "NetworkBehaviour_OnStartLocalPlayer", "NetworkBehaviour_OnStartAuthority",
+    "NetworkBehaviour_get_isLocalPlayer", "NetworkBehaviour_get_hasAuthority",
+}
+PREFIXES = ("FollowCamera_",)
+MAX_BODY = 0x3000
+
+def walk(node, out):
+    if isinstance(node, dict):
+        name, address, signature = node.get("name"), node.get("virtualAddress"), node.get("signature")
+        if isinstance(name, str) and isinstance(address, str) and isinstance(signature, str):
+            try:
+                out.append((int(address, 16) & ~1, name, signature, int(address, 16) & 1))
+            except ValueError:
+                pass
+        for value in node.values():
+            walk(value, out)
+    elif isinstance(node, list):
+        for value in node:
+            walk(value, out)
+
+def reachable(decoder, code, text_addr, start, end):
+    todo = [start]
+    seen_blocks = set()
+    insns = {}
+    while todo:
+        pc = todo.pop()
+        if pc in seen_blocks or not (start <= pc < end):
+            continue
+        seen_blocks.add(pc)
+        while pc + 4 <= end:
+            off = pc - text_addr
+            if off < 0 or off + 4 > len(code):
+                break
+            decoded = next(decoder.disasm(code[off:off+4], pc, count=1), None)
+            if decoded is None:
+                break
+            insns[decoded.address] = decoded
+            m = decoded.mnemonic.lower()
+            call = m in ("bl", "blx")
+            branch = m.startswith("b") and not call
+            if branch and decoded.operands and decoded.operands[0].type == 2:
+                dest = decoded.operands[0].imm & ~1
+                if start <= dest < end and dest not in seen_blocks:
+                    todo.append(dest)
+                if m == "b":
+                    break
+            if (m == "bx" and "lr" in decoded.op_str) or (m == "pop" and "pc" in decoded.op_str):
+                break
+            pc = decoded.address + decoded.size
+    return [insns[k] for k in sorted(insns)]
+
+def main(lib_path, metadata_path, output_path, xor_key=0x4B):
+    methods = []
+    with open(metadata_path, encoding="utf-8") as f:
+        walk(json.load(f), methods)
+    methods = sorted(set(methods), key=lambda x: (x[0], x[1]))
+    with open(lib_path, "rb") as f:
+        elf = ELFFile(f)
+        sec = elf.get_section_by_name(".text")
+        if sec is None:
+            raise RuntimeError("ELF .text section missing")
+        raw = sec.data()
+        text_addr = int(sec["sh_addr"])
+    code = bytes(b ^ xor_key for b in raw) if xor_key is not None else raw
+    text_end = text_addr + len(code)
+    in_text = [m for m in methods if text_addr <= m[0] < text_end]
+    by_name = defaultdict(list)
+    for m in in_text:
+        by_name[m[1]].append(m)
+    selected = {}
+    for name, entries in by_name.items():
+        if name in EXACT or name.startswith(PREFIXES):
+            selected[name] = entries[0]
+    starts = sorted(set(m[0] for m in in_text))
+    method_by_start = {}
+    for m in in_text:
+        method_by_start.setdefault(m[0], []).append(m)
+    decoder_arm = Cs(CS_ARCH_ARM, CS_MODE_ARM + CS_MODE_LITTLE_ENDIAN)
+    decoder_thumb = Cs(CS_ARCH_ARM, CS_MODE_THUMB + CS_MODE_LITTLE_ENDIAN)
+    lines = [
+        "1.39 NARROW SPAWN / OWNERSHIP / CAMERA DISASSEMBLY",
+        f"ELF .text VA=0x{text_addr:08X}, bytes={len(raw)}, XOR key=0x{xor_key:02X}",
+        f"Metadata method entries in .text={len(in_text)}; selected unique names={len(selected)}",
+        "NOTE: This is ARM/Thumb disassembly, not source-level decompilation.",
+        "Each body is bounded by the next metadata method start and a 0x3000-byte cap.",
+        ""
+    ]
+    target_addrs = {}
+    for name, item in sorted(selected.items(), key=lambda kv: (kv[1][0], kv[0])):
+        addr, _, signature, thumb = item
+        target_addrs[addr] = name
+        idx = starts.index(addr)
+        end = starts[idx + 1] if idx + 1 < len(starts) else min(text_end, addr + MAX_BODY)
+        end = min(end, addr + MAX_BODY, text_end)
+        decoder = decoder_thumb if thumb else decoder_arm
+        body = reachable(decoder, code, text_addr, addr, end)
+        lines.append(f"## {name} @ 0x{addr:08X} {'THUMB' if thumb else 'ARM'}")
+        lines.append(f"signature: {signature}")
+        lines.append(f"metadata-bounded range: 0x{addr:08X}..0x{end:08X}; decoded instructions={len(body)}")
+        lines.append(f"raw stored bytes (first 32): {raw[addr-text_addr:addr-text_addr+32].hex()}")
+        lines.append(f"de-XOR bytes (first 32): {code[addr-text_addr:addr-text_addr+32].hex()}")
+        if body:
+            for ins in body:
+                lines.append(f"0x{ins.address:08X}: {ins.mnemonic:8} {ins.op_str}")
+        else:
+            lines.append("[NO INSTRUCTIONS DECODED: inspect address mapping, mode, XOR key and function boundary]")
+        lines.append("")
+    # Direct BL/BLX references only to selected targets. This scan is narrow in
+    # output and records caller method identity where metadata boundaries allow.
+    lines.append("## Direct call references to selected methods")
+    target_names = {v: k for k, v in target_addrs.items()}
+    for ins in decoder_arm.disasm(code, text_addr):
+        if ins.mnemonic not in ("bl", "blx") or not ins.operands or ins.operands[0].type != 2:
+            continue
+        dest = ins.operands[0].imm & ~1
+        if dest not in target_names:
+            continue
+        import bisect
+        ix = bisect.bisect_right(starts, ins.address) - 1
+        caller_addr = starts[ix] if ix >= 0 else text_addr
+        caller_names = method_by_start.get(caller_addr, [])
+        caller = caller_names[0][1] if caller_names else "unknown"
+        lines.append(f"0x{ins.address:08X}: {caller} @ 0x{caller_addr:08X} -> {target_names[dest]} @ 0x{dest:08X}")
+    with open(output_path, "w", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
+    print(f"Wrote {output_path}: {len(selected)} selected methods, {len(in_text)} metadata method entries")
+
+if __name__ == "__main__":
+    if len(sys.argv) not in (4, 5):
+        raise SystemExit("usage: disassemble_139_narrow.py libil2cpp.so metadata.json output.txt [xor_key]")
+    key = int(sys.argv[4], 0) if len(sys.argv) == 5 else 0x4B
+    main(sys.argv[1], sys.argv[2], sys.argv[3], key)
