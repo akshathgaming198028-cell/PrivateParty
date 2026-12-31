@@ -163,6 +163,36 @@ def extract_mode_schedule(pcap_bytes, mode_value, tail_seconds):
             "frame_hex": frame.hex(),
         })
     notification_item = next(x for x in schedule if x["kind"] == "notification")
+    captured_notification_delay_ms = notification_item["delay_ms"]
+
+    # Zombie PvE's captured server holds MatchmakingSussNtf for ~73 seconds,
+    # while the client receives one ACK and eight identical cmd=8 queue-status
+    # replies during that wait. Preserve every captured frame and its order,
+    # compress only the pre-notification timeline to a 3-second match start,
+    # then preserve the original post-notification relative timing.
+    if mode_value == 101:
+        target_notification_ms = 3000
+        scale = target_notification_ms / captured_notification_delay_ms
+        previous_scaled = 0
+        for item in schedule:
+            original_delay = item["delay_ms"]
+            if original_delay <= captured_notification_delay_ms:
+                scaled_delay = round(original_delay * scale)
+                item["delay_ms"] = max(previous_scaled, scaled_delay)
+                previous_scaled = item["delay_ms"]
+            else:
+                item["delay_ms"] = (
+                    target_notification_ms
+                    + original_delay - captured_notification_delay_ms
+                )
+        notification_item = next(x for x in schedule if x["kind"] == "notification")
+        if notification_item["delay_ms"] != target_notification_ms:
+            raise AssertionError("Zombie PvE notification did not land at target delay")
+        if len(schedule) != len(selected):
+            raise AssertionError("Zombie PvE schedule lost captured frames")
+        if [x["kind"] for x in schedule] != [x[2] for x in selected]:
+            raise AssertionError("Zombie PvE schedule order changed")
+
     summary = {
         "mode_value": mode_value,
         "capture": CAPTURES[mode_value],
@@ -170,6 +200,11 @@ def extract_mode_schedule(pcap_bytes, mode_value, tail_seconds):
         "request_bytes": len(request_frame),
         "request_sha256": hashlib.sha256(request_frame).hexdigest(),
         "notification_delay_ms": notification_item["delay_ms"],
+        "captured_notification_delay_ms": captured_notification_delay_ms,
+        "timeline_compression": (
+            "pre-notification scaled to 3000ms; post-notification deltas preserved"
+            if mode_value == 101 else "none"
+        ),
         "notification_bytes": notification_item["frame_bytes"],
         "notification_metadata": notification["metadata"],
         "ack_frames": sum(x["kind"] == "ack" for x in schedule),
