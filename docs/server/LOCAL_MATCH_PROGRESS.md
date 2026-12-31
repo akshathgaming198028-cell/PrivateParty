@@ -2926,3 +2926,97 @@ No FPS overlay was added. No unrelated server, login, mode, or graphics logic wa
 - Follow-up correction: the Research PCAPdroid release download in the prep step now receives `GH_TOKEN: ${{ github.token }}`. The workflow path filter also includes the APK verifier and the two static mode-routing dependencies.
 - Artifact name expected from the workflow naming rule is `Barbosa139-srv-39`, but it does not exist yet and must not be represented as available until the run uploads it.
 - Do not install run #33 or any candidate until run #39 passes the `Verify` step and the output confirms the embedded file list plus successful import of `alpha_srv`.
+
+
+## Run #39 approved + Zombie PvE slice 1 contract — 2026-12-31
+
+### Run #39 installation decision (supersedes the earlier hold)
+
+User accepted the per-file-size gap as non-blocking because the embedded-archive import test is the decisive runtime packaging evidence. Run #39 is **cleared for installation**; do not create or trigger another APK build for this decision.
+
+- Workflow run: #39 / ID `52865056962`
+- Source commit: `5bfe738d5124d49c6ebeb59b6836225b1602a2ef`
+- Workflow conclusion: success. Build, embedded-module verifier, signing, artifact upload and release publish succeeded. A later status-publishing push was rejected non-fast-forward but was continue-on-error and did not invalidate the candidate.
+- Artifact: `Barbosa139-srv-39`, artifact ID `18288577673`
+- APK release asset: `Barbosa139-srv.apk`
+- APK SHA-256: `90a8d4fd0e45054c9cc01dfc7dd996cb100ff0c5f899a29d329cacbbc51b776b`
+- Embedded `app.imy` filenames verified: `alpha_srv.py`, `guest_accounts.py`, `matchmaking_protocol.py`, `mode_routing.py`, `mode_streams_data.py`, `mode_tcp_schedule_data.py`, `replies_data.py`, `udp_capture_data.py`.
+- Exact verifier output:
+  - `Embedded alpha_srv import: OK`
+  - `MODE_TCP_SCHEDULES_IMPORT_ERROR: None`
+  - `Loaded TCP schedule modes: 1, 15, 101`
+  - `Loaded mode-indexed UDP stream modes: 1, 15, 101`
+  - `Mode routing and matchmaking protocol imports: OK`
+- Individual embedded file sizes were not printed. This is accepted as non-blocking; no new build is needed. Installation is now user-authorized.
+
+### Slice 1 — Revolta Mortal / Zombie PvE / Normal
+
+**Definition of done:** From the 1.39 main menu, selecting mode 101 (Revolta Mortal) on Normal starts a locally authoritative, playable PvE match in about 3 seconds, creates the user's own character with the saved profile appearance, runs killable zombie waves, spawns a final boss, resolves either victory or defeat, shows the 1.39 results screen, and returns to the lobby. The route is direct PvE, not the PvP waiting-island/battle replay.
+
+#### Server state model (Smokey 2022 lifecycle principles, expressed in 1.39 terms)
+
+Use a per-match authoritative state record, keyed by a generated local match ID and bound to the local guest profile:
+- `phase`: `queued -> starting -> active -> boss -> won|lost -> results -> lobby`
+- `mode`: 101; `map_id=6`; `match_mode=1`; `difficulty=normal`
+- `player`: saved UID/open ID, nickname, avatar ID, saved-character/appearance string, equipped loadout snapshot, current/max health, alive flag, owned network identity/controller
+- `wave_index`, wave definitions/spawn queue, live enemy IDs, per-enemy type/position/current-max HP/alive state
+- `boss_spawned`, boss identity/type/current-max HP/alive state
+- `terminal_reason`: `boss_defeated` or `player_health_zero`; set once
+- `result_sent` and `settled`: idempotency guards so duplicate damage/death/end messages cannot award or settle twice.
+
+Borrow from Smokey's match logic the authoritative room/match lifecycle, roster/entity bookkeeping, health/alive transitions, phase gates, one-time terminal settlement and result persistence. Smokey 2022 is a **state-rule reference only**: its 1.70 packet IDs, framing, serializers, entity IDs, assets and native match-server are not to be copied into the 1.39 runtime. The recovered Smokey bot source map establishes spawn/step/combat/retirement and result-settlement areas, but is not proof of a ready-made Zombie boss implementation.
+
+#### Checkable slice requirements
+
+| Gate | Server state change required | Client-facing 1.39 message/result expected | Pass condition |
+|---|---|---|---|
+| Match starts in ~3 seconds | On accepted mode-101 request, create a fresh match record, set `phase=starting`, bind the client/profile and transition to `active`. | Captured 1.39 TCP cmd=3 ACK/status sequence followed by the captured MatchmakingSussNtf envelope, with metadata `map_id=6, game_mode=101, match_mode=1`, local UDP endpoint and valid 16-byte match secret; then the captured direct-PvE UDP welcome/stream handshake. | Stopwatch from the client's accepted match request to the client entering the PvE scene is <= about 3,000 ms. Preserve the 1.39 envelope/field layout; shorten captured wait timing only after proving the client accepts the status sequence. Current captured mode-101 notification delay is about 73,045 ms, so the current replay schedule does **not** meet this gate. |
+| Own character spawns with saved look | Load the durable local profile snapshot; allocate a unique netId and playerControllerId; create one player entity owned by this client; retain avatar ID, nickname, saved-character string and equipment snapshot. | 1.39 Unity HLAPI ObjectSpawn system message ID 3 with netId/assetId/position/payload/rotation; Owner system message ID 4 with packed netId then packed playerControllerId; SpawnFinished ID 12 when the spawn batch is complete. The ownership chain must reach SetLocalPlayer -> InternalAddPlayer -> PlayerSetup.OnStartLocalPlayer. Accept the client's PlayerSetup CmdCreateChar (saved-character string + avatar ID) and return the matching RpcCreateChar. | Device trace proves the local identity is owned, OnStartLocalPlayer and UMAFinished complete, camera follows the local avatar, and visible appearance matches the saved profile/loadout. A captured remote-player replay is not a pass. |
+| Zombie waves spawn and are killable | Maintain wave index and spawn queue; create each enemy with unique identity, position, health and alive state; process client hit/damage requests authoritatively; decrement enemy HP; mark dead once HP reaches zero; advance only when the current wave has no living enemies or pending spawns. | Use the actual 1.39 mode-101 `zbi.pcap` direct-PvE UDP message families and their 1.39 deserializers/handlers for enemy creation, state/position, damage and death. Client must receive spawn/state updates and the corresponding death/kill notification so the enemy appears, reacts and can be eliminated. | At least one full configured normal-difficulty wave can be spawned and every enemy can be damaged/killed; server and client alive counts agree; next wave begins only after the previous wave is cleared. |
+| Boss appears at the end | After the final normal wave is cleared, set `phase=boss`, `boss_spawned=true`; create a distinct boss entity with its own netId, HP and alive state. | The matching 1.39 captured/decoded PvE entity-spawn and state-update message family; the client must render the boss as a distinct target with a health/state representation. | Boss appears only after all normal waves are cleared, is targetable and its health changes when hit. |
+| Win: boss defeated | On authoritative boss HP <= 0, mark boss dead, set `phase=won`, `terminal_reason=boss_defeated`; freeze further combat mutations and settle exactly once. | 1.39 match-end/result message handled by the client's `RobotClient_GameBase.OnMsgMatchEnd`-family equivalent / verified production handler, with a victory result payload; then the client's normal results-to-lobby transition. | Victory results appear, no later damage changes the settled result, and continuing from results returns to the lobby. |
+| Lose: player health reaches 0 | On authoritative player HP <= 0, mark player dead, set `phase=lost`, `terminal_reason=player_health_zero`; freeze combat and settle exactly once. | 1.39 player-death notification handled by the client's `OnMsgPlayerDead`-family equivalent, followed by the same match-end/result envelope with defeat outcome; then results-to-lobby transition. | Defeat results appear, no further player actions alter the terminal state, and continuing from results returns to the lobby. |
+
+#### Wire-evidence boundary — do not invent packets
+
+Already verified 1.39 facts:
+- Mode 101 is `Revolta Mortal`; route metadata is `(map_id=6, game_mode=101, match_mode=1)`.
+- Mode 101 uses a direct-PvE UDP stream from `zbi.pcap`, not PvP waiting-island then battle streams.
+- The captured TCP schedule contains 1 ACK, 30 status frames and 1 success notification; the captured success notification currently arrives at about 73,045 ms.
+- The 1.39 server cmd=3 notification parser verifies nested metadata fields 6/7/8, endpoint, opaque token and 16-byte secret.
+- Unity ObjectSpawn(3), Owner(4) and SpawnFinished(12) are system-message IDs; ObjectSpawn and Owner field layouts are mapped. Owner body is packedUInt32(netId), packedUInt32(playerControllerId).
+- PlayerSetup's local character creation is a CmdCreateChar -> RpcCreateChar round-trip carrying saved-character string and avatar ID.
+- 1.39 exposes `OnMsgPlayerDead`, `OnMsgBattleStart` and `OnMsgMatchEnd` methods, but the production RUDP registration IDs, all PvE wave/boss/damage message IDs and the exact result serializer/field tags are not yet established.
+
+Therefore the table specifies the required client message families and outcomes, not fabricated bytes. Before implementing the wave/boss/result senders, map each message family from the 1.39 capture and exact client serializers/deserializers; distinguish custom RUDP command IDs from Unity HLAPI system IDs. The existing mode-101 direct stream is capture evidence, not yet a dynamic authoritative wave simulation.
+
+#### Validation gates before calling Slice 1 complete
+
+1. Unit tests for every state transition, normal difficulty wave order, damage/HP boundaries, boss gating, both terminal outcomes and duplicate-message/idempotency behavior.
+2. Golden-wire tests generated from 1.39 capture/serializer evidence for match-start, spawn/owner, PvE enemy state/damage/death and result messages. No 1.70 bytes.
+3. Integration test proving the server starts mode 101 and all state changes emit the mapped client messages in order.
+4. Device acceptance on run #39: match starts within about 3 seconds; saved-look local player is controllable and camera-owned; zombies spawn and die from attacks; boss appears after final wave; separately test boss-kill victory and player-health-zero defeat; both show results and return to lobby; no PC/external service required.
+5. Only after these gates pass is Zombie PvE Slice 1 complete. No new APK build until the slice implementation reaches its agreed finish line and its PC/wire checks pass.
+
+### Open mode and feature backlog (not implemented / not accepted)
+
+| Backlog item | Status | Notes |
+|---|---|---|
+| Full original 1.39 mode inventory | OPEN | Reconcile all original menu/opening-info entries and route each through verified 1.39 metadata; do not infer hidden modes. |
+| Classic BR / mode 1 | OPEN | Captured route exists; local owned player, bots, match lifecycle, death/placement/results and return to lobby remain incomplete. |
+| Zombie PvE / Revolta Mortal / mode 101 beyond Slice 1 | OPEN | Slice 1 is the first target; further difficulties, full progression and replayability remain later work. |
+| Ranked BR | OPEN | No separate Ranked entry is established in the retained 1.39 opening-info capture; determine whether it is a Classic sub-selection or separate route before implementing. |
+| Clash Squad / Contra Squad / mode 15 | OPEN | Captured route exists; local player spawn/camera, teams, rounds, bots, round settlement and results remain incomplete. |
+| Big Head | OPEN | Original 1.39 availability, mode metadata, client handlers and capture evidence must be verified before implementation. |
+| Custom Rooms | OPEN — LATER | Defer until the normal match lifecycle and mode routes are stable; later adapt Smokey room lifecycle rules to 1.39 messages. |
+| Other original 1.39 modes/events | OPEN | Inventory from 1.39 UI/opening-info/captures first; no speculative menu buttons or guessed IDs. |
+
+### Immediate next technical work (no APK build)
+
+1. User may install the already-approved run #39 APK and report mode-101 behavior/logcat/server log. Do not trigger another build.
+2. Map the 1.39 `zbi.pcap` direct-PvE command inventory to client message registrations and serializers/deserializers; identify enemy spawn, movement/state, damage, death, wave and boss/result families.
+3. Recover the production PlayerJoin/ownership path and exact PlayerSetup Cmd/Rpc hash/transport so the local saved-look avatar is created, not replayed.
+4. Design the server-side match state and unit-test the Slice 1 lifecycle without changing APK packaging.
+5. Reduce mode-101 match-start delay to <=3 seconds only after validating the 1.39 client accepts the compressed captured ACK/status sequence.
+6. Implement and test dynamic wave/boss/damage/result messages only after their exact 1.39 wire contracts are proven.
+7. Keep HighFPS three-key write unchanged; High FPS and Shadow toggles remain separate open items.
