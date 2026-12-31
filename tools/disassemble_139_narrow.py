@@ -184,9 +184,9 @@ def main(lib_path, metadata_path, output_path, xor_key=0x4B):
     # output and records caller method identity where metadata boundaries allow.
     lines.append("## Direct call references to selected methods")
     target_names = {v: k for k, v in target_addrs.items()}
-    # Scan ARM branch encodings inside metadata-relevant caller ranges. The
-    # Capstone check at each candidate filters data/literal false positives
-    # without relying on one linear decode across the whole .text section.
+    # Decode each metadata-bounded caller body in the relevant production
+    # ranges. A linear whole-.text scan can stop at literal pools or mix ARM
+    # and Thumb code; bounded reachable decoding avoids that failure mode.
     caller_ranges = (
         (0x008D0000, 0x00960000),  # Player / PlayerNetwork
         (0x00A70000, 0x00A80000),  # QWiJtu identity helpers
@@ -202,41 +202,33 @@ def main(lib_path, metadata_path, output_path, xor_key=0x4B):
     )
     import bisect
     emitted = set()
-    for lo, hi in caller_ranges:
-        begin = max(0, lo - text_addr)
-        finish = min(len(code) - 4, hi - text_addr)
-        # .text VA is 4-byte aligned; ARM BL/B encodings occupy one word.
-        begin += (-((text_addr + begin) & 3)) & 3
-        for off in range(begin, finish, 4):
-            word = int.from_bytes(code[off:off + 4], "little")
-            top = word & 0x0F000000
-            if top not in (0x0A000000, 0x0B000000):
+    relevant_starts = [
+        a for a in starts
+        if any(lo <= a < hi for lo, hi in caller_ranges)
+    ]
+    for addr in relevant_starts:
+        entries = method_by_start.get(addr, [])
+        if not entries:
+            continue
+        _, caller_name, _, thumb = entries[0]
+        next_idx = bisect.bisect_right(starts, addr)
+        body_end = starts[next_idx] if next_idx < len(starts) else min(text_end, addr + MAX_BODY)
+        body_end = min(body_end, addr + MAX_BODY, text_end)
+        decoder = decoder_thumb if thumb else decoder_arm
+        for ins in reachable(decoder, code, text_addr, addr, body_end):
+            if ins.mnemonic.lower() not in ("bl", "blx", "b"):
                 continue
-            imm24 = word & 0x00FFFFFF
-            if imm24 & 0x00800000:
-                imm24 -= 0x01000000
-            address = text_addr + off
-            dest = (address + 8 + (imm24 << 2)) & 0xFFFFFFFF
-            dest &= ~1
+            if not ins.operands or ins.operands[0].type != 2:
+                continue
+            dest = ins.operands[0].imm & ~1
             if dest not in target_names:
                 continue
-            decoded = next(decoder_arm.disasm(code[off:off + 4], address, count=1), None)
-            if decoded is None or decoded.mnemonic.lower() not in ("bl", "b", "bne", "beq", "bgt", "blt", "bge", "ble", "bhi", "bls", "bcs", "bcc", "bmi", "bpl", "bvs", "bvc"):
-                continue
-            if not decoded.operands or decoded.operands[0].type != 2:
-                continue
-            if (decoded.operands[0].imm & ~1) != dest:
-                continue
-            ix = bisect.bisect_right(starts, address) - 1
-            caller_addr = starts[ix] if ix >= 0 else text_addr
-            caller_entries = method_by_start.get(caller_addr, [])
-            caller = caller_entries[0][1] if caller_entries else "unknown"
-            key = (address, caller_addr, dest)
+            key = (ins.address, addr, dest)
             if key in emitted:
                 continue
             emitted.add(key)
             lines.append(
-                f"0x{address:08X}: {decoded.mnemonic} {caller} @ 0x{caller_addr:08X} "
+                f"0x{ins.address:08X}: {ins.mnemonic} {caller_name} @ 0x{addr:08X} "
                 f"-> {target_names[dest]} @ 0x{dest:08X}"
             )
     with open(output_path, "w", encoding="utf-8") as f:
