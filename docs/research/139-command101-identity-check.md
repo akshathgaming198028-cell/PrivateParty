@@ -58,3 +58,53 @@ At replay time, for the direct-PvE command-101 packet only:
 6. Verify decrypt-after-encrypt equality for all payload bytes except [0:8], and verify CRC and declared payload length before any runtime trial.
 
 This is a proposal only. No source patch, packet injection, APK build, or device test has been performed. Do not rewrite command 150. Zombie PvE Step 1 timing remains exactly +3000 ms.
+
+
+## Full direct-PvE identity audit — 2027-01-01
+
+Branch reconciliation before this audit:
+- Branch HEAD was `35b935b6904bc37991f8b9a69c00620e45feeee8`.
+- The recursive tree contained `docs/research/139-command101-identity-check.md`, `docs/research/139-rudp-join-handler-registration.md`, `CONTINUE_HERE.md`, and `LOCAL_MATCH_PROGRESS.md`.
+- The identity report explicitly contained the command-101 offset-zero finding, captured UID 10980858, and local UID 897059078. The prior handoff's suspicion that the report was missing was incorrect; it was present at the reconciled head.
+
+### Full-stream leading-eight-byte count
+
+The analyzer was extended to decrypt every packet in the direct-PvE stream and compare payload bytes [0:8] with the captured MajorLogin UID encoded little-endian (`fa8da70000000000`). It no longer limits this check to the first three samples of selected commands.
+
+- Mode: `zombie_pve`, game mode value 101.
+- Phase: `direct_pve`.
+- Total packets: **38,030**.
+- Packets successfully audited: **38,030**; identity-audit decode errors: **0**.
+- Leading-eight-byte matches: **1 total**.
+- Per-command count: **command 101 = 1**.
+- No other command had a leading-eight-byte match.
+
+Workflow run #34:
+- Run ID `53039232740`, conclusion `success`.
+- Commit `bd4f20802339077423102e682db89aec5e0e13ba`.
+- Artifact ID `18358954120`, ZIP SHA-256 `81771b270ecf28c090e7ff19a05cb06814130f48271a66b73d8d816e4c6363b7`.
+
+### All-offset check for moving/state-update packets
+
+A second pass searched every decrypted packet payload for the exact eight-byte captured UID sequence at any offset, not just offset zero.
+
+- Packets containing the UID sequence anywhere: **1 total**.
+- Per-command count: **command 101 = 1**.
+- Position: command 101, offset **0**, once.
+- No other packet in the direct-PvE stream contained that exact eight-byte UID sequence at any offset.
+- All 38,030 packets were decrypted for this check; identity-audit decode errors: **0**.
+
+Workflow run #35:
+- Run ID `53039378036`, conclusion `success`.
+- Commit `55d9125a69c6480a31105b970e298c4ec67f231a`.
+- Artifact ID `18359698017`, ZIP SHA-256 `3e8e72a0bbe200ed28071ffe771f0b4ad9886d47bca97905a31c56cdbc473e35`.
+
+### Interpretation and confidence
+
+- **CONFIRMED:** the only packet carrying the captured account UID as an exact 8-byte sequence is the single command-101 packet, at decrypted payload offset zero.
+- **CONFIRMED:** no other direct-PvE packet, including the replayed movement/state-update traffic, carries that same 64-bit UID byte sequence anywhere in its decrypted payload.
+- **INFERRED:** command 101 is the PlayerJoin identity carrier, because the registration callsite registers command 101 as `RUDP_PLAYER_JOIN` and its candidate nested DTO contains a `ulong` identity field at +0x08. The exact delegate target / DTO-handler pairing is still a static inference, not runtime-confirmed.
+- **NOT ESTABLISHED:** movement/state packets may refer to the joined player through a compact player/entity ID, an implicit stream association, or another field. This UID scan does not prove which of those mechanisms is used. It does establish that rewriting this 64-bit account UID in every state packet is not supported by the capture: those packets do not contain it.
+- **Scope implication:** the evidence supports a one-packet identity-field candidate for command 101 only. It does not justify rewriting command 100, command 150, or movement/state-update packets with this 64-bit UID.
+
+No packet rewrite, build, injection, or device test was performed. Zombie PvE Step 1 remains exactly +3000 ms.
