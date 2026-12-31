@@ -235,7 +235,7 @@ def analyze_phase(stream, key, captured_uids=None):
                 "payload_sha256": hashlib.sha256(payload).hexdigest(),
                 "protobuf_shape": find_proto_shape(payload),
             }
-            if command in (100, 101):
+            if command in (100, 101, 150):
                 # Identity probes are boolean/hash-only; never emit raw identifiers or payload bytes.
                 sample["binary_identity_probe"] = binary_identity_probe(payload, captured_uids)
         except Exception as exc:
