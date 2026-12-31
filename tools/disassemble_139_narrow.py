@@ -62,7 +62,7 @@ EXACT = {
     "NetworkBehaviour_OnStartLocalPlayer", "NetworkBehaviour_OnStartAuthority",
     "NetworkBehaviour_get_isLocalPlayer", "NetworkBehaviour_get_hasAuthority",
 }
-PREFIXES = ("FollowCamera_",)
+PREFIXES = ("FollowCamera_", "yTXBUny_")
 MAX_BODY = 0x8000
 DIRECT = {
     "COWReplicationEntity_IsLocalEntity_Helper_015F7330": 0x015F7330,
