@@ -1532,3 +1532,8 @@ No J7 dump, no Pad 6 test, no candidate/APK build. Weapon ownership remains paus
 - Ghidra #9 emits C-like text but its output is unreliable (unrecovered registers, bogus loops/unreachable blocks/PIC warnings). It does not provide a trustworthy semantic confirmation beyond method entry/boundary alignment; Capstone remains primary.
 - Command 101 registration site 0x00AD8D78 is confirmed, but its delegate method pointer remains unresolved. Do not treat UekDT_u_Oku0081dGRK as confirmed handler. Command 100 handler is UekDT_u_u0080qUe_u0081m, not PlayerJoin.
 - Next: resolve command-101 delegate pointer and trace the actual PlayerJoin handler; inspect registration/replication callbacks for owner assignment; trace all callers of CameraControllerManager_ChangeCamera and the source of its r3 argument. No build, J7 dump, or Pad 6 test.
+
+
+
+- Metadata cross-check: Player.LlCXrEP is the ulong at +0x38; Player.aCmaLAM is QWiJtu0081D at +0x40. The identity predicate therefore compares the Player's actual 64-bit identity against GameFacade.GetLocalPlayerUserID.
+- Corrected COW interpretation: 0x015F7330 is GameFacade.IsOnlineGame; COWReplicationEntity.IsLocalEntity returns its inverse. This is not the Player.IsLocalPlayer predicate. COWReplicationEntity.RegisterEntity tail-branches to MatchGame.RegisterRepEntity after a game/runtime-type check; neither visible body writes a Player local flag. ReplicationEntity.OnReplicationBind stores replication-wrapper state and calls virtual callbacks, but no explicit Player local flag store is confirmed.
