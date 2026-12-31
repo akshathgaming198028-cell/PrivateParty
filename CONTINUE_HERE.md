@@ -1366,3 +1366,36 @@ This pass added the exact production match/session and player-join methods to `t
 ### Combined candidate / device-test status
 
 **NOT IMPLEMENTED / NOT BUILT / NOT DEVICE-TESTED.** There is no run number or artifact name for this pass. The current evidence is sufficient to identify the client-side success-notification gate and narrow the production player-join chain, but not sufficient to safely synthesize the own-player join packet or camera ownership state. Do not create a guessed candidate. Next: run the expanded native-method extraction; resolve UekDT registration for command 101, DTO serialization, PlayerNetwork initialization, local-entity registration, and FollowCamera target selection. Then implement both Step 1 and Step 2 together in one mode-101-only candidate, with stage logs for match start, scene load, entity registered, owner set and camera attached, and perform one Pad 6 test. Weapon ownership remains excluded/paused.
+
+
+## 2026-12-31 — Verify PlayerNetwork.w_EKynB export name and correct camera targets
+
+### Exact export verification
+
+The prior reference to `PlayerNetwork.w_EKynB` was **not invented**, but the earlier reply did not clearly distinguish the export's managed name from its native metadata symbol. Verified directly against artifact #44's extracted files in `139-feature-method-decompilation.zip`:
+
+- `types.cs`, TypeDefIndex 4255, declares exactly: `private void w_EKynB(i_u0080u0080tuP Ku0080Uu0080gwT)` at RVA range `0x0094C728–0x0094D248`.
+- The corresponding `metadata.json` address-map entry is `PlayerNetwork_w_EKynB`, virtual address `0x0094C728`, signature `void PlayerNetwork_w_EKynB(PlayerNetwork*, i_u0080u0080tuP*, MethodInfo*)`, .NET signature `Void w{EKynB(i{\\u0080\\u0080tuP)`.
+- The same export declares `private void EGHhYfA(i_u0080u0080tuP)` at `0x00953660–0x00954158`; metadata symbol `PlayerNetwork_EGHhYfA`.
+- `139-login-graphics-disassembly.txt` contains cross-reference/field-store observations for both method addresses, but **does not contain their complete method-body disassembly**. Therefore the two functions' roles and their ownership effects are still unproven. The earlier wording that treated the signatures as a traced spawn chain was too strong; treat them as candidates until body inspection.
+
+### Correct camera getter targets
+
+Metadata confirms these exact methods:
+- `Player_get_MyFollowCamera()` at `0x008E77A0`, returns `FollowCamera*`.
+- `FollowCamera_zn_F_NQ()` at `0x011DE874`, returns `Player*` (the managed property in `types.cs` is obfuscated as `NV}waG`).
+- `CameraControllerManager_ChangeCamera(...)` at `0x017D0384`.
+- `COWReplicationEntity_IsLocalEntity()` at `0x017D8914`.
+- `COWReplicationEntity_RegisterEntity()` at `0x017D89B8`.
+- `ReplicationEntity_OnReplicationBind(uint)` at `0x01AA2058` and `ReplicationEntity_InvokeInitialCallback()` at `0x01AA2140`.
+- `MatchGame_RegisterRepEntity(ReplicationEntity)` at `0x01D09FD4`.
+
+The `Player` type has a private `FollowCamera` field `IFYckpO` at offset `0xD8`. This confirms the Player/FollowCamera association at the type-layout level, but not who assigns it or which player is selected as the local camera target.
+
+The disassembly target list was corrected/expanded to include `Player_get_MyFollowCamera` and `FollowCamera_zn_F_NQ`, in addition to `PlayerNetwork_w_EKynB`, `PlayerNetwork_EGHhYfA`, replication ownership, registration and camera-switch methods. Script change commit: `e89e55b3e188d50ab3426fc3c0d02f804311372a`.
+
+### Method-body trace status / next gate
+
+**NOT YET COMPLETE.** Artifact #44 contains `types.cs`, `metadata.json`, a feature-methods disassembly subset and login/graphics xref report; it does not contain the native `libil2cpp.so` bytes needed to disassemble these exact bodies. The existing extraction script needs the matching 1.39 ARM32 native library plus metadata. Do not substitute signatures, type layouts, or xrefs for body-level proof.
+
+Next extraction must inspect: `UekDT_u_u0080qUe_u0081m` (production join DTO handler), both `PlayerNetwork` DTO consumers, `PlayerNetwork_InitProperties`, `ReplicationEntity_OnReplicationBind`, `COWReplicationEntity_IsLocalEntity/RegisterEntity`, `MatchGame_RegisterRepEntity`, `Player_get_MyFollowCamera`, `FollowCamera_zn_F_NQ`, `CameraControllerManager_ChangeCamera`, and the relevant `uMXDrLu` callbacks. Establish who sets local ownership and exactly how the Follow camera gets its Player target. Only then implement the combined mode-101 candidate. **No build, no device test, no weapon-ownership work.**
