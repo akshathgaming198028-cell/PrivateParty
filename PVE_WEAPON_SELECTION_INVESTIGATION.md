@@ -68,3 +68,50 @@ Analysis target updates:
 - No new workflow run or APK build is claimed by those target-list commits.
 
 The earlier route observation remains unchanged: the user's run #39 log showed two `POST /ChoosePVEPrimaryWeapon` calls and the local server returned UNKNOWN/empty replies. No gameplay test has occurred.
+
+
+## 2026-12-31 clarification — main-weapon-only pre-match selection
+
+User clarification for Slice 1:
+- The menu selects **only the main weapon**. The mode has three weapon slots total: selected/default main weapon, fixed bat melee, fixed USP sidearm.
+- MP5 is the default main weapon. Other owned main weapons can be selected from the Special tab or Character tab.
+- Round one begins with the player spawning in a graveyard on the dedicated PvE map.
+- Do not model the bat or USP as extra selectable requests, and do not introduce a four-slot loadout.
+
+## Re-audit of exact 1.39 evidence (run #44 artifact)
+
+The run #44 artifact `139-feature-method-decompilation` (ID `18253196056`) was downloaded and its actual contents inspected. It contains `types.cs`, `metadata.json`, `login-method-report.txt`, and a disassembly report focused on login/graphics/spawn targets. It does **not** contain the machine-code disassembly of the weapon caller, callback, or ProtoMember attribute generators. Therefore the following distinctions are important:
+
+### 1. Request fields and tags
+
+**CONFIRMED:** TypeDefIndex 5233 is `CSChoosePVEPrimaryWeaponReq`, marked `ProtoContract`. It has:
+- `primary_weapon_id`: UInt32, backing field offset `0x08`, getter RVA `0x02575A30`, setter RVA `0x02575A38`.
+- `group_id`: UInt64, backing field offset `0x10`, getter RVA `0x02575A40`, setter RVA `0x02575A48`.
+
+**NOT YET CONFIRMED:** Numeric protobuf tags. The generated `types.cs` output displays `[ProtoMember]` but omits constructor arguments. `metadata.json` lists ProtoMember custom-attribute generator addresses `0x0041B3E8` and `0x0041B3FC`, but run #44's artifact does not include their function bodies. Do not label these tags as decoded or invent values. The focused analysis target script includes both generators for the next exact disassembly pass.
+
+### 2. Meaning of group_id
+
+**CONFIRMED:** `ChoosePVEPrimaryWeapon(UInt32 weapon, UInt64 groupid, Boolean showTips, UInt32 httpOption)` takes the group ID as a separate caller-supplied parameter; the request DTO carries it as UInt64.
+
+**INFERRED, not proven:** It is likely tied to the character/avatar grouping context rather than the three weapon slots. Nearby 1.39 PVE model methods include `AvatarDefaultWeapon(UInt32 avatarId)` and `AvatarAssociatedWithDefaultWeapon(UInt32 weaponID)`; `CSSharedAvatarData` has a `pvePrimaryWeapon` field. This is suggestive of an avatar-associated default-weapon mapping, but does not prove that `group_id` itself is an avatar ID. It could still be another grouping key. Need caller argument provenance and the request method body before naming it character-group or loadout-group.
+
+### 3. Response handling
+
+**CONFIRMED:** The callback is `UIModelPVE+<ChoosePVEPrimaryWeapon>c__AnonStorey0.<>m__0(HttpErrorCode errorCode, Object res)`, RVA `0x01565B5C–0x01565DB8`. Its metadata signature accepts a generic `Object` response parameter.
+
+**NOT YET CONFIRMED:** Whether the callback checks only `HttpErrorCode`, casts `res` to a specific generated response DTO, reads response fields, or updates local selected-weapon state. The actual callback body is absent from run #44's artifact. Therefore we cannot say that a generic success is sufficient. For a faithful server, the response must match the exact transport/client callback contract; the concrete type and fields need the callback disassembly. Do not assume an empty body or generic success response is accepted.
+
+### 4. Saved account source
+
+**CONFIRMED:** The 1.39 account/backpack response model `CSGetBackpackRes` exposes `selected_items` and `items`. `SelectedItems` includes `pve_primary_weapon_skin`; `CSSharedAvatarData` includes `pvePrimaryWeapon`; the PVE model exposes `PrimaryWeapon()`, `AvatarDefaultWeapon(avatarId)`, `CurrentAvatarDefaultWeapon()`, `AllPVEWeapons()`, and `WeaponIsUnlock(weaponID)`.
+
+**INFERRED:** The UI's owned-weapon choices and current/default PVE main weapon are derived from account/backpack/shared-avatar data, not hardcoded as an arbitrary server-side MP5 selection. The server can persist the selected main-weapon ID and return account-owned inventory/selection data. However, exact dataflow from the saved account to the argument passed into `ChoosePVEPrimaryWeapon`, the exact MP5 numeric ID, and the meaning/source of `group_id` are still not proven by the available artifact.
+
+### Next exact evidence required
+
+- Disassemble `UIModelPVE.ChoosePVEPrimaryWeapon` and its callback.
+- Disassemble ProtoMember generators at `0x0041B3E8` and `0x0041B3FC` to recover numeric tags.
+- Trace the call sites from the Special and Character tabs to identify where `weapon` and `groupid` originate.
+- Trace `PrimaryWeapon`, `CurrentAvatarDefaultWeapon`, `AvatarDefaultWeapon`, `AllPVEWeapons`, and `WeaponIsUnlock` to the account fields.
+- Keep all findings within Zombie PvE Slice 1. No build or implementation is authorized by this investigation checkpoint.
