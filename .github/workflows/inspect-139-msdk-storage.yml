@@ -44,15 +44,19 @@ jobs:
           set -euo pipefail
           JADX=$(find "$RUNNER_TEMP/jadx" -type f -path '*/bin/jadx' -print -quit)
           chmod +x "$JADX"
-          "$JADX" --no-res --show-bad-code -d "$RUNNER_TEMP/decompiled" "$RUNNER_TEMP/base_kill2.apk" > "$RUNNER_TEMP/jadx.log" 2>&1
-          test -d "$RUNNER_TEMP/decompiled/sources"
+          set +e
+          "$JADX" --show-bad-code --threads-count 4 -d "$RUNNER_TEMP/decompiled" "$RUNNER_TEMP/base_kill2.apk" > "$RUNNER_TEMP/jadx.log" 2>&1
+          JADX_EXIT=$?
+          set -e
+          echo "JADX exit code: $JADX_EXIT"
+          find "$RUNNER_TEMP/decompiled" -maxdepth 2 -type d 2>/dev/null | head -20 || true
       - name: Extract credential-storage evidence
         run: |
           set -euo pipefail
           python3 - <<'PY'
           from pathlib import Path
-          import re
-          root = Path("'"$RUNNER_TEMP"'/decompiled")
+          import os, re
+          root = Path(os.environ["RUNNER_TEMP"]) / "decompiled"
           out = Path("msdk-storage-report.txt")
           needles = re.compile(r"GuestAccessToken|GuestOpenID|guest_access_token|guestAccessToken|access_token|AccessToken|SharedPreferences|getSharedPreferences|putString|getString", re.I)
           focus = re.compile(r"GuestAccessToken|GuestOpenID|guest_access_token|guestAccessToken", re.I)
@@ -65,7 +69,11 @@ jobs:
                   m = re.search(r'android:' + key + r'="([^"]+)"', text)
                   lines.append(f"{key}: {m.group(1) if m else 'not explicitly declared (platform default applies)'}")
               lines.append("")
-          files = list((root / "sources").rglob("*.java"))
+          source_root = root / "sources"
+          if not source_root.exists():
+              source_root = root
+              lines.append("WARNING: JADX did not create the expected sources directory; scanning any partial output.")
+          files = list(source_root.rglob("*.java"))
           selected = []
           for path in files:
               try: data = path.read_text(errors="replace").splitlines()
@@ -77,7 +85,7 @@ jobs:
           lines.append(f"Java source files scanned: {len(files)}")
           lines.append(f"Relevant source files: {len(selected)}")
           for path, data, label in selected[:100]:
-              lines += ["", f"[{label}] {path.relative_to(root / 'sources')}"]
+              lines += ["", f"[{label}] {path.relative_to(source_root)}"]
               hits = [i for i, line in enumerate(data) if needles.search(line)]
               keep = set()
               for i in hits:
@@ -87,9 +95,16 @@ jobs:
           out.write_text("\n".join(lines) + "\n", encoding="utf-8")
           print("\n".join(lines[:500]))
           PY
+      - name: Preserve JADX diagnostics
+        if: always()
+        run: |
+          cp "$RUNNER_TEMP/jadx.log" jadx.log 2>/dev/null || true
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: 139-msdk-storage-report
-          path: msdk-storage-report.txt
+          path: |
+            msdk-storage-report.txt
+            jadx.log
           if-no-files-found: error
           retention-days: 30

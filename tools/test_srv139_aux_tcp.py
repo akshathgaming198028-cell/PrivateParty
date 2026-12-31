@@ -417,8 +417,11 @@ class AuxiliaryTcpTests(unittest.TestCase):
     def test_major_login_prepared_uid_accepts_stale_sdk_registration_once(self):
         with tempfile.TemporaryDirectory() as tmp:
             old_store = self.srv.ACCOUNT_STORE
-            store = self.srv.GuestAccountStore(Path(tmp) / "privateparty-profile.json")
+            old_paths = self.srv.PROFILE_PATHS
+            account_path = Path(tmp) / "privateparty-profile.json"
+            store = self.srv.GuestAccountStore(account_path)
             self.srv.ACCOUNT_STORE = store
+            self.srv.PROFILE_PATHS = [str(account_path)]
             try:
                 login = self._invoke_http(
                     "/MajorLogin", method="POST", body=bytes(762),
@@ -462,6 +465,7 @@ class AuxiliaryTcpTests(unittest.TestCase):
                 self.assertEqual(store.snapshot()["nickname"], "FreshInstallGuest")
             finally:
                 self.srv.ACCOUNT_STORE = old_store
+                self.srv.PROFILE_PATHS = old_paths
                 self.srv._clear_pending_registration()
 
     def test_guest_account_store_rejects_multiple_paths(self):
