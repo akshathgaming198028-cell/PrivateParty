@@ -52,7 +52,7 @@ def validate_mode_streams(modes):
                         "WAIT_STREAM_DURATION_MS", "BATTLE_STREAM_DURATION_MS")
             forbidden = ("DIRECT_WELCOME_HEX", "DIRECT_STREAM_B64")
         elif flow == "direct_pve":
-            required = ("DIRECT_WELCOME_HEX", "DIRECT_STREAM_B64",
+            required = ("DIRECT_WELCOME_HEX", "DIRECT_JOIN_REQUEST_HEX", "DIRECT_STREAM_B64",
                         "DIRECT_STREAM_COUNT", "DIRECT_STREAM_DURATION_MS")
             forbidden = ("WAIT_WELCOME_HEX", "WAIT_STREAM_B64",
                          "BATTLE_WELCOME_HEX", "BATTLE_STREAM_B64")
@@ -136,7 +136,7 @@ def build(pcap_zip:Path):
                         for node in tree.body
                         if isinstance(node,ast.Assign) and len(node.targets)==1
                         and isinstance(node.targets[0],ast.Name)}
-                required={"DIRECT_WELCOME_HEX","DIRECT_STREAM_B64",
+                required={"DIRECT_WELCOME_HEX","DIRECT_JOIN_REQUEST_HEX","DIRECT_STREAM_B64",
                           "DIRECT_STREAM_COUNT","DIRECT_STREAM_DURATION_MS"}
                 missing=required-values.keys()
                 if missing: raise ValueError("direct PvE module missing "+", ".join(sorted(missing)))
