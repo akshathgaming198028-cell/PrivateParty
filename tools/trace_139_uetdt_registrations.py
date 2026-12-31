@@ -80,6 +80,7 @@ def main(binary, metadata, output):
     next_delegate = 1
     registrations = []
     pending_delegate = None
+    last_handler_load = None
 
     def reg(name):
         return regs.get(name.lower())
@@ -109,7 +110,12 @@ def main(binary, metadata, output):
                 d = int(disp, 0) if disp else 0
                 if isinstance(b, int) and isinstance(i, int):
                     addr = (b + (i << int(shift or 0)) + d) & 0xFFFFFFFF
-                    setreg(dst, read32(addr))
+                    value = read32(addr)
+                    setreg(dst, value)
+                    if dst == "r0" and base == "r1" and index == "r4":
+                        last_handler_load = {"table_address": addr, "method_info_ptr": value, "r1": b, "r4": i}
+                    if dst == "r7" and base == "r0":
+                        last_handler_load = {"method_info_ptr": b, "handler_method_ptr": value, "table_trace": last_handler_load}
                 else:
                     setreg(dst, None)
                 continue
@@ -160,20 +166,21 @@ def main(binary, metadata, output):
                 method_ptr = reg("r2")
                 method_info = reg("r3")
                 if isinstance(token, int):
-                    delegate_targets[token] = (method_ptr, method_info, ins.address)
+                    delegate_targets[token] = (method_ptr, method_info, ins.address, last_handler_load)
                 # Delegate.CreateDelegate returns the delegate object in r0.
                 setreg("r0", token)
             elif target == REGISTER_HANDLER:
                 cmd = reg("r1")
                 delegate = reg("r2")
                 generic_method_info = reg("r3")
-                method_ptr, handler_info, create_site = delegate_targets.get(delegate, (None, None, None))
+                method_ptr, handler_info, create_site, pointer_trace = delegate_targets.get(delegate, (None, None, None, None))
                 names = methods.get(method_ptr & ~1, []) if isinstance(method_ptr, int) else []
                 registrations.append({
                     "site": ins.address, "command": cmd, "delegate": delegate,
                     "handler_method_ptr": method_ptr, "handler_method_names": names,
                     "handler_method_info": handler_info, "delegate_create_site": create_site,
                     "register_generic_method_info": generic_method_info,
+                    "pointer_trace": pointer_trace,
                 })
                 for r in ("r0", "r1", "r2", "r3"):
                     setreg(r, None)
@@ -192,7 +199,8 @@ def main(binary, metadata, output):
         f"binary .text VA=0x{text_va:08X}, size=0x{text_size:X}, XOR=0x{XOR_KEY:02X}",
         f"method range 0x{START:08X}..0x{END:08X}",
         f"register calls resolved={len(registrations)}",
-        "Note: command IDs and method pointers are recovered from static register/literal chains; any unresolved pointer is reported as such.",
+        "Note: command IDs are recovered from the registration callsites. Handler pointers are resolved only if their static metadata pointer chain is file-backed and readable.",
+        "PT_LOAD segments: " + ", ".join(f"0x{a:08X}..0x{a+b:08X}" for a,b,_ in segments),
         ""
     ]
     for row in registrations:
@@ -204,7 +212,8 @@ def main(binary, metadata, output):
             f"delegate_create=0x{row['delegate_create_site']:08X} "
             f"handler={ptr_s} [{names}] "
             f"handler_method_info={row['handler_method_info']} "
-            f"register_method_info={row['register_generic_method_info']}"
+            f"register_method_info={row['register_generic_method_info']} "
+            f"pointer_trace={row['pointer_trace']}"
         )
     with open(output, "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
