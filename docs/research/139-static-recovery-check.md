@@ -123,3 +123,38 @@ Thus the confirmed visible role is **populate/update the PlayerNetwork's BasePro
 - Direct/indirect call resolution is incomplete; vtable/indirect calls and helper addresses need separate mapping.
 - `PlayerNetwork.w_EKynB` and `EGHhYfA` share the same DTO signature and similar long body size, but do not assume identical semantics without side-by-side full comparison.
 - No candidate patch, build, J7 memory dump, or Pad 6 runtime test was performed.
+
+
+
+## Follow-up caller / local identity / camera trace — Capstone run #200, #202; Ghidra run #9
+
+Date: 2026-12-31. No client/server build or runtime test was performed.
+
+### UDP handler correction and caller evidence
+- UekDT_u_oZhEIs_ at 0x00AD886C registers command 100 at 0x00AD8CA0, command 149 at 0x00AD8D0C, and command 101 at 0x00AD8D78. Command values and callsites are confirmed by ARM instructions.
+- The registration trace script still reports the command-101 delegate method pointer as unresolved. Therefore UekDT_u_Oku0081dGRK (0x00AEE9A0) remains a plausible typed candidate from metadata/generic sequence, not a confirmed exact handler binding.
+- Command 100's handler UekDT_u_u0080qUe_u0081m (0x00AD35C4) is confirmed as accepting i_u0080u0080tuP and directly calls uMXDrLu_l__fu0081_J at 0x00AD3A0C. This is the JoinMatch path, not command 101 PlayerJoin. It calls Player_IsLocalPlayer_1 at 0x008E6AAC as part of a later decision; do not mislabel this as the command-101 player-join handler.
+- PlayerNetwork.w_EKynB (0x0094C728) is directly called at 0x0094F008 from PlayerNetwork_InitProperties (0x0094EB08). Its role remains profile DTO population, not a confirmed local-player assignment.
+- No direct call to PlayerNetwork.EGHhYfA (0x00953660) appeared in the selected caller disassembly. Its production caller remains unresolved; do not invent one.
+
+### Local-player predicate (instruction evidence first)
+- Player_IsLocalPlayer at 0x008D5020 loads three fields from the Player object at offsets +0x38, +0x3C, and +0x40, passes them to Player_IsLocalPlayer_1 (0x008E6AAC), and returns its boolean result.
+- In Player_IsLocalPlayer_1, instructions at 0x008E6B58–0x008E6B68 compare a helper-derived value (r6) with a value loaded from a global object's +0x50 then +0x04 field. If unequal, and the two 32-bit halves passed in r4/r5 are nonzero, it calls GameFacade_GetLocalPlayerUserID (0x015F5FD4) and compares both halves against that returned 64-bit value at 0x008E6BB4–0x008E6BC4.
+- Interpretation: this is a local-identity predicate with a first comparison against a global/client-side identity value and a fallback 64-bit comparison against the local user ID. The precise semantic name/type of the first global field is not yet established. This predicate returns a bool; it does not itself write a local-player flag.
+- COWReplicationEntity_IsLocalEntity (0x017D8914) calls helper 0x015F7330 and inverts its boolean result. That helper's identity/name mapping is still suspect; it is not evidence of a RegisterRepEntity-then-set-local-player assignment.
+
+### Camera target evidence (instruction sequence first)
+- CameraControllerBase_set_TargetEntity (0x017CFC6C) is a simple setter: ldr r2,[r0,#0x10]; cmp r2,r1; if different, str r1,[r0,#0x10]; then it invokes the controller's virtual callback. Thus the target pointer is stored at controller offset +0x10.
+- CameraControllerManager_ChangeCamera (0x017D0384) receives its target entity in r3 (metadata signature names it _ToFu0081vU *). In its active-controller branch, instructions 0x017D044C–0x017D0468 load the selected controller, compare its current target at +0x10 with r8 (the saved incoming r3), write r8 to [controller+0x10] when different, and invoke a virtual callback. This is a second direct target-assignment site.
+- FollowCamera_zn_F_NQ (0x011DE874) retrieves its current target via CameraControllerBase_get_TargetEntity (0x017CFC8C), checks the target's runtime type against Player metadata, and calls FollowCamera_TargetValidationHelper (0x023A6C18). If validation fails it clears the target through the setter and invokes fallback helper 0x017DB310.
+- Interpretation: the FollowCamera target is a Player-compatible entity pointer. The exact upstream caller that passes the local Player into CameraControllerManager_ChangeCamera has not yet been recovered. Therefore we cannot yet claim the camera is assigned the local player rather than another Player entity.
+
+### Ghidra run #9 comparison
+- Ghidra headless/PyGhidra run #9 completed successfully and emitted 139-spawn-method-decompilation.txt (780,323 bytes; artifact 139-spawn-method-decompilation, artifact ID 18309911784).
+- It produced C-like output for named targets, but the output does not reliably match Capstone at control-flow/semantic level. Examples include unrecovered register variables (unaff_r4/r5/r11), incorrect-looking infinite loops for small property methods, many false unreachable blocks and PIC warnings. The method boundaries/entry addresses align, but the decompiled bodies are not trustworthy enough to substitute for instruction-level reading. Use Capstone as the primary evidence and Ghidra only as a tentative cross-check.
+
+### Status / unresolved
+- Confirmed: w_EKynB caller is PlayerNetwork_InitProperties; Player_IsLocalPlayer delegates to the 64-bit identity predicate; camera target storage and manager assignment semantics above.
+- Not yet confirmed: command-101 delegate pointer / exact production PlayerJoin handler; caller of EGHhYfA; post-registration owner/local-player assignment; upstream caller passing the local Player into ChangeCamera.
+- Manual pseudocode, where used in notes, is a reconstruction from instructions and metadata, not compiler/decompiler output.
+- No build, no J7 dump, no Pad 6 test. Weapon ownership remains paused.
