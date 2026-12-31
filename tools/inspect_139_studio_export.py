@@ -57,8 +57,56 @@ for info in z.infolist():
         import hashlib
         managed_rows.append(f"{dest.name} size={dest.stat().st_size} sha256={hashlib.sha256(dest.read_bytes()).hexdigest()}")
 (managed/"managed-assemblies.txt").write_text("\\n".join(managed_rows),encoding="utf-8")
-(out/"archive-inventory.txt").write_text("\\n".join(inventory),encoding="utf-8")
-(out/"key-related-hits.txt").write_text("\\n\\n".join(hits),encoding="utf-8")
+(out/"archive-inventory.txt").write_text("\n".join(inventory),encoding="utf-8")
+
+# Extract the Studio export's own decompiled C# and IL for the active spawn/camera path.
+target_relpaths = {
+    "Assembly-CSharp/Assembly-CSharp.dll",
+    "Assembly-CSharp/Assembly-CSharp.h",
+    "Assembly-CSharp/csharp/COW/ArenaPlayerManager.cs",
+    "Assembly-CSharp/csharp/COW/GameFacade.cs",
+    "Assembly-CSharp/csharp/COW/MatchGame.cs",
+    "Assembly-CSharp/csharp/COW.GamePlay/CameraControllerManager.cs",
+    "Assembly-CSharp/csharp/COW.GamePlay/FollowCamera.cs",
+    "Assembly-CSharp/csharp/COW.GamePlay/Player.cs",
+    "Assembly-CSharp/csharp/COW.GamePlay/PlayerNetwork.cs",
+    "Assembly-CSharp/csharp/COW.GamePlay/UekDT_u.cs",
+    "Assembly-CSharp/csharp/COW.GamePlay/uMXDrLu.cs",
+    "Assembly-CSharp/csharp/COW.GamePlay/yOHrnqZ.cs",
+    "Assembly-CSharp/csharp/COW.GamePlay/yTXBUny.cs",
+    "Assembly-CSharp/csharp/GCommon/MatchGameClient.cs",
+    "Assembly-CSharp/il/COW/ArenaPlayerManager.il",
+    "Assembly-CSharp/il/COW/GameFacade.il",
+    "Assembly-CSharp/il/COW/MatchGame.il",
+    "Assembly-CSharp/il/COW.GamePlay/CameraControllerManager.il",
+    "Assembly-CSharp/il/COW.GamePlay/FollowCamera.il",
+    "Assembly-CSharp/il/COW.GamePlay/Player.il",
+    "Assembly-CSharp/il/COW.GamePlay/PlayerNetwork.il",
+    "Assembly-CSharp/il/COW.GamePlay/UekDT_u.il",
+    "Assembly-CSharp/il/COW.GamePlay/uMXDrLu.il",
+    "Assembly-CSharp/il/COW.GamePlay/yOHrnqZ.il",
+    "Assembly-CSharp/il/COW.GamePlay/yTXBUny.il",
+    "Assembly-CSharp/il/GCommon/MatchGameClient.il",
+}
+target_dir = out/"spawn-source"
+target_dir.mkdir(exist_ok=True)
+for info in z.infolist():
+    norm = info.filename.replace("\\\\", "/")
+    marker = "Assembly-CSharp/"
+    if marker not in norm:
+        continue
+    rel = norm.split(marker, 1)[1]
+    rel = "Assembly-CSharp/" + rel
+    if rel in target_relpaths:
+        dest = target_dir / Path(rel).relative_to("Assembly-CSharp")
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(z.read(info))
+        if rel.endswith("/Assembly-CSharp.dll"):
+            (managed/"Assembly-CSharp.dll").write_bytes(z.read(info))
+        if rel.endswith("/Assembly-CSharp.h"):
+            (managed/"Assembly-CSharp.h").write_bytes(z.read(info))
+
+(out/"key-related-hits.txt").write_text("\n\n".join(hits),encoding="utf-8")
 print(f"entries={len(inventory)} key_related_files={len(hits)}")
 print("\\n".join(inventory[:80]))
 print((out/"key-related-hits.txt").read_text(encoding="utf-8")[:12000])
