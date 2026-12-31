@@ -9,6 +9,7 @@ on:
       - "tools/report_methods.py"
       - "tools/disassemble_139_methods.py"
       - "tools/disassemble_139_narrow.py"
+      - "tools/trace_139_uetdt_registrations.py"
       - "tools/extract_139_spawn_type_layouts.py"
       - "tools/extract_139_login_strings.py"
       - "tools/frida_spawn_probe_139.js"
@@ -61,6 +62,8 @@ jobs:
           python3 tools/report_methods.py build/metadata.json build/spawn-method-report.txt
           python3 -m pip install --quiet capstone pyelftools
           python3 tools/disassemble_139_narrow.py input/libil2cpp.v7a.so build/metadata.json build/spawn-narrow-disassembly.txt
+          python3 tools/trace_139_uetdt_registrations.py input/libil2cpp.v7a.so build/metadata.json build/udp-handler-registration-map.txt
+          cat build/udp-handler-registration-map.txt
           cat build/spawn-method-report.txt
           cat build/spawn-narrow-disassembly.txt
           tail -40 build/inspector.log
@@ -70,6 +73,7 @@ jobs:
           path: |
             build/spawn-method-report.txt
             build/spawn-narrow-disassembly.txt
+            build/udp-handler-registration-map.txt
             build/types.cs
             build/inspector.log
             build/metadata.json
