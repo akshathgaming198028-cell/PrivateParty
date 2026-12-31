@@ -183,7 +183,7 @@ def main(lib_path, metadata_path, output_path, xor_key=0x4B):
     # Direct BL/BLX references only to selected targets. This scan is narrow in
     # output and records caller method identity where metadata boundaries allow.
     lines.append("## Direct call references to selected methods")
-    target_names = {v: k for k, v in target_addrs.items()}
+    target_names = dict(target_addrs)  # address -> method name
     # Decode each metadata-bounded caller body in the relevant production
     # ranges. A linear whole-.text scan can stop at literal pools or mix ARM
     # and Thumb code; bounded reachable decoding avoids that failure mode.
