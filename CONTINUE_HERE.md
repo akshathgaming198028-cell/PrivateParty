@@ -1520,3 +1520,15 @@ Full evidence: `docs/research/139-rudp-join-handler-registration.md` (commit `ed
 Next target extraction now includes `UekDT_u_Oku0081dGRK`, the PVE session/scene lifecycle, ArenaPlayerManager player creation, PlayerNetwork constructor/profile getter, Player.CreatePlayer, GameFacade local-player/camera getters, and MatchGameClient receive/update callbacks. Capstone run #194 and Ghidra run #5 are in progress.
 
 No J7 dump, no Pad 6 test, no candidate/APK build. Weapon ownership remains paused.
+
+
+
+## 2026-12-31 follow-up checkpoint — local identity and camera target
+
+- Capstone run #200 succeeded (artifact 139-spawn-narrow-method-bodies, ID 18310327298). Ghidra run #9 succeeded (artifact 139-spawn-method-decompilation, ID 18309911784). Capstone run #202 succeeded (artifact ID 18308954379).
+- PlayerNetwork.w_EKynB at 0x0094C728 is called by PlayerNetwork_InitProperties at callsite 0x0094F008; this is profile population, not proof of owner assignment. No selected direct caller of EGHhYfA was found.
+- Player_IsLocalPlayer (0x008D5020) reads Player fields +0x38/+0x3C/+0x40 and calls Player_IsLocalPlayer_1 (0x008E6AAC). The latter first compares a helper-derived identity to a global object's +0x54 field, then compares the 64-bit Player identity against GameFacade_GetLocalPlayerUserID (0x015F5FD4). This is a bool predicate, not the assignment itself.
+- CameraControllerBase_set_TargetEntity (0x017CFC6C) writes target at controller +0x10. CameraControllerManager_ChangeCamera (0x017D0384) writes its incoming r3 entity pointer into selected controller +0x10 at 0x017D0458. FollowCamera_zn_F_NQ checks that current target is Player-compatible and validates/falls back. Still need the upstream caller to prove the supplied entity is the local player.
+- Ghidra #9 emits C-like text but its output is unreliable (unrecovered registers, bogus loops/unreachable blocks/PIC warnings). It does not provide a trustworthy semantic confirmation beyond method entry/boundary alignment; Capstone remains primary.
+- Command 101 registration site 0x00AD8D78 is confirmed, but its delegate method pointer remains unresolved. Do not treat UekDT_u_Oku0081dGRK as confirmed handler. Command 100 handler is UekDT_u_u0080qUe_u0081m, not PlayerJoin.
+- Next: resolve command-101 delegate pointer and trace the actual PlayerJoin handler; inspect registration/replication callbacks for owner assignment; trace all callers of CameraControllerManager_ChangeCamera and the source of its r3 argument. No build, J7 dump, or Pad 6 test.
