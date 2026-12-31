@@ -109,6 +109,8 @@ def main(lib_path, metadata_path, output_path, xor_key=0x4B):
         method_by_start.setdefault(m[0], []).append(m)
     decoder_arm = Cs(CS_ARCH_ARM, CS_MODE_ARM + CS_MODE_LITTLE_ENDIAN)
     decoder_thumb = Cs(CS_ARCH_ARM, CS_MODE_THUMB + CS_MODE_LITTLE_ENDIAN)
+    decoder_arm.detail = True
+    decoder_thumb.detail = True
     lines = [
         "1.39 NARROW SPAWN / OWNERSHIP / CAMERA DISASSEMBLY",
         f"ELF .text VA=0x{text_addr:08X}, bytes={len(raw)}, XOR key=0x{xor_key:02X}",
