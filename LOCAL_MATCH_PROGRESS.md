@@ -1493,3 +1493,15 @@ See `PVE_WEAPON_SELECTION_INVESTIGATION.md` for the full evidence classification
 
 ## Priority order (2026-12-31)
 Make Zombie PvE playable first (Slice 1: Revolta Mortal / Normal). FPS toggle/graphics settings work comes after the PvE slice is playable and validated. Do not start the FPS-toggle implementation ahead of Zombie PvE. Weapon-trace work in this checkpoint remains analysis-only; no APK build.
+
+
+## 2026-12-31 — Run #181 weapon-menu request capture (analysis only)
+
+- Run #181 (ID `52883019411`) completed successfully; artifact `legendary-barbosa-139-match-replay-candidate` (ID `18295138586`), GitHub artifact digest `sha256:0d9af5ffb5a9cc4590c3cce716992dd6e89ea3b1035089baa14cf3447b165aa0`.
+- User reports that on Xiaomi Pad 6, tapping MP5 in the pre-match Zombie PvE weapon menu emits `POST /ChoosePVEPrimaryWeapon` with body `08 c2 ff c4 b0 03`.
+- Protobuf decode: field 1 / varint = `907100098` (`0x36113FC2`); no field 2 or other field is present.
+- **CONFIRMED:** field 1 maps to `CSChoosePVEPrimaryWeaponReq.primary_weapon_id: UInt32` from exact 1.39 TypeDefIndex 5233 metadata. **Device-action correlation:** user reports the value was emitted on MP5 tap. An independent static weapon-catalogue row mapping the ID to MP5 is still not recovered.
+- **CONFIRMED:** `group_id: UInt64` is absent in this request. **UNRESOLVED:** this does not prove default-character semantics or that group_id is an avatar ID.
+- **UNRESOLVED:** callback response DTO/fields/success branch; do not guess a reply. `WeaponIsUnlock` exact account field is also unresolved. User reports backpack `local_items=0`, `clothes=4`, Adam only, and Eve must be unlocked before MP5 is accepted; these observations do not identify the exact unlock field.
+- Full evidence ledger and next analysis tasks: `PVE_WEAPON_SELECTION_INVESTIGATION.md` (commit `5ffd8940273e83490cdd10a9c45205eaf6677ba9`).
+- No APK build was started by this investigation. Continue analysis only; Zombie PvE Slice 1 remains ahead of FPS settings.
