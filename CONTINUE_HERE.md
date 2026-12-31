@@ -1739,3 +1739,12 @@ No J7 dump, no Pad 6 test, no candidate/APK build. Weapon ownership remains paus
 - Server-side logging can confirm `command150_injected` after `sock.sendto`; it cannot honestly confirm `player_created`, `local_player_assigned`, or `follow_camera_target_assigned` without a client-side probe or acknowledgement.
 - Research note: `docs/research/139-command150-spawn-assessment.md`. Run #223 artifact ID `18343842993`, SHA-256 `f3de09b958dc9aae391749c90c02ce8f4287ef1a678d111c4c2efd7acbedaa63`. Run #33 artifact ID `18344002263`, SHA-256 `0bb862962b8f84514642e74cdd6c15f9cb7bba5a14d3518e94dbfd2d0085377c`.
 - No spawn patch or candidate APK has been built. Next work is to trace the receive decode helper and resolve the exact command-150 delegate pointer; only then build a one-shot candidate. Zombie PvE Step 1's +3000 ms timing remains unchanged.
+
+
+### Receive-path follow-up — runs #224 and #225
+
+- Run #224 artifact ID `18345165862`, ZIP SHA-256 `c17992173975a2ddab819ac3a7c695829a371bde64bf1bdaf014cb710d2eaa63`. It confirms `MatchGameClient_HandleRecvPacket` calls helper `0x0082DBCC` before `UDPClientMessageBase_UnSerializeMessage` at `0x01ACB318`. The helper manipulates receive-buffer/segment queues and appears to handle packet assembly; it is not a simple payload decompressor.
+- Run #225 artifact ID `18345161824`, ZIP SHA-256 `1e591e817f09a7deac49dcec395621ade42ee2053f155e0426100221941199e7`. It disassembled helper `0x008DAE68` used by `UnSerializeMessage`; this performs object/type validation and reference-count handling, not an obvious compression/decompression step. No confirmed decompressor has been identified in the traced receive path.
+- Thus the 17-byte command-150 packet payload mismatch remains unresolved. It may be a fragment/partial message whose full reassembled payload is larger, or the registered delegate binding may not be the candidate `_gCn_UL`. The exact runtime delegate and reassembled payload length must be observed before packet construction.
+- Next investigation: instrument the command-150 registration at `0x00ADAB1C` and the post-reassembly dispatch immediately before `UDPClientMessageBase_UnSerializeMessage`; capture the resolved delegate target, full reassembled byte count, and actual DTO UnSerialize method. Do not dump credential/token fields.
+- No server injection or APK build has been made. The one-shot server send remains `_replay_udp_stream -> sock.sendto(packet, addr)`, after the initial scene-ready stream; exact client-ready timing still needs validation. Step 1 +3000 ms is unchanged.
