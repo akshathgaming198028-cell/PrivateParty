@@ -23,12 +23,24 @@ on:
 
 permissions:
   contents: read
+  actions: write
 
 jobs:
   analyze:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      - name: Cancel unintended build runs (one-time)
+        if: github.event_name == 'push' && github.event.head_commit.message == 'analysis: cancel accidental build runs'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set +e
+          for run_id in 52925548592 52925543893 52925544022; do
+            echo "Cancelling unintended build run $run_id"
+            gh api --method POST "repos/$GH_REPO/actions/runs/$run_id/cancel"
+          done
       - uses: actions/checkout@v4
       - name: Download retained captures
         env:
