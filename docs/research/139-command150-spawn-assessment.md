@@ -110,3 +110,12 @@ The local profile store has `nickname`, `avatar_id`, `profile.selected_profile_i
 ## 5. Runtime-stage observability
 
 The server can truthfully log `command150_injected` after its `sock.sendto` call. It cannot independently log client-internal `player_created`, `local_player_assigned`, or `follow_camera_target_assigned` without a client-side probe or explicit acknowledgement from the client. Do not emit those as successful server logs merely because the packet was sent.
+
+
+## Receive-path follow-up — runs #224 and #225
+
+- Run #224 artifact ID `18345165862`, ZIP SHA-256 `c17992173975a2ddab819ac3a7c695829a371bde64bf1bdaf014cb710d2eaa63`: `MatchGameClient_HandleRecvPacket` calls `0x0082DBCC` before `UDPClientMessageBase_UnSerializeMessage` at `0x01ACB318`. The helper manipulates receive-buffer/segment queues and appears to handle packet assembly.
+- Run #225 artifact ID `18345161824`, ZIP SHA-256 `1e591e817f09a7deac49dcec395621ade42ee2053f155e0426100221941199e7`: `0x008DAE68`, called from `UnSerializeMessage`, performs object/type validation and reference-count handling; it is not an obvious decompressor.
+- No confirmed decompression step has been found in the traced receive path. The 17-byte payload may still be a fragment/partial message whose full reassembled payload is larger, or the command-150 delegate binding may not be `_gCn_UL`. Exact delegate target and post-reassembly payload length remain mandatory before generating bytes.
+- Next: instrument registration at `0x00ADAB1C` and post-reassembly dispatch before `0x01ACB318` to capture the actual delegate target, reassembled byte count, and DTO UnSerialize method. Avoid logging credentials/tokens.
+- No injection, APK build, or device spawn test has occurred. Step 1 +3000 ms remains unchanged.
