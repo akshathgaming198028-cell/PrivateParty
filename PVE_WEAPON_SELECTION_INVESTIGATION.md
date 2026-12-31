@@ -115,3 +115,47 @@ The run #44 artifact `139-feature-method-decompilation` (ID `18253196056`) was d
 - Trace the call sites from the Special and Character tabs to identify where `weapon` and `groupid` originate.
 - Trace `PrimaryWeapon`, `CurrentAvatarDefaultWeapon`, `AvatarDefaultWeapon`, `AllPVEWeapons`, and `WeaponIsUnlock` to the account fields.
 - Keep all findings within Zombie PvE Slice 1. No build or implementation is authorized by this investigation checkpoint.
+
+
+## 2026-12-31 — Run #181 pre-match weapon request capture
+
+**Run/artifact provenance**
+- Incremental candidate workflow run **#181**, run ID `52883019411`, source commit `cb0b96d0e65ac9c7962e101f2846cbcb6d2e9066`.
+- Artifact: `legendary-barbosa-139-match-replay-candidate`, artifact ID `18295138586`.
+- GitHub artifact digest: `sha256:0d9af5ffb5a9cc4590c3cce716992dd6e89ea3b1035089baa14cf3447b165aa0`.
+- Workflow completed successfully. The digest is GitHub's artifact ZIP digest; it is not a separately computed digest of the installed APK.
+- Device observation supplied after the run: Xiaomi Pad 6, one MP5 tap; request observed on repeated taps. This is a pre-match Zombie PvE menu action, before matchmaking or character spawn.
+
+**Captured request**
+- Path: `POST /ChoosePVEPrimaryWeapon`.
+- Body: `08 c2 ff c4 b0 03` (6 bytes).
+- Protobuf decode: `08` = field number 1, wire type 0 (varint); following varint decodes to decimal `907100098` = `0x36113FC2`.
+- No second field or other field is present in this six-byte body.
+
+**Field identity**
+- **CONFIRMED:** field 1 is `primary_weapon_id`. Exact 1.39 TypeDefIndex 5233 `CSChoosePVEPrimaryWeaponReq` declares `primary_weapon_id: UInt32` and `group_id: UInt64`; this matches field 1's varint encoding and the field-1 request observation. The type/member evidence is from the run #44 exact-1.39 metadata already recorded above; the observed wire tag/value is from the run #181 device log supplied by the user.
+- **CONFIRMED as device-action correlation, not independently as a static game-data lookup:** the user reports this exact value was emitted by the client after tapping MP5 in the Zombie PvE menu. Therefore `907100098 (0x36113FC2)` is the client ID used for the MP5 tap in this tested build/menu.
+- **NOT YET CONFIRMED from an independent 1.39 weapon catalogue/data-table source:** no extracted source row or static mapping from `0x36113FC2` to the display name `MP5` has yet been located in the checked repository evidence. Do not describe this as a separately code-proven catalogue mapping until that row/table is recovered.
+
+**Absent group_id**
+- **CONFIRMED:** field 2 (`group_id: UInt64`) is absent from the observed request. The entire request contains only field 1.
+- **NOT CONFIRMED:** absence does not by itself prove “default character”. For protobuf, an omitted scalar may mean its default/zero value or that the sender did not populate it; it does not identify the semantic meaning of that default.
+- **NOT CONFIRMED:** `group_id` is the avatar ID. The earlier nearby avatar methods and the Eve-unlock observation are suggestive context only. The caller's argument provenance and the exact field consumer still need disassembly. Do not equate `group_id` with Eve/Adam/avatar ID.
+
+**Response callback**
+- **CONFIRMED:** client callback metadata is `UIModelPVE+<ChoosePVEPrimaryWeapon>c__AnonStorey0.<>m__0(HttpErrorCode, Object)`, RVA `0x01565B5C–0x01565DB8`.
+- **NOT YET CONFIRMED:** the callback's accepted `HttpErrorCode`, whether it casts/reads `res`, concrete response DTO, required response fields, and the exact local state update. The run #181 device request log does not include the callback body or response acceptance trace. The request bytes do not determine the reply contract.
+- **Implementation consequence:** do not implement a guessed empty or generic success reply. Callback disassembly and a response-side device trace are still required.
+
+**Eve / account unlock**
+- **CONFIRMED from user-reported account observation:** this account's backpack reply shows `local_items=0`, `clothes=4`, and Adam as the only character; the device UI indicates Eve must be unlocked before MP5 is accepted.
+- **CONFIRMED from exact 1.39 metadata already recovered:** `CSGetBackpackRes` exposes `items` and `selected_items`; `CSSharedAvatarData` exposes `pvePrimaryWeapon`; `UIModelPVE.WeaponIsUnlock(UInt32 weaponID)` exists.
+- **NOT YET CONFIRMED:** which exact field or nested collection `WeaponIsUnlock` reads for character/avatar unlock status. `local_items=0` and `clothes=4` are counts/observations, not proof of the unlock storage field. The method body and the relevant character inventory DTO/field must be traced before naming the field.
+- Do not conflate weapon ownership, character unlock ownership, and selected PVE primary weapon; they may be separate account fields.
+
+**Next analysis-only tasks**
+1. Recover the exact 1.39 weapon catalogue/data-table row for `0x36113FC2` and its MP5 display-name mapping.
+2. Disassemble `ChoosePVEPrimaryWeapon` and callback; identify response DTO and success criteria.
+3. Trace the caller's `groupid` argument and all callers of `WeaponIsUnlock`; identify the exact Eve unlock field/collection and whether that check gates MP5 selection.
+4. Trace account/backpack serializers for `items`, `selected_items`, character/avatar ownership, and `pvePrimaryWeapon`.
+5. No APK build. Keep PvE Slice 1 first; do not start FPS-toggle work.
