@@ -95,6 +95,31 @@ jobs:
           out.write_text("\n".join(lines) + "\n", encoding="utf-8")
           print("\n".join(lines[:500]))
           PY
+      - name: Package MSDK cache implementation and callers
+        if: always()
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import os, shutil
+          root = Path(os.environ["RUNNER_TEMP"]) / "decompiled" / "sources"
+          out = Path("msdk-source-evidence")
+          needles = ("SharedPrefStorage", "StorageCache", "com.garena.msdk.token_cache",
+                     "GuestAccessToken", "GuestOpenID", "guest_access_token", "guest_open_id")
+          count = 0
+          if root.exists():
+              for path in root.rglob("*.java"):
+                  try:
+                      raw = path.read_text(errors="replace")
+                  except Exception:
+                      continue
+                  if any(key in raw for key in needles):
+                      target = out / path.relative_to(root)
+                      target.parent.mkdir(parents=True, exist_ok=True)
+                      shutil.copyfile(path, target)
+                      count += 1
+          print("Copied MSDK cache/credential source files:", count)
+          PY
+          if [ -d msdk-source-evidence ]; then zip -qr msdk-source-evidence.zip msdk-source-evidence; fi
       - name: Preserve JADX diagnostics
         if: always()
         run: |
@@ -105,6 +130,7 @@ jobs:
           name: 139-msdk-storage-report
           path: |
             msdk-storage-report.txt
+            msdk-source-evidence.zip
             jadx.log
           if-no-files-found: error
           retention-days: 30

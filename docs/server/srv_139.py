@@ -41,7 +41,8 @@ PROFILE_LOCK = threading.RLock()
 from guest_accounts import GuestAccountStore
 ACCOUNT_STORE = GuestAccountStore(PROFILE_PATHS[0])
 
-# A 404 from MajorLogin is the 1.39 client's NewUser UI signal. The client
+# A 404 from MajorLogin is the 1.39 client's NewUser UI signal.
+# This marker is memory-only, expires quickly, and cannot authorize a later login. The client
 # proceeds to PlatformRegister; it does not automatically request a new OAuth
 # guest grant. Keep a short-lived, process-local authorization for the UID that
 # this MajorLogin just prepared, so stale SDK credentials restored by Android
