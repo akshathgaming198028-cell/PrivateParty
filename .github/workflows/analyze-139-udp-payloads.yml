@@ -8,6 +8,7 @@ on:
     paths:
       - ".github/workflows/analyze-139-udp-payloads.yml"
       - "tools/analyze_139_udp_payloads.py"
+      - "tools/scan_139_cmd150.py"
       - "tools/analyze_139_http_login.py"
       - "tools/analyze_139_aux_tcp.py"
       - "tools/analyze_139_all_network_flows.py"
@@ -75,6 +76,7 @@ jobs:
           name: 139-decrypted-udp-payload-structure
           path: |
             build/udp-payload-analysis.json
+            build/cmd150-packets.json
             build/http-login-analysis.json
             build/aux-tcp-analysis.json
             build/all-network-flows.json
