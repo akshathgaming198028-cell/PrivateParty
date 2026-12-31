@@ -158,6 +158,10 @@ yTXBUny_r_zu007FmBi yTXBUny_r_zu007FmBi 0x00E1155C 0x00E1167C
 yTXBUny_RPiKu0082qV yTXBUny_RPiKu0082qV 0x00E65728 0x00E65740
 helper_021F5128 helper_021F5128 0x021F5128 0x021F56F0
 
+# Confirmed player-create/local-owner/camera path discovered in Capstone run #209.
+yTXBUny_u0082nl_A_f yTXBUny_u0082nl_A_f 0x00E68808 0x00E69518
+yTXBUny_LzK__oY yTXBUny_LzK__oY 0x00E57914 0x00E58E74
+yTXBUny_meQussw yTXBUny_meQussw 0x00E5A384 0x00E5B36C
 # Additional MatchGame player field setter/mutation candidates.
 yTXBUny_mU_FmZQ yTXBUny_mU_FmZQ 0x00E5BDCC 0x00E5BF30
 yTXBUny_ju007FjS_mZ yTXBUny_ju007FjS_mZ 0x00E59BA4 0x00E59C60
