@@ -40,7 +40,7 @@ EXACT = {
     "CameraControllerManager_ChangeCamera",
     "CameraControllerManager_GetCameraController", "CameraControllerBase_LateUpdate",
     "ArenaPlayerManager_CreatePlayers", "ArenaPlayerManager_OnUmaDCReady", "ArenaPlayerManager_Start",
-    "PlayerNetwork__ctor", "PlayerNetwork_PlayerBaseProfile", "Player_CreatePlayer_1",
+    "PlayerNetwork__ctor", "PlayerNetwork_PlayerBaseProfile", "Player_CreatePlayer_1", "Player_InitWhenAvatarReady",
     "GameFacade_CurrentLocalPlayer", "GameFacade_GetLocalPlayerUserID", "GameFacade_IsOnlineGame", "GameFacade_CurrentCameraControllerManager",
     "GameFacade_LoadMPBattleGame", "GameFacade_LoadMPWaitingGame",
     "yOHrnqZ_OnPreloadLoaded", "yOHrnqZ_NzFHsa_", "yOHrnqZ_Opu007FW_OC", "yOHrnqZ_OnSceneLoaded",
