@@ -1234,3 +1234,8 @@ Continue analysis only: disassemble request caller, callback and both ProtoMembe
 
 ## Priority order (2026-12-31)
 Make Zombie PvE playable first (Slice 1: Revolta Mortal / Normal). FPS toggle/graphics settings work comes after the PvE slice is playable and validated. Do not start the FPS-toggle implementation ahead of Zombie PvE. Weapon-trace work in this checkpoint remains analysis-only; no APK build.
+
+
+## 2026-12-31 — Run #181 weapon request capture
+
+Read `PVE_WEAPON_SELECTION_INVESTIGATION.md` for the complete ledger. Run #181 (ID `52883019411`) completed successfully; artifact `legendary-barbosa-139-match-replay-candidate`, ID `18295138586`, digest `sha256:0d9af5ffb5a9cc4590c3cce716992dd6e89ea3b1035089baa14cf3447b165aa0`. User reports the pre-match MP5 tap emitted `POST /ChoosePVEPrimaryWeapon` body `08 c2 ff c4 b0 03`: field 1 varint `907100098 / 0x36113FC2`, with no other fields. Exact 1.39 DTO metadata confirms field 1 is `primary_weapon_id: UInt32`; the MP5 mapping is currently device-action correlation, not an independently recovered catalogue row. Field 2 `group_id` is absent, but this does not establish default-character semantics or avatar-ID meaning. Callback response requirements and the exact Eve unlock field read by `WeaponIsUnlock` remain unresolved. User reports backpack `local_items=0`, `clothes=4`, Adam only, and Eve must be unlocked before MP5 is accepted. No new APK build. Next: recover weapon catalogue row, disassemble caller/callback, trace groupid source and `WeaponIsUnlock` account field. Keep Zombie PvE first; FPS work later.
