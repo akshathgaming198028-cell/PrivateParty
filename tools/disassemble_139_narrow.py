@@ -73,6 +73,12 @@ DIRECT = {
     "Helper_021F5128": 0x021F5128,
     "MatchGameClient_RecvDecodeHelper_0082DBCC": 0x0082DBCC,
     "MatchGameClient_RecvParseHelper_0082E0E4": 0x0082E0E4,
+    "MessageReaderFactory_008DAE68": 0x008DAE68,
+    "MessageReaderLookup_00675948": 0x00675948,
+    "MessageReaderTypeResolve_006759D0": 0x006759D0,
+    "MessageDecodeHelper_00674928": 0x00674928,
+    "MessageDecodeHelper_00675D48": 0x00675D48,
+    "MessageCreateHelper_01B424D4": 0x01B424D4,
 }
 
 def walk(node, out):
