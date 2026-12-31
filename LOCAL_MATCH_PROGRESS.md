@@ -1822,3 +1822,20 @@ No J7 dump, no Pad 6 test, no candidate/APK build. Weapon ownership remains paus
 - Camera manager candidate `yTXBUny_LzK__oY` at `0x00E57914` calls `CameraControllerManager_ChangeCamera` at `0x00E58424` and `0x00E586FC`; second call's `r3` comes from `[sl,#0x0C]` at `0x00E586E8`. It is not yet proven to be the local Player; earlier `CurrentLocalPlayer()` call at `0x00E57A50` has not been data-flow linked to this argument.
 - `Player_CreatePlayer_1` at `0x01002B6C` is called from `0x00E68C8C` and `0x00E68D28`; its `Player_IsLocalPlayer` call at `0x010031FC` is a predicate, not proof it owns the assignment.
 - Next: resolve command-101 handler pointer/message/ID store and trace the ChangeCamera argument. No build, patch, J7 dump, or Pad 6 test.
+
+
+## 2026-12-31 follow-up — Capstone run #218: client JoinMatch request construction
+
+- Branch HEAD verified as `f782e657171eb06928e0563f80fce51c5a3c5c87` (commit message: identify the client JoinMatch request serializer and send callsite). Push workflow run #218 (`52926421606`) completed successfully; artifact `139-spawn-narrow-method-bodies`, ID `18314165850`, SHA-256 `b1b1dbdb267c568914aa6ed3d48fa90ad3647b6e87d0bcf9d469a240a845c2d6`.
+- **Confirmed client send path:** `Su007Fu007FvnjM.Opu007FW_OC` at `0x00AB1818` constructs a message object and calls `MatchGameClient.Send` at `0x021F9C50` from callsite `0x00AB1C08`, with message ID `100` (`mov r1,#0x64` at `0x00AB1C00`) and send option `2` (`mov r3,#2` at `0x00AB1C04`). This is direct instruction evidence that this method emits command 100; it is a client-side sender, distinct from the registered inbound command-100 handler.
+- The object allocated at `0x00AB1888` is metadata-resolved to `aeu007FzaPn` (TypeDefIndex 4579), a `UDPClientMessageBase` subtype. Its metadata fields are: `erCfu007Fm_` ulong +0x08; `uou0080ACVc` ulong +0x10; bytes +0x18/+0x19; ulong `u0081cAmBXk` +0x20; string +0x28; uint +0x2C; bool +0x30; uints +0x34/+0x38; bool +0x3C; `List<ulong>` +0x40; byte +0x44; bool +0x45; `List<uint>` +0x48; string +0x4C; uint +0x50; string +0x54.
+- The body visibly populates several of these fields from the current session/profile object, then sends the message. This identifies the client request DTO and send callsite, but individual field semantics and all source-value identities are not yet established. The DTO's `Serialize` body is at `0x0215B318` (metadata confirms the method range); that body was not included in run #218's disassembly output, so exact wire-field order/encoding remains to be extracted.
+- **Do not conflate** this outbound command-100 request with the inbound command-100 handler `UekDT_u_u0080qUe_u0081m` (`0x00AD35C4`), which receives `i_u0080u0080tuP` and calls the local-player add method. The two sides use distinct DTOs.
+- Command 101 remains unresolved: registration at `0x00AD8D78` is confirmed, but the exact delegate target/message DTO and 64-bit player-ID store are still not proven. The local-owner assignment remains independently confirmed at `yTXBUny_u0082nl_A_f` (`0x00E68808`).
+- No server change, patch, APK build, J7 dump, or Pad 6 test. Weapon ownership remains paused.
+
+### Next static-only targets
+1. Disassemble `aeu007FzaPn.Serialize` (`0x0215B318`) and its base writer helpers to recover exact command-100 request wire layout.
+2. Resolve the semantics/source of the two leading ulong fields and trace the remaining request fields from the session/profile object.
+3. Identify the subgame type/lifecycle represented by `Su007Fu007FvnjM` and verify whether its command-100 sender is used by mode 101.
+4. Continue command-101 delegate resolution and the local-player/camera path; do not infer that command 101 itself performs the local-player assignment.
