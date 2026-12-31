@@ -13,7 +13,7 @@ from capstone import Cs, CS_ARCH_ARM, CS_MODE_ARM, CS_MODE_THUMB, CS_MODE_LITTLE
 from elftools.elf.elffile import ELFFile
 
 EXACT = {
-    "ResDecryption_Decryption",
+    "ResDecryption__ctor", "ResDecryption_GetFileHash",\n    "ResDecryption_HashBlock", "ResDecryption_HashFinalBlock",\n    "ResDecryption_Decryption", "ResDecryption__cctor",\n    "Key_get_InitVectorKeys", "Key_get_Keys",
     "PlayerNetwork_w_EKynB", "PlayerNetwork_EGHhYfA",
     "PlayerNetwork_InitProperties", "PlayerNetwork_RSvOx_E",
     "UekDT_u_u0080qUe_u0081m",
