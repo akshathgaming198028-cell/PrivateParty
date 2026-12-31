@@ -1180,3 +1180,14 @@ No FPS overlay was added. No unrelated server, login, mode, or graphics logic wa
 - Still in progress at the manifest rebuild step; the Research PCAPdroid download is authorized with GH_TOKEN in this corrected run. No candidate artifact or embedded-module verification result yet.
 - Expected artifact name if successful: `Barbosa139-srv-39`. This is only the configured name, not a published artifact yet.
 - Next: poll run #39 through data generation, transplant verifier, signing and artifact upload. Do not install until verifier output lists all embedded runtime modules and confirms alpha_srv imports them.
+
+
+## Latest handoff — 2026-12-31
+
+- Run #39 (ID `52865056962`) is **cleared for installation**. Artifact `Barbosa139-srv-39`; signed release APK `Barbosa139-srv.apk`; SHA-256 `90a8d4fd0e45054c9cc01dfc7dd996cb100ff0c5f899a29d329cacbbc51b776b`.
+- Embedded `app.imy` import verification passed for `alpha_srv`, routing helpers, and TCP/UDP modes 1, 15, 101. The individual file-size gap is accepted as non-blocking. Do not build another APK for this.
+- Zombie PvE Slice 1 is now specified in `LOCAL_MATCH_PROGRESS.md`: Revolta Mortal (mode 101), Normal difficulty; <=3-second start; saved-look owned local character; killable zombie waves; final boss; boss-defeated win and player-health-zero loss; both outcomes show results then return to lobby.
+- The slice contract uses Smokey 2022 only for authoritative match lifecycle/state rules and 1.39 captures/client serializers for all wire messages. No 1.70 packets are to be copied. Exact 1.39 PvE wave/boss/damage/death/result message mapping remains open.
+- Full backlog remains OPEN: original 1.39 mode inventory, Classic BR, Zombie PvE beyond Slice 1, Ranked BR (route unverified), Clash Squad, Big Head (availability unverified), and Custom Rooms (later).
+- No APK build is authorized until Slice 1 reaches its finish line and PC/wire checks pass. Next work is protocol research and server-side state/test design; user can install existing run #39 and provide mode-101 observations.
+- Keep HighFPS three-key write unchanged; High FPS and Shadow toggles remain separate open items.
