@@ -1489,3 +1489,7 @@ Re-audited the actual run #44 artifact (ID 18253196056). It confirms the DTO fie
 Account evidence: `CSGetBackpackRes` exposes `selected_items` and `items`; `SelectedItems` includes `pve_primary_weapon_skin`; `CSSharedAvatarData` includes `pvePrimaryWeapon`; UIModelPVE exposes `PrimaryWeapon`, `AvatarDefaultWeapon`, `CurrentAvatarDefaultWeapon`, `AllPVEWeapons`, and `WeaponIsUnlock`. This supports an inference that weapon choices/current default are backed by account/shared-avatar state, but the exact MP5 ID, selected field flow, and `group_id` meaning remain unproven.
 
 See `PVE_WEAPON_SELECTION_INVESTIGATION.md` for the full evidence classification. Next analysis: exact caller/callback + ProtoMember generator disassembly, then trace the Special/Character tab callsites. No build.
+
+
+## Priority order (2026-12-31)
+Make Zombie PvE playable first (Slice 1: Revolta Mortal / Normal). FPS toggle/graphics settings work comes after the PvE slice is playable and validated. Do not start the FPS-toggle implementation ahead of Zombie PvE. Weapon-trace work in this checkpoint remains analysis-only; no APK build.
