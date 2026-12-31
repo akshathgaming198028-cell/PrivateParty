@@ -15,69 +15,32 @@ _LOCK = threading.RLock()
 
 class GuestAccountStore:
     def __init__(self, path):
-        candidates = path if isinstance(path, (list, tuple)) else [path]
-        self.paths = list(dict.fromkeys(Path(candidate) for candidate in candidates))
-        if not self.paths:
-            raise ValueError("at least one account-store path is required")
-        self.path = self.paths[0]
+        # Exactly one app-private file. Reject candidate lists to prevent silent
+        # reuse of accounts from shared storage or another package's directory.
+        if isinstance(path, (list, tuple)):
+            if len(path) != 1:
+                raise ValueError("guest account store requires exactly one app-private path")
+            path = path[0]
+        self.path = Path(path)
+        self.paths = [self.path]
 
     def _read(self):
-        """Read the best available account file, preferring a valid unexpired identity."""
-        fallback_data = {}
-        fallback_path = None
-        expired_data = None
-        expired_path = None
-        now = int(time.time())
-        for path in self.paths:
-            try:
-                data = json.loads(path.read_text(encoding="utf-8"))
-                if not isinstance(data, dict):
-                    continue
-            except (OSError, ValueError, TypeError):
-                continue
-            account = data.get("account")
-            if self._valid_account(account):
-                if int(account["expiry_time"]) > now:
-                    self.path = path
-                    return data
-                if expired_data is None:
-                    expired_data, expired_path = data, path
-            elif fallback_path is None:
-                fallback_data, fallback_path = data, path
-        if expired_path is not None:
-            self.path = expired_path
-            return expired_data
-        if fallback_path is not None:
-            self.path = fallback_path
-            return fallback_data
-        self.path = self.paths[0]
-        return {}
+        """Read only this install's app-private guest account file."""
+        try:
+            data = json.loads(self.path.read_text(encoding="utf-8"))
+            return data if isinstance(data, dict) else {}
+        except (OSError, ValueError, TypeError):
+            return {}
 
     def _write(self, data):
-        """Atomically write to the current store path, falling back to the next app-private path."""
-        ordered = [self.path] + [path for path in self.paths if path != self.path]
-        last_error = None
-        for path in ordered:
-            tmp = path.with_name(path.name + ".tmp")
-            try:
-                path.parent.mkdir(parents=True, exist_ok=True)
-                tmp.write_text(
-                    json.dumps(data, ensure_ascii=False, separators=(",", ":")),
-                    encoding="utf-8",
-                )
-                os.replace(str(tmp), str(path))
-                self.path = path
-                return
-            except Exception as exc:
-                last_error = exc
-                try:
-                    if tmp.exists():
-                        tmp.unlink()
-                except Exception:
-                    pass
-        if last_error is not None:
-            raise last_error
-        raise OSError("no writable guest-account path")
+        """Atomically write only to this install's app-private guest account file."""
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = self.path.with_name(self.path.name + ".tmp")
+        tmp.write_text(
+            json.dumps(data, ensure_ascii=False, separators=(",", ":")),
+            encoding="utf-8",
+        )
+        os.replace(str(tmp), str(self.path))
 
     def diagnostics(self, now=None):
         """Return path/format health without exposing account credentials."""

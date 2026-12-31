@@ -1898,3 +1898,14 @@ There are 30 cmd=8 status frames in the complete retained schedule, plus one ACK
 ### Strict next action
 
 Install and test the run #46 candidate on Xiaomi Pad 6, select Zombie PvE, and measure whether MatchmakingSussNtf arrives and the client advances within approximately 3 seconds. Record the actual screen transition, logcat and server timestamps. Do not investigate spawn, PlayerJoin identity, or camera until this Step 1 test result is known.
+
+
+## 2026-12-31 follow-up — guest registration rejection and install-scoped persistence
+
+- User's run #47 device-log summary: Zombie PvE Step 1 succeeded; the mode-101 match-found frame was sent at +3000 ms and direct PvE replay began. **Keep this timing unchanged.**
+- Confirmed source regression relative to successful run #183 (`76803faf390891e550df3fa151d1bac508430798`): #183 constructed `GuestAccountStore(PROFILE_PATHS[0])`, while #47 passed the entire `PROFILE_PATHS` list. The list included `/sdcard/Android/data/com.tech.barbosa/files/privateparty-profile.json`, a cross-package external-storage path which can survive uninstall of `com.dts.freefireth`. The #47 store searched that fallback and could resurrect a stale guest identity. This is the leading source-level explanation for the observed surviving uid 422721226 and subsequent registration account-check failure.
+- The #183 and current `/MajorRegister` request parser/handler were otherwise materially the same. The current handler raised `ValueError("PlatformRegister guest identity mismatch")` when `ACCOUNT_STORE.inspect(access_token)` returned no account or the request OpenID differed. Its old log printed only the exception class, hiding the reason. The patch now records the stage and exact safe ValueError detail; no token, OpenID, or nickname is logged.
+- Fix: production `PROFILE_PATHS` now contains only `ANDROID_PRIVATE/privateparty-profile.json` (using the runtime home directory only as a non-Chaquopy fallback), and `ACCOUNT_STORE` receives that single path. `GuestAccountStore` now rejects multiple candidate paths and reads/writes only its one configured file. Local nickname/profile persistence uses the same single app-private file. No `/sdcard/Android/data/com.tech.barbosa/...` profile fallback remains.
+- The `/MajorRegister` checks now distinguish an access-token mismatch from an OpenID mismatch and log `protobuf_parse`, `guest_account_check`, or `profile_write` stage with the exact ValueError message. This identifies the failing check if a device trace still reproduces it.
+- Regression tests cover rejection of multiple account paths and production's single-path configuration; the existing valid-registration test still verifies nickname persistence into the next `/GetLoginData` reply.
+- Zombie PvE schedule extraction and 3-second notification timing were not edited. Build/test status is pending CI; no Android runtime retest is claimed.

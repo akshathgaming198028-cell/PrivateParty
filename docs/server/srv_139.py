@@ -32,17 +32,14 @@ LOG_PATHS = [
     '/sdcard/Android/data/com.tech.barbosa/files/srv139.log',
     '/sdcard/Download/srv139.log',
 ]
-PROFILE_PATHS = [
-    os.path.join(
-        os.environ.get('ANDROID_PRIVATE') or os.path.expanduser('~'),
-        'privateparty-profile.json',
-    ),
-    '/sdcard/Android/data/com.tech.barbosa/files/privateparty-profile.json',
-    os.path.join(os.path.expanduser('~'), 'privateparty-profile.json'),
-]
+# Chaquopy exposes ANDROID_PRIVATE as this app's internal files directory.
+# Never fall back to another package's external/shared-storage directory: that
+# directory can survive uninstall and resurrect a stale guest identity.
+APP_PRIVATE_DIR = os.environ.get('ANDROID_PRIVATE') or os.path.expanduser('~')
+PROFILE_PATHS = [os.path.join(APP_PRIVATE_DIR, 'privateparty-profile.json')]
 PROFILE_LOCK = threading.RLock()
 from guest_accounts import GuestAccountStore
-ACCOUNT_STORE = GuestAccountStore(PROFILE_PATHS)
+ACCOUNT_STORE = GuestAccountStore(PROFILE_PATHS[0])
 
 def log(msg):
     line = msg + '\n'
@@ -1477,11 +1474,16 @@ class H(http.server.BaseHTTPRequestHandler):
         # The client metadata identifies RequestPlatformRegister(String nickname, UInt32 avatar_id)
         # and PlatformRegisterReq/Res. The exact command path remains device-trace pending.
         if self.command.upper() == 'POST' and path in ('/MajorRegister', '/PlatformRegister'):
+            register_stage = "protobuf_parse"
             try:
                 registration = parse_platform_register_request(request_body)
+                register_stage = "guest_account_check"
                 account = ACCOUNT_STORE.inspect(registration["access_token"])
-                if account is None or account.get("open_id") != registration["open_id"]:
-                    raise ValueError("PlatformRegister guest identity mismatch")
+                if account is None:
+                    raise ValueError("PlatformRegister access token does not match app-private guest account")
+                if account.get("open_id") != registration["open_id"]:
+                    raise ValueError("PlatformRegister open_id does not match app-private guest account")
+                register_stage = "profile_write"
                 saved = save_local_profile(
                     registration["nickname"], registration.get("avatar_id", 0)
                 )
@@ -1494,7 +1496,12 @@ class H(http.server.BaseHTTPRequestHandler):
                 ))
             except Exception as exc:
                 response = build_platform_register_response(False, "invalid registration request")
-                log("HTTP %s rejected request (%s)" % (path, type(exc).__name__))
+                detail = ("invalid UTF-8 in registration protobuf"
+                          if isinstance(exc, UnicodeError)
+                          else (str(exc) or "no detail"))
+                log("HTTP %s rejected stage=%s error=%s detail=%s" % (
+                    path, register_stage, type(exc).__name__, detail[:180]
+                ))
             self._reply(response)
             return
 

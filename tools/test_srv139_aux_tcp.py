@@ -414,25 +414,23 @@ class AuxiliaryTcpTests(unittest.TestCase):
             finally:
                 self.srv.ACCOUNT_STORE = old_store
 
-    def test_guest_account_store_falls_back_to_secondary_app_private_path(self):
+    def test_guest_account_store_rejects_multiple_paths(self):
         with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            blocker = root / "not-a-directory"
-            blocker.write_text("occupied", encoding="utf-8")
-            primary = blocker / "privateparty-profile.json"
-            secondary = root / "fallback" / "privateparty-profile.json"
+            primary = Path(tmp) / "private" / "privateparty-profile.json"
+            shared_fallback = Path(tmp) / "shared" / "privateparty-profile.json"
+            with self.assertRaisesRegex(ValueError, "exactly one app-private path"):
+                self.srv.GuestAccountStore([primary, shared_fallback])
 
-            first_process = self.srv.GuestAccountStore([primary, secondary])
-            grant = first_process.grant(now=1800000000)
-            self.assertEqual(first_process.path, secondary)
-            self.assertTrue(secondary.is_file())
-
-            restarted = self.srv.GuestAccountStore([primary, secondary])
-            account = restarted._read()["account"]
-            self.assertTrue(restarted._valid_account(account))
-            self.assertGreater(account["expiry_time"], __import__("time").time())
-            self.assertEqual(restarted.path, secondary)
-            self.assertEqual(restarted.major_login()["uid"], grant["uid"])
+    def test_production_profile_store_has_only_one_private_path(self):
+        self.assertEqual(len(self.srv.PROFILE_PATHS), 1)
+        self.assertEqual(
+            self.srv.ACCOUNT_STORE.path,
+            Path(self.srv.PROFILE_PATHS[0]),
+        )
+        self.assertNotEqual(
+            str(self.srv.ACCOUNT_STORE.path),
+            "/sdcard/Android/data/com.tech.barbosa/files/privateparty-profile.json",
+        )
 
     def test_guest_account_store_generates_and_validates_local_credentials(self):
         with tempfile.TemporaryDirectory() as tmp:
