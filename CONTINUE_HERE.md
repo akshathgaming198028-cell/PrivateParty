@@ -1552,3 +1552,13 @@ No J7 dump, no Pad 6 test, no candidate/APK build. Weapon ownership remains paus
 - Capstone run #212 artifact ID `18311047407`; run #213 artifact ID `18312246552`; Ghidra #13 artifact ID `18310559198`. Ghidra C-like output is unreliable and does not independently confirm the instruction-level reconstruction.
 - `PlayerNetwork.w_EKynB` direct caller remains `PlayerNetwork_InitProperties` at `0x0094F008`; no direct caller to `EGHhYfA` found in scanned ranges.
 - No build, no J7 dump, no Pad 6 test. Next: inspect pGrcqix mode/lifecycle and command-101 delegate resolution, then continue replication bind.
+
+
+## 2026-12-31 follow-up — Capstone #214
+
+- Verified branch HEAD: `980e53c82f74343bfed77f66932ab33018cfa702`. Capstone run #214 (`52922209098`) completed successfully; artifact `18312870227`.
+- Command 101 registration confirmed at `0x00AD8D78` / delegate construction `0x00AD8D4C` inside `UekDT_u_oZhEIs_` (`0x00AD886C`), but handler method pointer remains unresolved through GOT/metadata table `0x02D567FC`. No command-101 message type or 64-bit ID store can yet be claimed.
+- Local-owner route remains `yTXBUny_u0082nl_A_f` (`0x00E68808`) -> `Player_IsLocalPlayer_1` callsite `0x00E6892C`; matching path stores Player into `yTXBUny.clPeVU_ + 0x10` at `0x00E68DCC`, then sets FollowCamera target with `CameraControllerBase_set_TargetEntity` at `0x00E68E54`. Predicate uses client/game identity and 64-bit account-ID fallback (`GameFacade.GetLocalPlayerUserID`), not a standalone boolean flag.
+- Camera manager caller candidate: `yTXBUny_LzK__oY` (`0x00E57914`) calls `CameraControllerManager_ChangeCamera` at callsites `0x00E58424` and `0x00E586FC`. At the second, entity argument `r3` comes from `[sl,#0x0C]` (`0x00E586E8`). It is not yet proven this pointer is the local Player. The earlier `CurrentLocalPlayer()` result at `0x00E57A50` is not yet traced into that argument.
+- `Player_CreatePlayer_1` (`0x01002B6C`) is called at `0x00E68C8C` and `0x00E68D28`; it invokes `Player_IsLocalPlayer` at `0x010031FC`, but is not itself the confirmed owner-assignment method.
+- Next: resolve command-101 delegate target/message/ID store and trace `[sl,#0x0C]` to determine whether the ChangeCamera caller passes the local Player. No build, patch, J7 dump, or device test.
