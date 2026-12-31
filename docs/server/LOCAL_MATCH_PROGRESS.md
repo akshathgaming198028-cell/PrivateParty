@@ -3059,7 +3059,7 @@ Detailed confirmed-vs-unresolved ledger and next evidence steps: `PVE_WEAPON_SEL
 
 ## 2026-12-31 — Separate LDPlayer graphics whitelist finding
 
-User reports the same 1.39 build in LDPlayer 64-bit shows High FPS, Shadow and Brightness rows. This confirms a matching emulator whitelist result with the relevant UI flags; it does not prove any Pad 6 match.
+User reports the same 1.39 build in LDPlayer 64-bit shows High FPS, Shadow and Brightness rows. High FPS visibility confirms the selected row has bShowHighFramerateUI=true. Shadow visibility can come from either an existing ShowShadow PlayerPrefs key or the row's bEnableRTShadow flag. Brightness is not in the DevSpecWhitelistData schema and needs a separate UI-gate trace. Nothing here proves a Pad 6 match.
 
 Run #44 artifact `139-feature-method-decompilation` (ID 18253196056; SHA-256 `2e8231c3ef404573e1ad9ff439d86d332bdebae57a108692f7e05631a5d54112`) confirms the four matcher inputs:
 - device model: `SystemInfo.deviceModel`, RVA 0x02314950
