@@ -15,20 +15,94 @@ _LOCK = threading.RLock()
 
 class GuestAccountStore:
     def __init__(self, path):
-        self.path = Path(path)
+        candidates = path if isinstance(path, (list, tuple)) else [path]
+        self.paths = list(dict.fromkeys(Path(candidate) for candidate in candidates))
+        if not self.paths:
+            raise ValueError("at least one account-store path is required")
+        self.path = self.paths[0]
 
     def _read(self):
-        try:
-            data = json.loads(self.path.read_text(encoding="utf-8"))
-            return data if isinstance(data, dict) else {}
-        except (OSError, ValueError, TypeError):
-            return {}
+        """Read the best available account file, preferring a valid unexpired identity."""
+        fallback_data = {}
+        fallback_path = None
+        expired_data = None
+        expired_path = None
+        now = int(time.time())
+        for path in self.paths:
+            try:
+                data = json.loads(path.read_text(encoding="utf-8"))
+                if not isinstance(data, dict):
+                    continue
+            except (OSError, ValueError, TypeError):
+                continue
+            account = data.get("account")
+            if self._valid_account(account):
+                if int(account["expiry_time"]) > now:
+                    self.path = path
+                    return data
+                if expired_data is None:
+                    expired_data, expired_path = data, path
+            elif fallback_path is None:
+                fallback_data, fallback_path = data, path
+        if expired_path is not None:
+            self.path = expired_path
+            return expired_data
+        if fallback_path is not None:
+            self.path = fallback_path
+            return fallback_data
+        self.path = self.paths[0]
+        return {}
 
     def _write(self, data):
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self.path.with_name(self.path.name + ".tmp")
-        tmp.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-        os.replace(str(tmp), str(self.path))
+        """Atomically write to the current store path, falling back to the next app-private path."""
+        ordered = [self.path] + [path for path in self.paths if path != self.path]
+        last_error = None
+        for path in ordered:
+            tmp = path.with_name(path.name + ".tmp")
+            try:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                tmp.write_text(
+                    json.dumps(data, ensure_ascii=False, separators=(",", ":")),
+                    encoding="utf-8",
+                )
+                os.replace(str(tmp), str(path))
+                self.path = path
+                return
+            except Exception as exc:
+                last_error = exc
+                try:
+                    if tmp.exists():
+                        tmp.unlink()
+                except Exception:
+                    pass
+        if last_error is not None:
+            raise last_error
+        raise OSError("no writable guest-account path")
+
+    def diagnostics(self, now=None):
+        """Return path/format health without exposing account credentials."""
+        current = int(time.time() if now is None else now)
+        result = []
+        for path in self.paths:
+            exists = path.is_file()
+            data = {}
+            if exists:
+                try:
+                    loaded = json.loads(path.read_text(encoding="utf-8"))
+                    data = loaded if isinstance(loaded, dict) else {}
+                except (OSError, ValueError, TypeError):
+                    data = {}
+            account = data.get("account")
+            valid = self._valid_account(account)
+            expiry = account.get("expiry_time") if isinstance(account, dict) else None
+            result.append({
+                "path": str(path),
+                "exists": exists,
+                "bytes": path.stat().st_size if exists else 0,
+                "valid": valid,
+                "unexpired": bool(valid and int(expiry) > current),
+            })
+        return result
 
     def grant(self, now=None):
         """Create once per install; repeated grant requests are idempotent."""
@@ -62,16 +136,33 @@ class GuestAccountStore:
 
     @staticmethod
     def _valid_account(account):
-        return (isinstance(account, dict)
-                and isinstance(account.get("uid"), int)
-                and isinstance(account.get("open_id"), str)
-                and len(account["open_id"]) == 32
-                and isinstance(account.get("access_token"), str)
-                and len(account["access_token"]) == 64
-                and isinstance(account.get("refresh_token"), str)
-                and len(account["refresh_token"]) == 64
-                and isinstance(account.get("session_secret"), str)
-                and len(account["session_secret"]) == 64)
+        def is_hex(value, length):
+            if not isinstance(value, str) or len(value) != length:
+                return False
+            try:
+                bytes.fromhex(value)
+                return True
+            except ValueError:
+                return False
+
+        expiry = account.get("expiry_time") if isinstance(account, dict) else None
+        refresh_expiry = account.get("refresh_expiry_time") if isinstance(account, dict) else None
+        return (
+            isinstance(account, dict)
+            and isinstance(account.get("uid"), int)
+            and not isinstance(account.get("uid"), bool)
+            and account["uid"] > 0
+            and is_hex(account.get("open_id"), 32)
+            and is_hex(account.get("access_token"), 64)
+            and is_hex(account.get("refresh_token"), 64)
+            and is_hex(account.get("session_secret"), 64)
+            and isinstance(expiry, int)
+            and not isinstance(expiry, bool)
+            and expiry > 0
+            and isinstance(refresh_expiry, int)
+            and not isinstance(refresh_expiry, bool)
+            and refresh_expiry >= expiry
+        )
 
     @staticmethod
     def _grant_response(account):

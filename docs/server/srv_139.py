@@ -42,7 +42,7 @@ PROFILE_PATHS = [
 ]
 PROFILE_LOCK = threading.RLock()
 from guest_accounts import GuestAccountStore
-ACCOUNT_STORE = GuestAccountStore(PROFILE_PATHS[0])
+ACCOUNT_STORE = GuestAccountStore(PROFILE_PATHS)
 
 def log(msg):
     line = msg + '\n'
@@ -122,7 +122,23 @@ def _stored_highfps_account():
         log('HighFPS probe boot identity lookup failed (%s)' % type(exc).__name__)
     return None
 
+
+def _log_guest_account_store_status(stage):
+    """Log app-private candidate paths and account health, never credential values."""
+    try:
+        for item in ACCOUNT_STORE.diagnostics():
+            log('GuestAccountStore stage=%s path=%s exists=%s bytes=%d valid=%s unexpired=%s' % (
+                stage, item['path'], item['exists'], item['bytes'],
+                item['valid'], item['unexpired']
+            ))
+    except Exception as exc:
+        log('GuestAccountStore diagnostics failed stage=%s (%s)' % (
+            stage, type(exc).__name__
+        ))
+
+
 log('srv139 module loaded')
+_log_guest_account_store_status('startup')
 if MODE_TCP_SCHEDULES_IMPORT_ERROR is None:
     log('loaded mode TCP schedules: %s' % sorted(MODE_TCP_SCHEDULES))
 else:
@@ -1528,8 +1544,20 @@ class H(http.server.BaseHTTPRequestHandler):
         if path == '/MajorLogin':
             account = ACCOUNT_STORE.major_login()
             if account is None:
-                self._reply(b'', code=401)
-                log('HTTP MajorLogin rejected: no local guest account')
+                # A stale client-side OAuth token must not trap the client in a
+                # MajorLogin/401 retry loop. Prepare an idempotent local grant,
+                # then use the client's known 404/NewUser path so it requests
+                # /oauth/guest/token/grant and receives this same account.
+                _log_guest_account_store_status('MajorLogin-missing-account')
+                try:
+                    grant = ACCOUNT_STORE.grant()
+                    log('HTTP MajorLogin prepared guest regrant uid=%d' % grant['uid'])
+                except Exception as exc:
+                    log('HTTP MajorLogin guest regrant failed (%s)' % type(exc).__name__)
+                    self._reply(b'', code=500)
+                    return
+                self._reply(b'', code=404)
+                log('HTTP MajorLogin returned NewUser 404 to restart guest grant')
                 return
             # The 1.39 client treats HTTP 404 as PropID_LoginRetNewUser.
             # Scope that signal to this install's first login only; returning

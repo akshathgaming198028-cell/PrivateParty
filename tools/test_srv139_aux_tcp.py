@@ -382,6 +382,58 @@ class AuxiliaryTcpTests(unittest.TestCase):
         self.assertEqual(replies[0][0], b"")
         self.assertEqual(replies[0][1], 502)
 
+    def test_major_login_missing_account_prepares_idempotent_guest_regrant(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            old_store = self.srv.ACCOUNT_STORE
+            store = self.srv.GuestAccountStore(Path(tmp) / "privateparty-profile.json")
+            self.srv.ACCOUNT_STORE = store
+            try:
+                missing = self._invoke_http(
+                    "/MajorLogin", method="POST", body=bytes(762),
+                    headers={"Content-Type": "application/octet-stream"})
+                self.assertEqual(missing.status, 404)
+                self.assertEqual(missing.wfile.getvalue(), b"")
+
+                account = store.snapshot()["account"]
+                self.assertTrue(store._valid_account(account))
+                self.assertGreater(account["expiry_time"], __import__("time").time())
+
+                grant_body = b"uid=&password=&response_type=token&client_type=2"
+                grant_reply = self._invoke_http(
+                    "/oauth/guest/token/grant", method="POST", body=grant_body,
+                    headers={"Content-Type": "application/x-www-form-urlencoded"})
+                self.assertEqual(grant_reply.status, 200)
+                grant = json.loads(grant_reply.wfile.getvalue())
+                self.assertEqual(grant["uid"], account["uid"])
+                self.assertEqual(grant["access_token"], account["access_token"])
+
+                relaunched = self.srv.GuestAccountStore(store.paths)
+                reloaded = relaunched.major_login()
+                self.assertIsNotNone(reloaded)
+                self.assertEqual(reloaded["uid"], account["uid"])
+            finally:
+                self.srv.ACCOUNT_STORE = old_store
+
+    def test_guest_account_store_falls_back_to_secondary_app_private_path(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            blocker = root / "not-a-directory"
+            blocker.write_text("occupied", encoding="utf-8")
+            primary = blocker / "privateparty-profile.json"
+            secondary = root / "fallback" / "privateparty-profile.json"
+
+            first_process = self.srv.GuestAccountStore([primary, secondary])
+            grant = first_process.grant(now=1800000000)
+            self.assertEqual(first_process.path, secondary)
+            self.assertTrue(secondary.is_file())
+
+            restarted = self.srv.GuestAccountStore([primary, secondary])
+            account = restarted._read()["account"]
+            self.assertTrue(restarted._valid_account(account))
+            self.assertGreater(account["expiry_time"], __import__("time").time())
+            self.assertEqual(restarted.path, secondary)
+            self.assertEqual(restarted.major_login()["uid"], grant["uid"])
+
     def test_guest_account_store_generates_and_validates_local_credentials(self):
         with tempfile.TemporaryDirectory() as tmp:
             store = self.srv.GuestAccountStore(Path(tmp) / "account.json")
