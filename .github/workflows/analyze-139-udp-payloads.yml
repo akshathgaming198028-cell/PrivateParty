@@ -52,6 +52,10 @@ jobs:
             --mode-streams build/mode_streams_data.py \
             --tcp-schedules build/mode_tcp_schedule_data.py \
             --output build/udp-payload-analysis.json
+          python3 tools/scan_139_cmd150.py \\
+            --pcap-zip input/research/PCAPdroid.zip \\
+            --tcp-conv docs/server/tcp_conv.b64 \\
+            --output build/cmd150-packets.json
           python3 tools/analyze_139_http_login.py \
             --pcap-zip input/research/PCAPdroid.zip \
             --output build/http-login-analysis.json
