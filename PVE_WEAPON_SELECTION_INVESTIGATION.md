@@ -187,3 +187,12 @@ A previous non-PVE artifact (`139-resource-manager-decompilation`, artifact `182
 - Whether Eve must be added to starter inventory or ownership is checked elsewhere: **UNRESOLVED**. The local `local_items=0, clothes=4` observation is not enough to establish the client-side gate.
 
 Next: replace/extend the analysis workflow so metadata generation can finish and the PVE method bodies plus required protobuf generators are emitted in the artifact; then trace the client call chain and decode the captured inventory against verified DTO tags. No APK build.
+
+
+## 2026-12-31 — Diagnostic captured-backpack candidate #183
+
+Implemented the one-shot diagnostic route requested for Eve's unlock investigation. The POST `/GetBackpack` handler now returns `lookup_http_response('GET', '/GetBackpack')` byte-for-byte instead of generating the local profile backpack. Because the capture table has no explicit GET entry for this path, the GET lookup resolves through the existing path fallback to the checked-in captured POST fixture. The fixture is exactly **43,251 bytes**. The handler logs `DIAGNOSTIC GetBackpack captured-inventory route ACTIVE bytes=43251` when the route is used. No other gameplay route was changed.
+
+Updated the existing route regression test to assert the POST body is byte-for-byte equal to the captured GET-fallback body and exactly 43,251 bytes. The first build/test attempt used the earlier commit and failed because it still had the old local-backpack assertion; this was corrected in the test file. Protocol test workflow **#571** then passed, including the revised test. Incremental candidate build **#183** (run ID `52903648227`, head SHA `76803faf390891e550df3fa151d1bac508430798`) passed its syntax/protocol regression step and is currently in progress at **Download the existing integrated Barbosa build**. No artifact or SHA-256 is available yet; do not report a completed candidate until the run finishes and artifact hash is verified.
+
+**Pad 6 validation required after artifact is available:** install the diagnostic candidate, open Zombie PvE weapon selection, tap MP5. If the Eve message disappears / MP5 is accepted, that supports the captured inventory being the relevant unlock source. If the Eve message remains, the ownership gate is elsewhere or the captured inventory does not satisfy it. This is a diagnostic result, not a final inventory design. No final Eve item additions yet.
