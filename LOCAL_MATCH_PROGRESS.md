@@ -1718,3 +1718,23 @@ Full evidence/target-by-target report: `docs/research/139-spawn-method-decompila
 **Clean-context rerun:** added `docs/ghidra/run_map_narrow.py`, which clears every target code range before applying ARM TMode to all target ranges, then decompiles. Workflow run #2 (ID `52914763487`) is queued. This directly targets the 44 context conflicts. Capstone narrow extraction run #191 (ID `52914451625`) is also in progress after the syntax/operand fixes.
 
 No J7 dump, no Pad 6 test, no APK/candidate build. Static recovery is not exhausted. Keep Step 1 and Step 2 together in one future candidate; weapon ownership remains paused.
+
+
+## 2026-12-31 — Run #191 artifact reviewed
+
+Run #191 (ID `52914451625`) succeeded. Uploaded artifact `139-spawn-narrow-method-bodies` (artifact ID `18308627923`, 7,637,143 bytes). It contains the narrow ARM/Thumb disassembly plus Il2CppInspector metadata/types. Important distinction: **this is disassembly, not high-level decompilation**; no requested native body has yet been output as C-like pseudocode by a decompiler.
+
+Confirmed target bodies present:
+- ResDecryption helpers and Decryption (`0x01AA2B74`, 334 instructions).
+- PlayerNetwork.w_EKynB (`0x0094C728`, 647 instructions) and EGHhYfA (`0x00953660`, 638 instructions).
+- MatchGame.RegisterRepEntity (`0x01D09FD4`, 41 instructions).
+- Replication/ownership/local-player methods, including COWReplicationEntity.IsLocalEntity/RegisterEntity, ReplicationEntity.OnReplicationBind/InvokeInitialCallback, NetworkIdentity/ClientScene/NetworkBehaviour helpers, and Player.IsLocalPlayer.
+- FollowCamera method family (20+ methods), CameraControllerBase.LateUpdate and CameraControllerManager methods.
+
+Confirmed interpretation:
+- MatchGame.RegisterRepEntity obtains `entity.GetReplicationID()` (`0x01AA21EC`) and adds `(id, entity)` to `MatchGame.m_ReplicationEntitis` (Dictionary at this+0x48). Manual pseudocode and evidence are in `docs/research/139-static-recovery-check.md`.
+- PlayerNetwork.w_EKynB populates the player's `BaseProfileInfo` (`this+0x4C8`) from `msg.svu007FpCeb` (NaLeUvx DTO). Confirmed metadata-mapped assignments include nickname, banner, headpic, rank, clan, level, skin color, avatar ID, cloth list, and several pass/badge flags. This is profile population, not proof of player instantiation/local ownership/camera binding.
+- PlayerNetwork.EGHhYfA is also present but needs full comparison/decompilation before assigning exact role.
+- ResDecryption, replication/ownership/local-player and FollowCamera bodies are present as disassembly, not C-like decompiled output.
+
+Next: obtain actual high-level native pseudocode (e.g. Ghidra decompiler) for the selected methods and resolve helper/vtable calls; preserve static-only route. Do not use J7 dump unless static route is exhausted and user decides together. No build, no Pad 6 test, no candidate patch.
