@@ -39,3 +39,14 @@ Check whether the existing 1.39 Research artifacts contain post-decryption nativ
 No J7 runtime dump was attempted. No Pad 6 spawn-message experiment was started. No candidate was built. No APK was built. No device was tested.
 
 Next analysis gate: complete the authorized static method-body review using the exact Research-release native library and metadata, and validate the output quality before relying on any decompiler pseudocode. Do not synthesize spawn payloads from metadata signatures alone. Keep Step 1 and Step 2 combined in one eventual candidate; weapon ownership remains paused.
+
+## Follow-up: narrowed extraction runs #188–#191
+
+- Run #188 failed in the Resolve step because the first narrowed script did not yet exist in the workflow checkout / target-list setup was incomplete; no artifact was uploaded.
+- Run #189 failed in the Resolve step because a literal escaped newline was accidentally inserted into the Python target set, producing a SyntaxError. The logs pinpointed the exact line; no disassembly was produced.
+- Run #190 checked out commit `3d44bebcb05e422fc311e0b23bc22c5fc8d678e5`, which still contained that same malformed literal newline. Its Il2CppInspector build completed and it entered Resolve; this run is expected to fail at Python parse unless the job used a later checkout (it did not).
+- Fixed the source target-list syntax and committed `90a6990536a89c2498d41ae41a1d375b0b5f0489`.
+- Run #191 (run ID `52914451625`) is the first run using the corrected source. At checkpoint time it had downloaded the exact library and metadata, completed setup-dotnet, and was building Il2CppInspector; Resolve and artifact upload were still pending.
+- The narrowed script now targets ResDecryption and key helpers, both PlayerNetwork DTO consumers, the production UDP handler candidate, MatchGame registration, replication bind/local-entity registration, local-player authority helpers, and camera/FollowCamera methods. It emits raw ARM/Thumb disassembly with metadata-bounded ranges and call references; this is disassembly evidence, not a high-level decompiler.
+
+**No target body is yet confirmed by this narrowed extraction.** The successful gate is run #191 producing and uploading `139-spawn-narrow-method-bodies`; inspect the artifact and validate instruction quality before drawing conclusions. No build, J7 dump, or Pad 6 test.
