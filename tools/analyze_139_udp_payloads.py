@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Decode selected 1.39 UDP game messages for spawn-path research.
 
-Only structural summaries and payload hashes are emitted. No raw tokens,
-account identifiers, or decrypted payload bytes are written to the report.
+Only structural summaries and selected gameplay payload bytes are emitted.
+Known captured account UID byte sequences are zeroed before payload hex is reported.
 """
 import argparse
 import base64
@@ -29,6 +29,42 @@ TARGET_COMMANDS = {
     435, 448, 449, 455, 456, 457, 500, 501, 533, 583, 658, 1000, 1001,
     1002, 1003, 1005, 1009, 1010, 1011,
 }
+
+COMMAND_NAMES = {
+    103: "RUDP_MATCH_END",
+    104: "RUDP_START_FIRE",
+    105: "RUDP_STOP_FIRE",
+    106: "RUDP_TAKE_DAMAGE",
+    107: "RUDP_DEAD",
+    133: "RUDP_START_RELOAD",
+    134: "RUDP_STOP_RELOAD",
+    207: "RUDP_WEAPON_AMMO_IN_CLIP_SYNC",
+    248: "RUDP_FULL_AMMO",
+    253: "RUDP_PVE_TAKE_DAMAGE",
+    419: "RUDP_AI_DEAD",
+    431: "RUDP_PVE_ROUND_NOTIFY",
+    432: "RUDP_PVE_PLAYER_DAMAGE",
+    433: "RUDP_REQUESTREVIVE",
+    435: "RUDP_NOTIFYREVIVE",
+}
+PAYLOAD_HEX_COMMANDS = set(COMMAND_NAMES)
+
+
+def _redacted_payload_hex(payload, captured_uids):
+    redacted = bytearray(payload)
+    for uid in (captured_uids or {}).values():
+        try:
+            needle = struct.pack("<Q", int(uid))
+        except (TypeError, ValueError, struct.error):
+            continue
+        start = 0
+        while True:
+            index = redacted.find(needle, start)
+            if index < 0:
+                break
+            redacted[index:index + 8] = b"\\x00" * 8
+            start = index + 8
+    return bytes(redacted).hex()
 
 
 def load_module(path, name):
@@ -211,7 +247,7 @@ def binary_identity_probe(payload, captured_uids):
     return result
 
 
-def _summarize_last_packets(stream, key, limit=60):
+def _summarize_last_packets(stream, key, captured_uids=None, limit=60):
     result = []
     for delta_ms, raw in stream[-limit:]:
         item = {
@@ -228,7 +264,10 @@ def _summarize_last_packets(stream, key, limit=60):
                 "sequence_id": parsed["sequence_id"],
                 "order_id": parsed["order_id"],
                 "protobuf_shape": find_proto_shape(parsed["payload"]),
+                "command_name": COMMAND_NAMES.get(parsed["command"]),
             })
+            if parsed["command"] in PAYLOAD_HEX_COMMANDS and len(parsed["payload"]) <= 256:
+                item["payload_hex_redacted"] = _redacted_payload_hex(parsed["payload"], captured_uids)
         except Exception as exc:
             item["decode_error"] = str(exc)
         result.append(item)
@@ -301,6 +340,7 @@ def analyze_phase(stream, key, captured_uids=None):
             sample = {
                 "time_ms": delta_ms,
                 "packet_bytes": len(raw),
+                "command_name": COMMAND_NAMES.get(int.from_bytes(raw[3:5], "little")) if len(raw) >= 5 else None,
                 "payload_bytes": len(payload),
                 "send_option": parsed["send_option"],
                 "flags": parsed["flags"],
@@ -308,7 +348,10 @@ def analyze_phase(stream, key, captured_uids=None):
                 "order_id": parsed["order_id"],
                 "payload_sha256": hashlib.sha256(payload).hexdigest(),
                 "protobuf_shape": find_proto_shape(payload),
+                "command_name": COMMAND_NAMES.get(command),
             }
+            if command in PAYLOAD_HEX_COMMANDS and len(payload) <= 256:
+                sample["payload_hex_redacted"] = _redacted_payload_hex(payload, captured_uids)
             if command in (100, 101, 150):
                 # Identity probes remain boolean/hash-only; the targeted QWi audit
                 # below emits only the compact 32-bit player ID fields.
@@ -332,6 +375,7 @@ def analyze_phase(stream, key, captured_uids=None):
     return {
         "packet_count": len(stream),
         "command_counts": dict(sorted(counts.items())),
+        "command_names": {str(command): COMMAND_NAMES[command] for command in sorted(counts) if command in COMMAND_NAMES},
         "captured_major_login_uid_leading8_match_counts": dict(sorted(identity_matches.items())),
         "captured_major_login_uid_leading8_match_total": identity_match_total,
         "captured_major_login_uid_any_offset_packet_counts": dict(sorted(identity_any_offset_matches.items())),
@@ -347,7 +391,7 @@ def analyze_phase(stream, key, captured_uids=None):
         },
         "compact_player_id_packet_counts": dict(sorted(compact_id_packet_counts.items(), key=lambda item: int(item[0]))),
         "samples": {str(k): v for k, v in sorted(samples.items())},
-        "last_packets": _summarize_last_packets(stream, key),
+        "last_packets": _summarize_last_packets(stream, key, captured_uids),
         "decode_errors": {str(k): v for k, v in sorted(decode_errors.items())},
     }
 
