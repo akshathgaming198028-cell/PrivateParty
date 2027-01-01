@@ -927,3 +927,23 @@ Install/test the incremental ping-response candidate from workflow #201 (run ID 
 The APK is based on Build #55 and CI says only app.imy was replaced. Ping echo/diagnostics changed; gameplay, ammo, profile, and Step 1 +3000 ms unchanged. One device match is needed. Compare cmd=3 client send count to `UDP PING cmd=3` lines (last bad match: 87 sends). Server turnaround is not RTT; read client-reported ping. Check reliable sent/acked/pending/expired. Ammo remains blocked.
 
 Run #235 mapped response callback 0x00AEAFE4 to GCommon.PingCounter.PushPingPack(int) at 0x01A8C9B0. Run #236 is tracing PingCounter's RTT computation.
+
+
+## 2027-01-01 — Resume after device-confirmed ping fix
+
+User tested incremental ping candidate #201: client display is now ~17–18 ms (not 999+); device review reports 95 cmd=3 echoes and ~0.1–0.2 ms server turnaround. Ping fix is accepted; ammo investigation can proceed.
+
+Reliable ACK diagnostics are emitted in `/sdcard/Android/data/com.tech.barbosa/files/srv139.log` and optionally `/sdcard/Download/srv139.log`: `UDP ACK cleared=...`, `UDP RELIABLE expired ...`, and `UDP <stage> replay finished ... reliable_sent/acked/pending/expired`. ACK lines currently appear only when an ACK clears >=1 sequence; the summary appears only after the replay sender finishes. User did not see the counters in the reviewed log, so treat actual ACK health as unverified until the full log confirms a replay-finished summary or further diagnostics are added.
+
+Correction to command-101 records: profile rewrite decrypted payload length is 555 -> 554 bytes (one byte shorter); encrypted wire length remains 580 bytes, CRC7 changes and validates. Device accepted it.
+
+Next work:
+1. Finish exact one-shot validation and command-207 response contract before implementing ammo. Do not treat command 104 START_FIRE as a per-projectile event without evidence; it is a READY/FIRE state DTO.
+2. Build only the smallest ammo candidate: one validated shot, one decrement, one cmd-207 response, suppress replayed cmd-207 only for that weapon. Preserve the ping fix, profile behavior and Step 1 +3000 ms.
+3. Separately research Classic BR waiting-island and battle captures: count cmd-101 joins; decrypt and compare UID at offset 0, QWi 16777217, payload length and field layout against direct PvE. No BR build until the ammo device result is back and user confirms.
+
+Run #236 (workflow 53148336261, artifact 18405203733, artifact SHA-256 551e5597acf263e60b5260eb9f7d9e6a1054ec2aa8d71b0a63155b82be24d998) closes client RTT calculation:
+- command-3 response callback passes echoed SendTickCount to `GCommon.PingCounter.PushPingPack(int)` at RVA 0x01A8C9B0.
+- PushPingPack rejects stale/out-of-order echoes, computes elapsed time from the client's current tick source minus echoed SendTickCount, converts to milliseconds, clamps against the configured ping maximum, then calls PushPingValue.
+- PushPingValue updates the current ping and rolling aggregates/buckets (100–200, 200–300, 300–400, 400–500, 500+ ms). CurrentPingValue returns the current value while the configured sampling window remains valid, otherwise falls back to 100 ms.
+- PingSent records the send tick and resets the last-response marker; the callback's echoed tick is therefore the input used for client RTT calculation.
