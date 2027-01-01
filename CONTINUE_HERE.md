@@ -1803,3 +1803,29 @@ Candidate dry-run:
 
 Detailed evidence: `docs/research/139-command101-identity-check.md`.
 Next: only after explicit runtime-test go-ahead, integrate this one-packet rewrite into the replay path and preserve the existing +3000 ms Step 1 schedule. Keep command107/143 untouched.
+
+
+## Session-bound command-101 UID correction — 2027-01-01
+
+### Build #51 device result
+User tested Build #51 and reported the original symptom remained: character visibly replays the captured zombie run/shoot path, camera stays at sky/ghost angle, and controls do not respond. Device log showed MajorLogin served local UID **566042909**, while the previous command-101 rewrite still forced **897059078**. This confirmed the prior candidate used a research-time UID rather than the current installation's authenticated UID. It did not prove the remaining camera/control issue was solved.
+
+### Fix committed
+- Successful HTTP `POST /MajorLogin` now binds the exact UID returned in that response to the request's loopback client IP (`self.client_address[0]`).
+- Direct-PvE UDP replay looks up the authenticated MajorLogin UID using the UDP peer IP (`addr[0]`).
+- If no valid MajorLogin UID exists, replay fails closed; no stale research UID fallback.
+- Command 101 rewrite uses `session_uid` as the new UID and logs `uid_original`, `session_uid`, and `uid_new` plus QWi, sequence/order, lengths, CRCs and packet SHA-256.
+- QWi unchanged; command 107 and 143 unchanged; replay stream timestamps unchanged; Step 1 remains +3000 ms.
+
+### Regression tests
+- Dynamic session UID case uses 566042909, checks command101 UID is exactly 566042909, QWi 16777217 preserved, remaining payload bytes preserved, packet length and CRC preserved, and command107/143 byte-identical.
+- Missing authenticated MajorLogin UID and invalid UID fail closed.
+- MajorLogin test binds the response UID to the loopback source IP and confirms the map lookup returns the same UID.
+- Test workflow run #591 / ID `53098783050` completed **successfully** on commit `ef7dc15f9d36d88405ac8b00620e84b0786189b9`.
+
+### Candidate build
+- Full APK build workflow run #54 / ID `53098783042` was triggered on commit `ef7dc15f9d36d88405ac8b00620e84b0786189b9`; status/artifact pending at this checkpoint.
+- No APK/device test result for this session-bound fix yet.
+
+### Expected interpretation
+If local ownership is now accepted, the camera should have a chance to attach to the player and local input may become active. However, the captured command107/143 stream still drives the character along the recorded route and replays recorded actions. Even if controls begin responding, the character may continue to follow the prerecorded movement. This candidate does **not** yet provide server-authoritative live movement or disable the recorded path. The next phase, after verifying local ownership/camera/input, is to stop or replace the replayed movement stream and implement client-compatible local movement/state handling; do not claim this is solved by the UID correction alone.
