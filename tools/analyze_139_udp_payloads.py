@@ -273,8 +273,16 @@ def analyze_phase(stream, key, captured_uids=None):
                 "protobuf_shape": find_proto_shape(payload),
             }
             if command in (100, 101, 150):
-                # Identity probes are boolean/hash-only; never emit raw identifiers or payload bytes.
+                # Identity probes remain boolean/hash-only; the targeted QWi audit
+                # below emits only the compact 32-bit player ID fields.
                 sample["binary_identity_probe"] = binary_identity_probe(payload, captured_uids)
+            if command == 101 and len(payload) >= 12:
+                sample["join_uid_matches_captured"] = payload[:8] == struct.pack(
+                    "<Q", (captured_uids or {}).get("captured_major_login_uid", 0)
+                )
+                sample["join_compact_player_id_u32"] = int.from_bytes(payload[8:12], "little")
+            elif command in (107, 143) and len(payload) >= 4:
+                sample["compact_player_id_u32"] = int.from_bytes(payload[:4], "little")
         except Exception as exc:
             decode_errors[command] = str(exc)
             sample = {
