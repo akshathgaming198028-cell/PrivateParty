@@ -36,7 +36,22 @@ def collect_methods(node, out):
 def main(binary, metadata, output):
     methods = {}
     with open(metadata, encoding="utf-8") as f:
-        collect_methods(json.load(f), methods)
+        metadata_obj = json.load(f)
+        collect_methods(metadata_obj, methods)
+    # MethodInfo pointers are file-backed in metadata even when the runtime
+    # delegate's raw method-pointer table is not. Resolve the MethodInfo name
+    # back to the code RVA so handler identity is still auditable.
+    method_info_names = {}
+    for item in metadata_obj.get("addressMap", {}).get("methodInfoPointers", []):
+        try:
+            method_info_names[int(item["virtualAddress"], 16)] = item["name"]
+        except (KeyError, TypeError, ValueError):
+            continue
+    name_to_va = defaultdict(list)
+    for va, names in methods.items():
+        for name in names:
+            if not name.endswith("__MethodInfo"):
+                name_to_va[name].append(va)
 
     with open(binary, "rb") as stream:
         elf = ELFFile(stream)
@@ -175,10 +190,16 @@ def main(binary, metadata, output):
                 generic_method_info = reg("r3")
                 method_ptr, handler_info, create_site, pointer_trace = delegate_targets.get(delegate, (None, None, None, None))
                 names = methods.get(method_ptr & ~1, []) if isinstance(method_ptr, int) else []
+                info_name = method_info_names.get(handler_info) if isinstance(handler_info, int) else None
+                info_method_name = info_name[:-len("__MethodInfo")] if isinstance(info_name, str) and info_name.endswith("__MethodInfo") else None
+                info_method_vas = name_to_va.get(info_method_name, []) if info_method_name else []
                 registrations.append({
                     "site": ins.address, "command": cmd, "delegate": delegate,
                     "handler_method_ptr": method_ptr, "handler_method_names": names,
-                    "handler_method_info": handler_info, "delegate_create_site": create_site,
+                    "handler_method_info": handler_info,
+                    "handler_method_info_name": info_name,
+                    "handler_method_info_target_vas": info_method_vas,
+                    "delegate_create_site": create_site,
                     "register_generic_method_info": generic_method_info,
                     "pointer_trace": pointer_trace,
                 })
@@ -207,11 +228,14 @@ def main(binary, metadata, output):
         ptr = row["handler_method_ptr"]
         ptr_s = f"0x{ptr:08X}" if isinstance(ptr, int) else "UNRESOLVED"
         names = ", ".join(row["handler_method_names"]) or "no exact metadata-name match"
+        info_vas = ",".join(f"0x{x:08X}" for x in row["handler_method_info_target_vas"]) or "UNRESOLVED"
         lines.append(
             f"cmd={row['command']} call=0x{row['site']:08X} "
             f"delegate_create=0x{row['delegate_create_site']:08X} "
             f"handler={ptr_s} [{names}] "
             f"handler_method_info={row['handler_method_info']} "
+            f"method_info_name={row['handler_method_info_name']} "
+            f"method_info_code_rva={info_vas} "
             f"register_method_info={row['register_generic_method_info']} "
             f"pointer_trace={row['pointer_trace']}"
         )

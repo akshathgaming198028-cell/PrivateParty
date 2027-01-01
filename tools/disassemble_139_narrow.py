@@ -114,6 +114,15 @@ EXACT = {
     "jIpQuzy_UnSerialize",
     "VwD_KDZ_UnSerialize",
     "YNZT_UnSerialize",
+    "_BB_wuZ_lu0080_Ek_l",
+    "BDVMLj__Serialize",
+    "BDVMLj__UnSerialize",
+    "Zaf_MKF_Serialize",
+    "Zaf_MKF_UnSerialize",
+    "_C_BTOw_Serialize",
+    "_C_BTOw_UnSerialize",
+    "hSwTHu007FP_Serialize",
+    "hSwTHu007FP_UnSerialize",
 }
 PREFIXES = ("FollowCamera_", "yTXBUny_", "PlayerNetwork_")
 MAX_BODY = 0x8000
