@@ -947,3 +947,14 @@ Run #236 (workflow 53148336261, artifact 18405203733, artifact SHA-256 551e5597a
 - PushPingPack rejects stale/out-of-order echoes, computes elapsed time from the client's current tick source minus echoed SendTickCount, converts to milliseconds, clamps against the configured ping maximum, then calls PushPingValue.
 - PushPingValue updates the current ping and rolling aggregates/buckets (100–200, 200–300, 300–400, 400–500, 500+ ms). CurrentPingValue returns the current value while the configured sampling window remains valid, otherwise falls back to 100 ms.
 - PingSent records the send tick and resets the last-response marker; the callback's echoed tick is therefore the input used for client RTT calculation.
+
+
+## 2027-01-01 — Current ammo research gate (no candidate build)
+
+Ping remains device-confirmed at ~17–18 ms with 95 cmd=3 echoes; preserve the ping fix, profile rewrite, and Step 1 +3000 ms.
+
+Command 207 wire payload is 12 bytes: little-endian uint32 QWi at payload +0x00 (DTO object +0x08), weapon ID at payload +0x04 (DTO object +0x0C), clip count at payload +0x08 (DTO object +0x10). Samples decode to QWi=0 / weapon 100001 / clip 48 and QWi=0 / weapon 100009 / clip 20. Receiver PlayerNetwork.SyncWeaponAmmoInClip is RVA 0x0094F808; inventory helper _BB_wuZ.lu0080_Ek_l is RVA 0x01609608. No reserve-ammo field. Preserve observed QWi=0 unless routing evidence proves another value.
+
+Still missing: exact client-side per-projectile validated-shot event and the data it checks. Do not use command 104 READY/FIRE state or per-frame PlayerNetwork.UpdateBehavior as a proxy. Focused disassembly extension commit: a91159d17ac2fb8effe66c0a93b5b6ae4d962c99. No ammo build until this evidence is complete.
+
+Terminology: Modo Classico / Classic mode / BR all refer to the same battle-royale mode and capture.
