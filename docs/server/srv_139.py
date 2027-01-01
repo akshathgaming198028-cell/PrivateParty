@@ -1143,11 +1143,81 @@ def _mark_udp_acks(session, payload):
     return removed
 
 
+def _rewrite_direct_pve_player_join_packet(packet):
+    """Rewrite only the captured direct-PvE PlayerJoin account UID."""
+    original = parse_udp_packet(packet)
+    if original['cmd'] != 101:
+        return packet, None
+    if original['flags'] != 1:
+        raise ValueError('direct-PvE command 101 must be TEA-encrypted without compression')
+    payload = original['payload']
+    if len(payload) < 12:
+        raise ValueError('direct-PvE command 101 payload is shorter than the identity fields')
+    old_uid = int.from_bytes(payload[0:8], 'little')
+    qwi = int.from_bytes(payload[8:12], 'little')
+    if old_uid != 10980858:
+        raise ValueError('command-101 captured UID mismatch: expected 10980858, got %d' % old_uid)
+    new_uid = 897059078
+    rewritten_payload = struct.pack('<Q', new_uid) + payload[8:]
+    ciphertext = tea_encrypt(rewritten_payload, UDP_SECRET)
+    rewritten = build_udp_packet(
+        original['send_option'], original['cmd'], ciphertext,
+        sequence_id=original['sequence_id'] or 0,
+        order_id=original['order_id'] or 0,
+        flags=original['flags'],
+    )
+    checked = parse_udp_packet(rewritten)
+    if checked['payload'] != rewritten_payload:
+        raise ValueError('command-101 rewrite TEA round-trip mismatch')
+    if len(rewritten) != len(packet) or len(checked['payload']) != len(payload):
+        raise ValueError('command-101 rewrite changed packet or payload length')
+    if checked['payload'][8:] != payload[8:]:
+        raise ValueError('command-101 rewrite changed bytes after the UID')
+    if (checked['send_option'], checked['cmd'], checked['sequence_id'],
+            checked['order_id'], checked['flags']) != (
+            original['send_option'], original['cmd'], original['sequence_id'],
+            original['order_id'], original['flags']):
+        raise ValueError('command-101 rewrite changed transport header fields')
+    if crc7(rewritten[2:]) != rewritten[1]:
+        raise ValueError('command-101 rewrite CRC7 validation failed')
+    import hashlib
+    log('UDP direct-pve rewrite command=101 seq=%s order=%s uid_original=%d uid_new=%d qwi=%d payload_bytes=%d wire_bytes=%d crc7_original=%d crc7_new=%d packet_sha256=%s' % (
+        original['sequence_id'], original['order_id'], old_uid, new_uid, qwi,
+        len(payload), len(rewritten), packet[1], rewritten[1],
+        hashlib.sha256(rewritten).hexdigest()
+    ))
+    return rewritten, {
+        'command': 101, 'old_uid': old_uid, 'new_uid': new_uid,
+        'qwi': qwi, 'sequence_id': original['sequence_id'],
+        'order_id': original['order_id'],
+    }
+
+
+def _prepare_direct_pve_replay_stream(stream):
+    """Preflight the complete stream and transform exactly one command-101 packet."""
+    prepared = []
+    rewritten_count = 0
+    for delta_ms, packet in stream:
+        header = _udp_replay_header(packet)
+        if header is not None and header['cmd'] == 101:
+            rewritten, _details = _rewrite_direct_pve_player_join_packet(packet)
+            rewritten_count += 1
+            prepared.append((delta_ms, rewritten))
+        else:
+            prepared.append((delta_ms, packet))
+    if rewritten_count != 1:
+        raise ValueError('direct-PvE stream must contain exactly one command-101 join packet; found %d' % rewritten_count)
+    log('UDP direct-pve rewrite preflight complete: rewritten_packets=%d command=101 movement_commands_107_143=unchanged' % rewritten_count)
+    return prepared
+
+
 def _replay_udp_stream(sock, addr, session, stream, label):
     start_time = time.monotonic()
     sent = 0
     completed = False
     try:
+        if session.get('flow_type') == 'direct_pve':
+            stream = _prepare_direct_pve_replay_stream(stream)
         for delta_ms, packet in stream:
             if session.get('stop'):
                 break
