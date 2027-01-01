@@ -231,3 +231,14 @@ User tested Build #51 and reported the original symptom remained: character visi
 
 ### Expected interpretation
 If local ownership is now accepted, the camera should have a chance to attach to the player and local input may become active. However, the captured command107/143 stream still drives the character along the recorded route and replays recorded actions. Even if controls begin responding, the character may continue to follow the prerecorded movement. This candidate does **not** yet provide server-authoritative live movement or disable the recorded path. The next phase, after verifying local ownership/camera/input, is to stop or replace the replayed movement stream and implement client-compatible local movement/state handling; do not claim this is solved by the UID correction alone.
+
+
+### Session-UID candidate Build #54 — completed 2027-01-01
+- Build run #54 / ID `53098783042`, conclusion **success**, source commit `ef7dc15f9d36d88405ac8b00620e84b0786189b9`.
+- Regression test run #591 / ID `53098783050`, conclusion **success** on the same source commit.
+- Artifact: `Barbosa139-srv-54`, artifact ID `18384274852`, size 714,450,269 bytes; workflow artifact ZIP SHA-256 `500263f811ef8c4ac7a7fd0c5c13d53c817fc75c1640ab4b8ec0fe5b92b01b78`.
+- Signed APK release asset: `Barbosa139-srv.apk`, size 825,499,443 bytes; GitHub release asset SHA-256 `eeeaa90266eac34ffa75c63d4628b1e13fedfbd62cd5f6d4c720d13dbac61c1b`.
+- Release download: `https://github.com/akshathgaming198028-cell/PrivateParty/releases/download/build139/Barbosa139-srv.apk`.
+- Build steps all passed: manifest, runtime data generation, server regression validation, transplant, signing, artifact upload and release publication.
+- This is a build success, **not** a device-test confirmation. Await user test of Build #54. Expected replay log must show `uid_original=10980858 session_uid=<current MajorLogin UID> uid_new=<same current MajorLogin UID>`; the three values must be checked against the same session's `HTTP MajorLogin served local uid=...` line.
+- Expected gameplay interpretation remains: this only addresses identity/local ownership. Commands 107/143 remain prerecorded, so movement/actions will still follow the captured route. Do not claim camera or controls are fixed until device test confirms. Next engineering phase after local input/camera verification: replace prerecorded movement with client-compatible live/local movement updates, preserving command identity and timing requirements.
