@@ -77,6 +77,19 @@ EXACT = {
     "UekDT_u_tgzu0080_Cl",
     "UekDT_u_PN_FDGC",
     "UekDT_u_Xbp_j_R",
+    "UekDT_u_u007Fu0080jsP_v", "YNZT_UnSerialize", "YNZT_Serialize",
+    "PwddaVy_u0080sHPyNf", "PwddaVy_lqu0080xD_u0082", "PwddaVy_Fnz_HRv",
+    "PwddaVy_IKlMmtV", "PwddaVy_mkpFVru0080", "PwddaVy_sWtobIp",
+    "wmwzEt_ULCtAoE_get", "wmwzEt_ULCtAoE_set", "wmwzEt_pRnUoFn",
+    "iM_O_IKlMmtV", "iM_O_FIDU_BE", "iM_O__gXihjf", "iM_O_u0081fHE__S",
+    "iM_O_e_wu0081paA", "iM_O_pza_psT", "iM_O_bdCGuZz", "iM_O_XcAfTu007FZ",
+    "iM_O_u0081Ou0082oqcG", "iM_O_TShJE_i", "iM_O_STbErFr", "iM_O_egZfWok",
+    "iM_O_DP_ES_C", "iM_O_QGIbeYk", "iM_O_eiBFvfX", "iM_O_mhJE_cz",
+    "iM_O_Kp_YEh_", "iM_O_UK__IxR", "iM_O_fMbXNAS", "iM_O_mkMlvyX",
+    "iM_O_pIW_au_", "iM_O_FpMrLMy", "iM_O_yJOpyMi", "iM_O_fmCZrAq",
+    "iM_O_cK_CKnA", "iM_O_BZuwjCT", "iM_O_uoW__g_", "iM_O_swu0080HUNF",
+    "iM_O_pUQFII_", "iM_O_wj_yAu0082t", "iM_O_XDwTKVR", "iM_O_FcdBPPU",
+    "iM_O_oZhEIs_", "iM_O_u007FCdTNu0082h", "iM_O_Stu0080DyNz",
     "PlayerNetwork_OnWeaponLift",
     "PlayerNetwork_OnWeaponReloadStarted",
     "PlayerNetwork_OnWeaponReloadFinished",
@@ -269,6 +282,9 @@ def main(lib_path, metadata_path, output_path, xor_key=0x4B):
         (0x01D00000, 0x01D10000),  # MatchGame
         (0x01EFA000, 0x01F00000),  # ArenaPlayerManager
         (0x021F0000, 0x02200000),  # MatchGameClient
+        (0x011D0000, 0x01217000),  # weapon firing/reload/ammo state
+        (0x015F0000, 0x01610000),  # inventory manager and weapon item state
+        (0x00AC0000, 0x00AE0000),  # UekDT ammo-sync dispatch
     )
     import bisect
     emitted = set()
