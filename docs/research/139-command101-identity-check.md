@@ -108,3 +108,100 @@ Workflow run #35:
 - **Scope implication:** the evidence supports a one-packet identity-field candidate for command 101 only. It does not justify rewriting command 100, command 150, or movement/state-update packets with this 64-bit UID.
 
 No packet rewrite, build, injection, or device test was performed. Zombie PvE Step 1 remains exactly +3000 ms.
+
+
+## Corrected handler/serializer mapping and compact player ID — 2027-01-01
+
+### Correction to the earlier candidate mapping
+
+The earlier attribution of command 101 to `EfBQTtW` / `UekDT_u_Oku0081dGRK` was wrong. The registration trace maps that handler to **command 182**, not command 101. The actual command-101 handler is `UekDT_u_u0080qUe_u0081m`, and its DTO is `i_u0080u0080tuP`.
+
+### Command-101 delegate, handler and serializer
+
+Run #225's registration trace and metadata, rechecked in run #226:
+- Registration routine: `UekDT_u_oZhEIs_` at `0x00AD886C`.
+- Command-101 registration callsite: `0x00AD8D78`, passing `0x65` (101).
+- Delegate creation callsite: `0x00AD8D4C`.
+- Delegate MethodInfo pointer from the registration trace: `0x02E005F8`, which metadata maps to `UekDT_u_u0080qUe_u0081m`.
+- Handler native method: `0x00AD35C4`; signature accepts `i_u0080u0080tuP`.
+- Outer DTO serializer: `i_u0080u0080tuP_UnSerialize` at `0x022537A0`.
+- Nested profile serializer: `x_ya_u0080F_UnSerialize` at `0x021CEFD8`.
+
+Instruction evidence in the handler:
+- `0x00AD3628`: load the nested profile reference from outer DTO offset `+0x08`.
+- `0x00AD36FC` / `0x00AD3700`: load the low/high 32-bit halves of the nested profile's 64-bit UID from offsets `+0x08` and `+0x0C`.
+- `0x00AD3708`: load the compact `QWiJtu0081D` value from nested profile offset `+0x10`.
+- `0x00AD3764`: call `yTXBUny_u0082nl_A_f` at `0x00E68808`, passing the UID and QWi into the player-creation path.
+- `0x00AD37C8`: call `Player_IsLocalPlayer_1` at `0x008E6AAC` with the same UID/QWi pair.
+
+Thus the command-101 packet's first eight plaintext bytes are the nested profile UID; the following four bytes are the compact player ID. The serializer and handler field accesses agree with the captured layout.
+
+### Compact player/entity ID and movement updates
+
+The compact ID is `QWiJtu0081D`, a 32-bit packed value. In this capture it is **16777217 = 0x01000001**.
+
+The registration trace and handler bodies establish these message paths:
+- **Command 101 — PlayerJoin:** handler `UekDT_u_u0080qUe_u0081m` at `0x00AD35C4`; its nested `x_ya_u0080F` profile carries the UID and QWi. The handler passes both into player creation.
+- **Command 107 — match player registration:** handler `UekDT_u__pp_WZU` at `0x00AE4BFC`; it calls `yTXBUny_LzK__oY` at `0x00E57914`. That method reads QWi from `yqE_RGM` offset `+0x08), looks up the Player with `yTXBUny_r_zu007FmBi` at `0x00E1155C`, then calls `yTXBUny_PJJPuBJ` at `0x00E58E7C` with the same QWi and Player. The match message reuses/registers the ID; it does not mint a different one.
+- **Command 143 — movement/state update:** handler `UekDT_u_XSkcG_u0080` at `0x00AEAD8C`, DTO `_xwY_h`. The DTO's QWi field is at object offset `+0x08). At `0x00AEAE38` the handler loads that field; at `0x00AEAE6C` it passes it to `yTXBUny_r_zu007FmBi` at `0x00E1155C`. It then obtains the associated player component and dispatches the state update. So movement updates resolve the player by QWi, not by repeating the 64-bit account UID.
+
+Full-stream compact-ID counts from run #37:
+- Command 101: QWi `16777217` — **1/1** packet.
+- Command 107: QWi `16777217` — **22/22** packets.
+- Command 143: QWi `16777217` — **9/9** packets.
+- No alternate compact ID occurred in those command groups.
+
+**Conclusion:** QWi is supplied in the PlayerJoin profile and passed into Player creation; the match command 107 then uses that same value to find/register the player, and command 143 uses it to resolve the player for movement/state updates. Keep QWi unchanged. Do not rewrite command 107 or command 143.
+
+### Local-owner comparison
+
+`Player` stores the 64-bit UID at `+0x38` and QWi at `+0x40` (`types.cs`, TypeDefIndex 4214). `Player_IsLocalPlayer` at `0x008D5020` loads UID low/high from `+0x38/+0x3C` and QWi from `+0x40`, then calls `Player_IsLocalPlayer_1`.
+
+`Player_IsLocalPlayer_1` at `0x008E6AAC`:
+- Converts/compares QWi against the current match's local player ID (`0x008E6B0C` through `0x008E6B68`).
+- If QWi does not match, calls `GameFacade_GetLocalPlayerUserID` at `0x015F5FD4` (`0x008E6BB4`) and compares both 32-bit halves of the supplied UID (`0x008E6BB8`–`0x008E6BC4`).
+- Returns true on either match.
+
+Therefore the UID rewrite is the relevant ownership change: changing the command-101 UID to local UID lets the local-UID branch succeed, while preserving QWi keeps the join, match-registration and movement references consistent.
+
+### Full-stream compact-ID audit
+
+Run #37 / ID `53076235357`, success:
+- Commit: `18252b17edcfa5768324e546f36288a2f7ee6b98`.
+- Artifact ID: `18376326178`.
+- Artifact ZIP SHA-256: `1a34e9038a5c7e2b5f20a021fb53febddeaaa6c0b839cac46458adabab688d85`.
+- Decrypted all 38,030 direct-PvE packets; compact-ID counts above cover every command-101/107/143 packet.
+
+Run #226 / ID `53076067702`, success:
+- Commit: `fdd7f6d40e3df9297eb556308a8d100b039bb2e0`.
+- Artifact ID: `18376431358`.
+- Artifact ZIP SHA-256: `f0192166ea1e2748e56567fe67929c8d294fc87f6de11aaa148243e56fc290f8`.
+- Contains the command-101, command-107, command-143, serializer, player-owner and match-registry disassembly used above.
+
+### One-packet rewrite candidate — offline dry run only
+
+The candidate validator rewrote one packet in memory and verified decrypt-after-encrypt, CRC7 and length preservation. It did not change the server source, send a packet, build an APK or perform a device test.
+
+Run #38 / ID `53076543837`, success:
+- Commit: `04e9df611f29c0c3a4a03677bbc62767d85b03b6`.
+- Artifact ID: `18375918249`.
+- Artifact ZIP SHA-256: `0e2e82fc52203fd97e253f2853cba134d61129c653e264320b2e253868d40ebc`.
+
+Candidate packet log:
+- Rewritten packet count: **1**, command **101** only.
+- Capture time: +352 ms; send option 2; flags 1; sequence 3; order 2.
+- Original UID: 10980858, LE bytes `fa8da70000000000`.
+- New UID: 897059078, LE bytes `0609783500000000`.
+- QWi preserved: `16777217` (`0x01000001`).
+- Plaintext payload: 555 bytes; TEA ciphertext: 568 bytes; wire packet: 580 bytes, unchanged.
+- Original CRC7: 69; candidate CRC7: 87; candidate CRC check passed.
+- Candidate TEA decrypt round-trip passed; every payload byte after offset 7 is unchanged.
+- Original packet SHA-256: `b3cfe9e1b34a8a976457c77f367f6bc77d0d53104441a17cdcdaef20fe6dabaa`.
+- Candidate packet SHA-256: `560eb8036dbc385f8293194d6abad07732de618193d4df52fffc8db2d5aaad98`.
+- Command 107 match-registration packets: 22; command 143 movement packets: 9; **movement packets rewritten: 0**.
+
+The existing packet builder computes CRC7 over `packet[2:]`; the dry-run used the same range. The captured match secret was taken from the mode's MatchmakingSussNtf schedule. Re-encryption preserved the original TEA ciphertext length and packet header fields.
+
+**Candidate definition:** on the single direct-PvE command-101 packet only, replace decrypted payload bytes [0:8] from captured UID 10980858 to local UID 897059078; leave QWi and every other payload byte unchanged; re-encrypt with the match secret; rebuild the same-length ciphertext and recompute CRC7. No movement packet changes.
+
+Step 1 remains exactly +3000 ms. No runtime build, packet injection, or device test has been performed.
