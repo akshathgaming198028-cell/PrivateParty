@@ -60,3 +60,39 @@ A final on-device match log is still required to report actual counts. A replay-
 - Candidate builds for both commits are running; do not install an older one if a newer diagnostic build completes.
 - No device-side ping log has been captured yet. After the latest candidate build passes, one match must be run and `srv139.log` inspected. That is the evidence needed to report real cmd=3 send/echo observations and reliable ACK final counts before any ammo candidate.
 - Next disassembly increment: include `UekDT_u.jju_u007FWs` at `0x00AEAFE4` and its registration callsite, to verify callback semantics and identify exactly where the client computes/display its RTT.
+
+
+## Ping-response candidate build — 2027-01-01
+
+The ping-response candidate is built and CI-verified:
+
+- Workflow: **Build incremental Legendary 1.39 local match candidate**
+- GitHub run number: **201** (run ID `53117480500`)
+- Result: **success**
+- Commit built: `bbcd00585d2155ed39306d8720f5786854323a5f`
+- Artifact: `legendary-barbosa-139-match-replay-candidate` (artifact ID `18393127627`)
+- APK inside: `Barbosa139-match-replay-candidate.apk`
+- APK SHA-256: `b915281045f8b334d76f1d8c5ed9457fea59bcd29b8c73a694dc053ad7fdaac9`
+- Artifact ZIP SHA-256: `c4c22e94d7168f8afd262f2015570dab284c6df1516856ec8d06517189a8341a` (not the APK hash)
+- Direct artifact: https://github.com/akshathgaming198028-cell/PrivateParty/actions/runs/53117480500/artifacts/18393127627
+
+The workflow log confirms the base APK SHA-256 was `1efb0d2e1340814519f5eb8be797ffe07faf290cef67220238092bf5f1f7dd1c` (Build #55). The incremental patch reports: “Original client APK entries were copied; only app.imy was replaced.” The new server module and generated replay data are embedded in app.imy. The final signed APK is 788 MiB; package remains `com.tech.barbosa`, version `1.39.0`, min SDK 15 / target SDK 28, with armeabi, armeabi-v7a and x86 native libraries. Signature verification passed. The host redirect remains present in DEX as expected (old host count 0, localhost count 1).
+
+Delta from the Build #55 base is the server-side UDP ping/heartbeat/ACK diagnostics and cmd=3 echo behavior plus the existing embedded server/data packaging. No client gameplay code, ammo logic, profile rewrite, command-101 fields, or Step 1 +3000 ms timing was changed. The separate build-139 workflow #57 also succeeded on the same server commit, but the incremental candidate #201 is the recommended candidate because it starts from the known-good Build #55 APK and replaces only app.imy.
+
+## Client RTT callback chain
+
+Run #235 (artifact `139-spawn-narrow-method-bodies`, ID `18391943737`) disassembled `UekDT_u_jju_u007FWs` at RVA `0x00AEAFE4`, the registered command-3 response callback. Registration map confirms command 3 at callsite `0x00AD8C34`, delegate creation at `0x00AD8C08`, MethodInfo `UekDT_u_jju_u007FWs`.
+
+The callback reads `S2C_UDP_Ping_Res.SendTickCount` at DTO offset `+0x08` and passes it to `GCommon.PingCounter.PushPingPack(int)` at RVA `0x01A8C9B0`. This confirms the echoed tick is handed into the client's ping accounting path. The next narrow disassembly run #236 adds `PingCounter.PingSent`, `PushPingPack`, `PushPingValue`, and `CurrentPingValue` to inspect the exact elapsed-time calculation and aggregation.
+
+## Device validation instructions
+
+For one match using the candidate:
+1. Client-side capture/log should show the outgoing cmd=3 request count (the previous affected match showed 87).
+2. Count `UDP PING cmd=3` lines in `srv139.log`. Each line means a cmd=3 request arrived and the server sent its echo. Expected: server line count matches client cmd=3 send count, barring a packet lost before reaching the server.
+3. Each line reports `client_send_tick_ms`, `server_rx_ms`, `server_echo_ms`, `server_turnaround_ms`, and the echoed tick. `server_turnaround_ms` is server processing time, **not** client RTT.
+4. Read the actual displayed/client-measured ping after replies arrive. The current server log intentionally says `client_rtt_ms=client-measured`; it does not fabricate an RTT number. The exact client calculation is being traced in run #236.
+5. For reliable delivery, reconcile the `reliable_sent`, `reliable_acked`, `reliable_pending`, and `reliable_expired` summary, plus individual ACK/expiry lines. A pending snapshot at replay finish is not necessarily final until subsequent ACK/expiry activity is accounted for.
+
+No on-device post-fix match log has been captured yet. Ammo remains on hold pending ping/ACK validation. Keep the profile rewrite and Step 1 +3000 ms timing unchanged.
