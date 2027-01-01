@@ -3232,3 +3232,20 @@ Build #55 profile scope: nickname/avatar/skin colour/clothes only; it leaves ski
 The registration trace now maps command 103's MethodInfo pointer 0x02E00634 to UekDT_u_dyu0080wQUb at code RVA 0x00AC7FA8. Registration callsite 0x00AD8F94; delegate creation 0x00AD8F68. Command 133 maps to UekDT_u_au0081u007FW__F at 0x00AE3644; command 134 maps to UekDT_u__q_YstJ at 0x00AE11F8. The raw runtime delegate function-pointer table remains unresolved, but MethodInfo-to-code mapping confirms the handler identities.
 
 Run #233: workflow ID 53113414574; artifact ID 18390799982; SHA-256 5095484bc936444da1d9638a79ba9ede374323cddf1593f8420b077c812abdd9. Static analysis only; no gameplay logic changed.
+
+
+## UDP ping / reliable ACK diagnostic checkpoint — 2027-01-01
+
+The 1.39 type metadata confirms C2S_UDP_Ping_Req and S2C_UDP_Ping_Res both carry the same Int32 SendTickCount. The client response callback is UekDT_u.jju_u007FWs(S2C_UDP_Ping_Res) at RVA 0x00AEAFE4; its exact RTT calculation and handler registration constant still need narrow disassembly.
+
+A concrete server gap was found: srv_139.py previously echoed only cmd=2 four-byte heartbeat packets and handled cmd=2 six-byte reliable ACK bitmaps; it had no cmd=3 response branch. A diagnostic source patch now echoes cmd=3 with the same 4-byte SendTickCount, logs client tick/server receive/server echo/server turnaround, logs legacy cmd=2 heartbeat timing, tracks reliable sent/ACKed/pending/expired counts, and logs packets dropped after three retries. Captured cmd=3 replies are suppressed from replay to avoid stale SendTickCount responses. No gameplay state, ammo, match replay deadlines, or timer logic was changed.
+
+Commits:
+- 05644f26a3bc896aee721a9acada6455ef65dcd3 — live cmd=3 echo and diagnostic counters/logs.
+- bbcd00585d2155ed39306d8720f5786854323a5f — suppress captured stale cmd=3 replies.
+
+Assessment: missing live cmd=3 echo is currently the strongest concrete explanation for 999+ ping. Replay scheduling can create short bursts/CPU contention, but the separate receive loop and average Zombie replay density (~41.7 packets/s) do not by themselves explain the reported ping. Full packet-spacing distribution and device RTT evidence are still needed to rule out burst effects. Server turnaround is not client RTT; the client computes true RTT when it receives the echoed tick.
+
+Protocol test run 53117360131 passed on the first diagnostic commit. Follow-up run 53117480459 is running on the latest source commit bbcd00585d2155ed39306d8720f5786854323a5f. Candidate build runs 53117360123 and 53117480529 / incremental build 53117360121 and 53117480500 are overlapping; use only the newest successful candidate. No device match log has been captured yet, so actual ping/ACK counts are not yet known. Do not begin the ammo candidate until one match log confirms cmd=3 request/echo and final reliable ACK accounting.
+
+Full evidence and log schema: docs/research/139-udp-ping-rtt-ack-diagnostics.md.
