@@ -19,6 +19,7 @@ on:
       - "tools/test_analyze_139_aux_tcp.py"
       - "tools/extract_139_mode_streams.py"
       - "tools/extract_139_udp_stream.py"
+      - "tools/extract_139_direct_pve_client_stream.py"
       - "tools/extract_139_tcp_schedule.py"
       - "docs/server/matchmaking_protocol.py"
   workflow_dispatch:
@@ -43,15 +44,17 @@ jobs:
       - name: Extract mode streams and matching secrets
         run: |
           set -euo pipefail
-          python3 -m py_compile tools/scan_139_cmd150.py tools/analyze_139_udp_payloads.py tools/validate_139_command101_rewrite.py tools/analyze_139_http_login.py tools/analyze_139_aux_tcp.py tools/analyze_139_login_network.py tools/test_analyze_139_aux_tcp.py tools/extract_139_mode_streams.py tools/extract_139_tcp_schedule.py
+          python3 -m py_compile tools/extract_139_direct_pve_client_stream.py tools/scan_139_cmd150.py tools/analyze_139_udp_payloads.py tools/validate_139_command101_rewrite.py tools/analyze_139_http_login.py tools/analyze_139_aux_tcp.py tools/analyze_139_login_network.py tools/test_analyze_139_aux_tcp.py tools/extract_139_mode_streams.py tools/extract_139_tcp_schedule.py
           python3 tools/extract_139_mode_streams.py --pcap-zip input/research/PCAPdroid.zip --output build/mode_streams_data.py
           python3 tools/extract_139_tcp_schedule.py --pcap-zip input/research/PCAPdroid.zip --output-py build/mode_tcp_schedule_data.py --summary build/mode_tcp_schedule_summary.json
+          python3 tools/extract_139_direct_pve_client_stream.py --pcap-zip input/research/PCAPdroid.zip --output build/direct_pve_client_stream.py --summary build/direct_pve_client_stream_summary.json
       - name: Decrypt selected game messages and summarize structures
         run: |
           set -euo pipefail
           python3 tools/analyze_139_udp_payloads.py \
             --mode-streams build/mode_streams_data.py \
             --tcp-schedules build/mode_tcp_schedule_data.py \
+            --direct-client-stream build/direct_pve_client_stream.py \
             --output build/udp-payload-analysis.json
           python3 tools/validate_139_command101_rewrite.py \
             --mode-streams build/mode_streams_data.py \
@@ -82,6 +85,7 @@ jobs:
           name: 139-decrypted-udp-payload-structure
           path: |
             build/udp-payload-analysis.json
+            build/direct_pve_client_stream_summary.json
             build/command101-rewrite-candidate.json
             build/cmd150-packets.json
             build/http-login-analysis.json

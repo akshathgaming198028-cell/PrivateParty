@@ -211,6 +211,30 @@ def binary_identity_probe(payload, captured_uids):
     return result
 
 
+def _summarize_last_packets(stream, key, limit=60):
+    result = []
+    for delta_ms, raw in stream[-limit:]:
+        item = {
+            "time_ms": delta_ms,
+            "packet_bytes": len(raw),
+            "command": int.from_bytes(raw[3:5], "little") if len(raw) >= 5 else None,
+            "packet_sha256": hashlib.sha256(raw).hexdigest(),
+        }
+        try:
+            parsed = parse_udp_packet(raw, key)
+            item.update({
+                "payload_bytes": len(parsed["payload"]),
+                "flags": parsed["flags"],
+                "sequence_id": parsed["sequence_id"],
+                "order_id": parsed["order_id"],
+                "protobuf_shape": find_proto_shape(parsed["payload"]),
+            })
+        except Exception as exc:
+            item["decode_error"] = str(exc)
+        result.append(item)
+    return result
+
+
 def analyze_phase(stream, key, captured_uids=None):
     counts = {}
     samples = {}
@@ -269,7 +293,7 @@ def analyze_phase(stream, key, captured_uids=None):
             except Exception as exc:
                 identity_decode_errors[command] = identity_decode_errors.get(command, 0) + 1
 
-        if command not in TARGET_COMMANDS or len(samples.get(command, [])) >= 3:
+        if len(samples.get(command, [])) >= 3:
             continue
         try:
             parsed = parse_udp_packet(raw, key)
@@ -323,6 +347,7 @@ def analyze_phase(stream, key, captured_uids=None):
         },
         "compact_player_id_packet_counts": dict(sorted(compact_id_packet_counts.items(), key=lambda item: int(item[0]))),
         "samples": {str(k): v for k, v in sorted(samples.items())},
+        "last_packets": _summarize_last_packets(stream, key),
         "decode_errors": {str(k): v for k, v in sorted(decode_errors.items())},
     }
 
@@ -332,6 +357,7 @@ def main():
     parser.add_argument("--mode-streams", required=True, type=Path)
     parser.add_argument("--tcp-schedules", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--direct-client-stream", type=Path)
     args = parser.parse_args()
 
     modes = load_module(args.mode_streams, "mode_streams_data").MODE_STREAMS
@@ -355,8 +381,14 @@ def main():
             }
         else:
             phases = {
-                "direct_pve": decode_capture_stream(row["DIRECT_STREAM_B64"], row["DIRECT_STREAM_COUNT"]),
+                "server_to_client": decode_capture_stream(row["DIRECT_STREAM_B64"], row["DIRECT_STREAM_COUNT"]),
             }
+            if args.direct_client_stream:
+                client_module = load_module(args.direct_client_stream, "direct_pve_client_stream")
+                phases["client_to_server"] = decode_capture_stream(
+                    client_module.DIRECT_CLIENT_STREAM_B64,
+                    client_module.DIRECT_CLIENT_STREAM_COUNT,
+                )
             if row.get("DIRECT_JOIN_REQUEST_HEX"):
                 phases["client_join_request"] = [(0, bytes.fromhex(row["DIRECT_JOIN_REQUEST_HEX"]))]
         for phase_name, stream in phases.items():
