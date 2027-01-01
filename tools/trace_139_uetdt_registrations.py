@@ -190,13 +190,16 @@ def main(binary, metadata, output):
                 generic_method_info = reg("r3")
                 method_ptr, handler_info, create_site, pointer_trace = delegate_targets.get(delegate, (None, None, None, None))
                 names = methods.get(method_ptr & ~1, []) if isinstance(method_ptr, int) else []
-                info_name = method_info_names.get(handler_info) if isinstance(handler_info, int) else None
+                resolved_info_ptr = handler_info if isinstance(handler_info, int) else None
+                if resolved_info_ptr is None and isinstance(pointer_trace, dict):
+                    resolved_info_ptr = pointer_trace.get("method_info_ptr")
+                info_name = method_info_names.get(resolved_info_ptr) if isinstance(resolved_info_ptr, int) else None
                 info_method_name = info_name[:-len("__MethodInfo")] if isinstance(info_name, str) and info_name.endswith("__MethodInfo") else None
                 info_method_vas = name_to_va.get(info_method_name, []) if info_method_name else []
                 registrations.append({
                     "site": ins.address, "command": cmd, "delegate": delegate,
                     "handler_method_ptr": method_ptr, "handler_method_names": names,
-                    "handler_method_info": handler_info,
+                    "handler_method_info": resolved_info_ptr,
                     "handler_method_info_name": info_name,
                     "handler_method_info_target_vas": info_method_vas,
                     "delegate_create_site": create_site,
