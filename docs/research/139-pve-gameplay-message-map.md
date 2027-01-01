@@ -304,3 +304,66 @@ After the Build-55 profile check, the message map is sufficient to plan the loca
 - Command 133 registration maps to UekDT_u_au0081u007FW__F at 0x00AE3644 (callsite 0x00ADA5A0); command 134 maps to UekDT_u__q_YstJ at 0x00AE11F8 (callsite 0x00ADA60C).
 - The raw runtime delegate function-pointer table values remain unresolved, but the MethodInfo pointer map now ties the registrations to exact code RVAs.
 - This was static analysis only; no APK or gameplay logic changed.
+
+
+## 2027-01-01 — Build #55 device confirmation and first authoritative-ammo trace
+
+### Build #55 device result (user-confirmed)
+
+- Match name now displays the saved local nickname **JamesTasin**, replacing captured NeymarBBJr.
+- Avatar is **Adam**, matching the main-screen selection.
+- Clothing resolves to default/starter appearance; runtime log reports the saved clothes fallback as `[0,0,0,0]`.
+- Camera follow and touch controls remain functional.
+- User can trigger shooting and reload animations/actions, but they do not affect the replayed outcome.
+- Kills, magazine/ammo display, match timer, HP and other match state continue ticking from the captured server stream.
+- The command-101 rewrite log for this test reports `session_uid=611577350`, `qwi=16777217`; the UID is the active MajorLogin session value.
+- This closes Build #55's profile/ownership regression check. It does not establish live ammo or gameplay authority.
+
+### Weapon appearance versus replayed ammo
+
+The command-101 profile rewrite does not serialize the local PvE primary-weapon selection. The PvE menu's main-weapon selection is a separate pre-match flow. Existing 1.39 menu research identifies MP5 as the default main weapon, with bat and USP fixed; therefore seeing MP5/bat/USP is consistent with the game's default/fixed PvE loadout and does not prove those weapon IDs came from the captured replay. **The ammunition values and kill events are a separate matter: the device test confirms those continue to come from the captured server stream.** The exact command path that applies the pre-match selected main weapon remains separate research.
+
+### Command 207 — server magazine sync (confirmed)
+
+- DTO: `YNZT`, three uints: QWi at object +0x08, weapon ID at +0x0C, clip count at +0x10.
+- Receive path: `UekDT_u_Xbp_j_R` at RVA `0x00AD3DF8` receives `YNZT`, resolves the player, and calls `PlayerNetwork.SyncWeaponAmmoInClip` at `0x0094F808`.
+- `PlayerNetwork.SyncWeaponAmmoInClip` reads +0x0C and +0x10 and passes them as the two arguments to inventory manager `_BB_wuZ.lu0080_Ek_l` at `0x01609608`.
+- The helper looks up the weapon item by weapon ID and invokes its virtual ammo-update method with the second argument. Captured examples (weapon 100001, clip 48) and (weapon 100009, clip 20) confirm the pair as weapon ID and magazine count. There is no separate reserve-ammo field in this 12-byte DTO.
+- `YNZT` deserializer and the production command-207 registration edge are still to be checked in the focused follow-up; the receiver method/dataflow is confirmed.
+
+### Commands 104, 133 and 134 — client request fields (confirmed)
+
+- Command 104 DTO `_C_BTOw`: QWi uint, weapon ID uint, tick uint, fire-state enum. `READY=1`, `FIRE=2`. `PlayerNetwork.StartFiring` at `0x00951D10` sends command 104 with state FIRE; weapon-lift path sends READY.
+- Command 133 DTO `Zaf_MKF`: QWi uint, reload-duration float, weapon ID uint. `PlayerNetwork.OnWeaponReloadStarted(float)` at `0x0094E524` sends it.
+- Command 134 DTO `BDVMLj_`: QWi uint, current clip/ammo int, weapon ID uint. `PlayerNetwork.OnWeaponReloadFinished` at `0x00954158` obtains the current clip value from the weapon object and sends it.
+- These send methods emit action messages; no blocking server acknowledgement/wait is visible in the sender bodies. Command 134 carrying the client's current clip value is evidence the client has a local clip value at reload completion. The exact per-shot local decrement path is not yet closed.
+
+### Capture counts (one direct Zombie PvE recording)
+
+| Command | Direction | Count |
+|---:|---|---:|
+| 104 START_FIRE | Client → server | 263 |
+| 207 WEAPON_AMMO_IN_CLIP_SYNC | Server → client | 114 |
+| 133 START_RELOAD | Client → server | 40 |
+
+The command-104 count includes both READY and FIRE states; it must not be interpreted as 263 individual bullets. The command-207 count is 114 separate server ammo updates. A direct one-decrement-per-104 implementation is therefore **not yet justified**.
+
+### Smallest candidate and validation logs (proposal only; no build)
+
+1. First establish the client's local per-shot consumption cadence and whether one FIRE-state 104 corresponds to a trigger-down/burst rather than an individual bullet. Run #234 adds the weapon fire/update methods and command-207 handler registration to the narrow disassembly.
+2. For the first isolated single-shot test only, initialize a server-owned clip count from a known weapon state, accept a validated FIRE input, decrement exactly once only if the method/cadence trace proves it represents one shot, then emit command 207 with QWi, weapon ID and new clip count.
+3. Suppress recorded command-207 packets for that session/weapon while the live ammo test is active; otherwise the recorded value will overwrite the candidate state. Do not suppress unrelated replay events yet.
+4. Do not decrement for READY=1, duplicate/retransmitted input, STOP_FIRE, or reload-start. Reload completion (134) supplies the client's reported current clip, but server validation/reload rules still need mapping.
+
+Proposed stage logs:
+- `PVE ammo input: cmd=104 qwi=%u weapon_id=%u tick=%u state=%u accepted=%s reason=%s`
+- `PVE ammo state: source=local_fire qwi=%u weapon_id=%u before=%u delta=-1 after=%u`
+- `PVE ammo send: cmd=207 qwi=%u weapon_id=%u clip=%u seq=%u`
+- `PVE ammo replay suppressed: cmd=207 weapon_id=%u recorded_clip=%u live_clip=%u seq=%u`
+- `PVE ammo conflict: weapon_id=%u recorded_clip=%u live_clip=%u winner=live|recorded`
+
+Expected single-shot evidence: one accepted shot, one decrement, one live command 207, and a replay-suppression log showing the captured clip update was not allowed to win. If the recorded value still reaches the client, the log must identify that conflict rather than silently overwrite state.
+
+### Focused follow-up
+
+Run #234 (workflow ID `53116527547`) is inspecting `iM_O` weapon fire/update methods, inherited `PwddaVy` ammo-update methods, the command-207 handler, and callers of `PlayerNetwork.StartFiring`. This is static research only; no gameplay logic or APK build has been made.
