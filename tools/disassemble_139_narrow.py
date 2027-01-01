@@ -181,6 +181,10 @@ DIRECT = {
     "PlayerNetwork_StartFiring": 0x00951D10,
     "PlayerNetwork_UpdateBehavior": 0x00951E9C,
     "PlayerNetwork_SyncWeaponAmmoInClip": 0x0094F808,
+    "YNZT_UnSerialize": 0x01EB89F8,
+    "YNZT_Serialize": 0x01EB8A68,
+    "YNZT_PgGZNu0080u": 0x01EB88AC,
+    "YNZT_Zju0081_Ku0080u0081": 0x01EB8918,
 }
 
 def walk(node, out):
