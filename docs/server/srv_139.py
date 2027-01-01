@@ -1133,6 +1133,11 @@ def make_udp_session(addr, mode_value):
         'stream_done': False,
         'stop': False,
         'pending': {},
+        'reliable_sent': 0,
+        'reliable_acked': 0,
+        'reliable_expired': 0,
+        'heartbeat_count': 0,
+        'ping_count': 0,
         'lock': threading.Lock(),
     }
 
@@ -1161,6 +1166,7 @@ def _mark_udp_acks(session, payload):
             if delta < 32 and ((ack_mask >> delta) & 1):
                 del session['pending'][sequence_id]
                 removed += 1
+        session['reliable_acked'] = session.get('reliable_acked', 0) + removed
     return removed
 
 
@@ -1491,11 +1497,19 @@ def _replay_udp_stream(sock, addr, session, stream, label):
                         'last_sent': time.monotonic(),
                         'attempts': 0,
                     }
+                    session['reliable_sent'] = session.get('reliable_sent', 0) + 1
             sock.sendto(packet, addr)
             sent += 1
         else:
             completed = True
-        log('UDP %s replay finished: sent=%d complete=%s' % (label, sent, completed))
+        with session['lock']:
+            pending_now = len(session['pending'])
+            sent_reliable = session.get('reliable_sent', 0)
+            acked_reliable = session.get('reliable_acked', 0)
+            expired_reliable = session.get('reliable_expired', 0)
+        log('UDP %s replay finished: sent=%d complete=%s reliable_sent=%d reliable_acked=%d reliable_pending=%d reliable_expired=%d' % (
+            label, sent, completed, sent_reliable, acked_reliable, pending_now, expired_reliable
+        ))
     except Exception:
         log('UDP %s replay failed: ' % label + traceback.format_exc())
     finally:
@@ -1518,6 +1532,10 @@ def _resend_udp_pending(sock, session, now):
                 continue
             if item['attempts'] >= 3:
                 del session['pending'][sequence_id]
+                session['reliable_expired'] = session.get('reliable_expired', 0) + 1
+                log('UDP RELIABLE expired seq=%d attempts=%d pending_now=%d' % (
+                    sequence_id, item['attempts'], len(session['pending'])
+                ))
                 continue
             sock.sendto(item['packet'], session['addr'])
             item['last_sent'] = now
@@ -1581,9 +1599,45 @@ def udp_serve():
                         if len(payload) == 6:
                             removed = _mark_udp_acks(session, payload) if session else 0
                             if removed:
-                                log('UDP ACK cleared %d reliable packet(s)' % removed)
+                                with session['lock']:
+                                    pending_now = len(session['pending'])
+                                log('UDP ACK cleared=%d pending_now=%d' % (removed, pending_now))
                         elif len(payload) == 4:
+                            # Legacy heartbeat form: echo the exact datagram and record server turnaround.
+                            rx_ns = time.monotonic_ns()
+                            if session is not None:
+                                session['heartbeat_count'] = session.get('heartbeat_count', 0) + 1
+                                heartbeat_no = session['heartbeat_count']
+                            else:
+                                heartbeat_no = 0
                             sock.sendto(data, addr)
+                            tx_ns = time.monotonic_ns()
+                            log('UDP HEARTBEAT cmd=2 n=%d payload=%s server_rx_ms=%.3f server_echo_ms=%.3f server_turnaround_ms=%.3f client_rtt_ms=client-measured' % (
+                                heartbeat_no, payload.hex(), rx_ns / 1e6, tx_ns / 1e6,
+                                (tx_ns - rx_ns) / 1e6
+                            ))
+
+                    elif cmd == 3:
+                        # 1.39 C2S_UDP_Ping_Req and S2C_UDP_Ping_Res both carry
+                        # the 4-byte SendTickCount. Echo it as the ping response.
+                        if len(payload) != 4:
+                            log('UDP PING rejected: cmd=3 payload_len=%d expected=4' % len(payload))
+                        else:
+                            send_tick = struct.unpack('<i', payload)[0]
+                            rx_ns = time.monotonic_ns()
+                            session = sessions.get(addr)
+                            if session is not None:
+                                session['ping_count'] = session.get('ping_count', 0) + 1
+                                ping_no = session['ping_count']
+                            else:
+                                ping_no = 0
+                            response = build_udp_packet(0, 3, payload)
+                            sock.sendto(response, addr)
+                            tx_ns = time.monotonic_ns()
+                            log('UDP PING cmd=3 n=%d client_send_tick_ms=%d server_rx_ms=%.3f server_echo_ms=%.3f server_turnaround_ms=%.3f echoed_tick=%d client_rtt_ms=client-measured' % (
+                                ping_no, send_tick, rx_ns / 1e6, tx_ns / 1e6,
+                                (tx_ns - rx_ns) / 1e6, send_tick
+                            ))
 
                     elif cmd == 100:
                         session = sessions.get(addr)
