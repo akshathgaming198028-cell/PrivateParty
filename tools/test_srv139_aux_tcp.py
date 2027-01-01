@@ -113,10 +113,10 @@ class AuxiliaryTcpTests(unittest.TestCase):
             2, 101, encrypted, sequence_id=3, order_id=2, flags=1
         )
         with self.assertRaisesRegex(ValueError, "captured UID mismatch"):
-            self.srv._prepare_direct_pve_replay_stream([(352, bad_join)])
+            self.srv._prepare_direct_pve_replay_stream([(352, bad_join)], 566042909)
         non_join = self.srv.build_udp_packet(2, 143, b"movement", sequence_id=4)
         with self.assertRaisesRegex(ValueError, "exactly one command-101"):
-            self.srv._prepare_direct_pve_replay_stream([(450, non_join)])
+            self.srv._prepare_direct_pve_replay_stream([(450, non_join)], 566042909)
 
     def test_highfps_probe_writes_three_int_keys_to_unity_playerprefs(self):
         class FakeEditor:
