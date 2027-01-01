@@ -41,10 +41,10 @@ def tea_encrypt(plaintext, key):
         raise ValueError("TEA key must be 16 bytes")
     fill_count = (8 - ((len(plaintext) + 2) % 8)) % 8 + 2
     first = (os.urandom(1)[0] & 0xf8) | (fill_count - 2)
-    padded = bytes([first]) + os.urandom(fill_count) + plaintext + b"\\x00" * 7
+    padded = bytes([first]) + os.urandom(fill_count) + plaintext + b"\x00" * 7
     output = bytearray()
-    previous_cipher = b"\\x00" * 8
-    previous_intermediate = b"\\x00" * 8
+    previous_cipher = b"\x00" * 8
+    previous_intermediate = b"\x00" * 8
     for offset in range(0, len(padded), 8):
         plain_block = padded[offset:offset + 8]
         intermediate = bytes(a ^ b for a, b in zip(plain_block, previous_cipher))
@@ -201,7 +201,7 @@ def main():
         "server_source_modified": False,
     }
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(report, indent=2) + "\\n", encoding="utf-8")
+    args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(report, indent=2))
 
 
