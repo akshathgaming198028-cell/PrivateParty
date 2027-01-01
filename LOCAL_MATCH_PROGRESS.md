@@ -2115,3 +2115,29 @@ If local ownership is now accepted, the camera should have a chance to attach to
 - Build steps all passed: manifest, runtime data generation, server regression validation, transplant, signing, artifact upload and release publication.
 - This is a build success, **not** a device-test confirmation. Await user test of Build #54. Expected replay log must show `uid_original=10980858 session_uid=<current MajorLogin UID> uid_new=<same current MajorLogin UID>`; the three values must be checked against the same session's `HTTP MajorLogin served local uid=...` line.
 - Expected gameplay interpretation remains: this only addresses identity/local ownership. Commands 107/143 remain prerecorded, so movement/actions will still follow the captured route. Do not claim camera or controls are fixed until device test confirms. Next engineering phase after local input/camera verification: replace prerecorded movement with client-compatible live/local movement updates, preserving command identity and timing requirements.
+
+
+## 2027-01-01 — Device result and profile-candidate checkpoint
+
+Build #54 is now device-confirmed: session UID 875943804 matched command-101 ownership, the character spawned, camera followed the player, and touch controls responded. The remaining issue is replay, not local ownership. User observed NeymarBBJr/Hayato, default-looking clothes plus vest, MP5/bat/USP, automatic shots/kills/magazine changes while standing still, and eventual return to the main screen. The cause of match termination is not yet proven.
+
+Build #55 implements a one-packet command-101 profile rewrite using the saved local profile:
+- Saved nickname replaces captured NeymarBBJr.
+- Saved avatar ID replaces captured Hayato; local default fallback is 102000004 (Adam).
+- Saved equipment.clothes_ids replaces captured clothes; default local selection is [0, 0, 0, 0].
+- Skin color stays 5; captured avatar-skill IDs remain unchanged because no local skill-selection field is currently persisted.
+- Session UID remains dynamic from MajorLogin; QWi 16777217 unchanged; commands 107/143 byte-identical; Step 1 remains exactly +3000 ms.
+
+Build #55 source commit 3bacc9c225bcb5566bf535fe4040fce58edb26f4.
+- Test #592: PASS.
+- Full APK Build #55: PASS.
+- Dry-run #40: PASS; 1 command 101 rewritten, 22 command 107 and 9 command 143 unchanged, CRC7/TEA checks pass.
+- APK artifact Barbosa139-srv-55, ID 18389055969, ZIP SHA-256 6579f47fb4e2e4c2e1ca0d1a8a612999949729a3058f0b8a1b55354239d94337.
+- Signed APK SHA-256 1efb0d2e1340814519f5eb8be797ffe07faf290cef67220238092bf5f1f7dd1c; release asset size 825499443 bytes.
+- Download: https://github.com/akshathgaming198028-cell/PrivateParty/releases/download/build139/Barbosa139-srv.apk.
+
+Dry-run #40 artifact 18388606854, SHA-256 47c4e801968159c76def6c3e3ae2ccf681547a6c4915f1e71976cbba202507f0. It used a synthetic LocalGuest profile/UID solely to validate the captured packet serializer; the installed build reads the actual saved profile and MajorLogin session UID.
+
+Next: test Build #55 and send srv139.log. Verify saved nickname, Adam avatar and local clothes. Do not expect shooting/reload/ammo/kills to become authoritative yet. After this profile check, trace shot/reload/magazine/kill messages and the match-end cause statically before implementing gameplay logic.
+
+Optional incremental workflow #199 still has a separate stale schema-test fixture missing DIRECT_JOIN_REQUEST_HEX; full Build #55 and protocol test #592 passed.

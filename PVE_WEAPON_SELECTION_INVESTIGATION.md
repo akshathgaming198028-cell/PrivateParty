@@ -278,3 +278,21 @@ User priority: pause Eve/weapon ownership tracing and make mode 101 (Revolta Mor
 5. Only after step 1/2 wire contracts are established, implement the minimal mode-101 schedule compression and local-player bootstrap. Unit/protocol checks first; **no APK build yet**.
 
 Weapon ownership work is paused. Do not resume it unless it becomes the direct blocker to creating the player's initial character; use the selected/default weapon temporarily only if the verified spawn contract requires a value.
+
+
+## 2027-01-01 — Captured replay observation and next weapon-analysis checkpoint
+
+User's Build #54 device test confirms that the local character is now spawned, camera-attached and controllable, but the direct-PvE gameplay state remains replay-driven. The user reports:
+- NeymarBBJr name and Hayato avatar from the capture.
+- Default-looking clothes and vest; MP5, bat and USP.
+- Automatic firing, kills and magazine/reload changes continue while the user stands still; local input does not make shots affect the match state.
+- The match later returns to the main screen; the trigger is not yet established.
+
+Build #55 is deliberately limited to command-101 account-profile identity (nickname, avatar ID and clothes IDs). It does not change commands 107/143 or add gameplay input logic. See docs/research/139-command101-identity-check.md for serializer evidence and LOCAL_MATCH_PROGRESS.md for build identifiers/hashes.
+
+Do not treat the MP5/bat/USP display as proof that the local weapon selection is being honored: the captured stream still contains gameplay actions and equipment state. The next research pass, after Build #55 profile verification, must identify:
+1. Which 1.39 messages carry local shot/fire, reload, magazine/ammo and kill events.
+2. Which client-to-server messages are required for those actions to count, and which server replies/state updates are expected.
+3. Whether direct-PvE match termination is caused by captured stream exhaustion or a separate result/end notification the client waits for.
+
+No new gameplay logic is authorized by this checkpoint.

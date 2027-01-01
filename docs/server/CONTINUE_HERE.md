@@ -785,3 +785,21 @@ Make Zombie PvE playable first (Slice 1: Revolta Mortal / Normal). FPS toggle/gr
 ## 2026-12-31 — Run #181 weapon request capture
 
 Read `PVE_WEAPON_SELECTION_INVESTIGATION.md` for the complete ledger. Run #181 (ID `52883019411`) completed successfully; artifact `legendary-barbosa-139-match-replay-candidate`, ID `18295138586`, digest `sha256:0d9af5ffb5a9cc4590c3cce716992dd6e89ea3b1035089baa14cf3447b165aa0`. User reports the pre-match MP5 tap emitted `POST /ChoosePVEPrimaryWeapon` body `08 c2 ff c4 b0 03`: field 1 varint `907100098 / 0x36113FC2`, with no other fields. Exact 1.39 DTO metadata confirms field 1 is `primary_weapon_id: UInt32`; the MP5 mapping is currently device-action correlation, not an independently recovered catalogue row. Field 2 `group_id` is absent, but this does not establish default-character semantics or avatar-ID meaning. Callback response requirements and the exact Eve unlock field read by `WeaponIsUnlock` remain unresolved. User reports backpack `local_items=0`, `clothes=4`, Adam only, and Eve must be unlocked before MP5 is accepted. No new APK build. Next: recover weapon catalogue row, disassemble caller/callback, trace groupid source and `WeaponIsUnlock` account field. Keep Zombie PvE first; FPS work later.
+
+
+## 2027-01-01 — Build #55 profile candidate is ready for device validation
+
+Build #54 device result: local ownership is confirmed. The local character spawns, camera follows, and touch controls respond. Captured profile/replay remains: NeymarBBJr, Hayato, default-looking clothes, vest, MP5/bat/USP, automatic shots/kills/magazine changes, then return to main screen. Do not revisit the old UID mismatch as the active blocker.
+
+Build #55 now rewrites only command 101 using the saved local profile (nickname, avatar ID, clothes IDs) while retaining the authenticated MajorLogin UID, QWi, commands 107/143 and Step 1 +3000 ms. The default avatar fallback is 102000004; default local clothes are [0,0,0,0]. Skin color remains 5; skill list remains captured because no local skill-selection state exists yet.
+
+Build #55 passed:
+- Protocol tests #592.
+- Full APK build #55.
+- Real direct-PvE command-101 dry-run #40 (one command 101; 22 command 107 and 9 command 143 untouched; CRC7/TEA checks passed).
+
+APK artifact: Barbosa139-srv-55, ID 18389055969, ZIP SHA-256 6579f47fb4e2e4c2e1ca0d1a8a612999949729a3058f0b8a1b55354239d94337.
+Signed APK SHA-256: 1efb0d2e1340814519f5eb8be797ffe07faf290cef67220238092bf5f1f7dd1c.
+Release: https://github.com/akshathgaming198028-cell/PrivateParty/releases/download/build139/Barbosa139-srv.apk.
+
+Next: test Build #55, send srv139.log, confirm saved nickname/Adam/clothes and that camera/controls remain. Only after that, map shot/reload/ammo/kill messages and match termination; no gameplay logic changes yet.

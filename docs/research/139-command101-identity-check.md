@@ -242,3 +242,34 @@ If local ownership is now accepted, the camera should have a chance to attach to
 - Build steps all passed: manifest, runtime data generation, server regression validation, transplant, signing, artifact upload and release publication.
 - This is a build success, **not** a device-test confirmation. Await user test of Build #54. Expected replay log must show `uid_original=10980858 session_uid=<current MajorLogin UID> uid_new=<same current MajorLogin UID>`; the three values must be checked against the same session's `HTTP MajorLogin served local uid=...` line.
 - Expected gameplay interpretation remains: this only addresses identity/local ownership. Commands 107/143 remain prerecorded, so movement/actions will still follow the captured route. Do not claim camera or controls are fixed until device test confirms. Next engineering phase after local input/camera verification: replace prerecorded movement with client-compatible live/local movement updates, preserving command identity and timing requirements.
+
+
+## 2027-01-01 — Command-101 profile field map and Build #55
+
+### Confirmed 1.39 field mapping
+The actual command-101 handler receives outer DTO i_u0080u0080tuP, whose nested x_ya_u0080F is followed by the outer uint and nested NaLeUvx.
+
+- x_ya_u0080F._RKlPPX at +0x14 is the nickname string. PlayerNetwork_InitProperties copies it into the Player name field, which is then used by PlayerNetwork_w_EKynB to populate BaseProfileInfo.NickName.
+- NaLeUvx.PUMaRu0081U at +0x08 is AvatarID; Iyxb_vq at +0x0C is skin color; BxZu0081lL_ at +0x10 is the clothing-ID list; kS_sX_Z at +0x14 is the avatar-skill-ID list.
+- The AvatarID and clothes fields feed the avatar/profile property construction. The serializer helpers use a 4-byte little-endian length for strings and a 4-byte count followed by uint32 elements for the lists.
+- The captured direct-PvE command-101 payload parses to nickname NeymarBBJr, AvatarID 102000012, skin color 5, clothes [203000000,204000000,200000000,200000000], skill IDs [1506].
+
+### Rewrite scope
+Build #55 rewrites only:
+1. 64-bit UID -> authenticated MajorLogin session UID.
+2. Nickname -> saved local profile nickname.
+3. AvatarID -> saved local profile avatar ID (fallback 102000004).
+4. Clothes list -> saved equipment.clothes_ids (default [0,0,0,0]).
+
+QWi 16777217 is unchanged. Skin color remains 5. Skill IDs [1506], all other NaLeUvx fields, and the entire captured commands 107/143 are unchanged. This is intentional: local profile storage currently has no persisted skill-selection field, and no weapon/reload/gameplay state logic was changed. Missing saved nickname fails closed.
+
+### Validation and build
+- Disassembly run #227, artifact ID 18387419401, ZIP SHA-256 a9bc6c33e7d2c2f5ff12e8bce9abc783cbbdfa4653d6c118f008fa5e58c2e0a0.
+- Dry-run #40, artifact ID 18388606854, ZIP SHA-256 47c4e801968159c76def6c3e3ae2ccf681547a6c4915f1e71976cbba202507f0; one command-101 packet rewritten, 22 command-107 and 9 command-143 packets unchanged, QWi/sequence/order preserved, CRC7 and TEA round-trip valid, Step 1 remains +3000 ms.
+- Protocol test run #592 / ID 53107378342: PASS.
+- Full APK Build #55 / ID 53107378356: PASS.
+- Artifact Barbosa139-srv-55, ID 18389055969, ZIP SHA-256 6579f47fb4e2e4c2e1ca0d1a8a612999949729a3058f0b8a1b55354239d94337.
+- Signed APK Barbosa139-srv.apk, size 825499443, SHA-256 1efb0d2e1340814519f5eb8be797ffe07faf290cef67220238092bf5f1f7dd1c.
+- Release: https://github.com/akshathgaming198028-cell/PrivateParty/releases/download/build139/Barbosa139-srv.apk.
+
+Device confirmation is still pending for Build #55. The Build #54 test proved local ownership/camera/input, but the replayed movement/actions remain. After Build #55's profile test, continue with static identification of local shot/reload/ammo/kill messages and the match-end path. Do not add gameplay logic until that evidence is recorded.

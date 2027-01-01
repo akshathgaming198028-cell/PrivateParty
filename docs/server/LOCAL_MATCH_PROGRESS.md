@@ -3087,3 +3087,26 @@ See `PVE_WEAPON_SELECTION_INVESTIGATION.md` for the full evidence classification
 
 ## Priority order (2026-12-31)
 Make Zombie PvE playable first (Slice 1: Revolta Mortal / Normal). FPS toggle/graphics settings work comes after the PvE slice is playable and validated. Do not start the FPS-toggle implementation ahead of Zombie PvE. Weapon-trace work in this checkpoint remains analysis-only; no APK build.
+
+
+## 2027-01-01 — Build #55 profile candidate checkpoint
+
+Build #54 was tested on device: the authenticated session UID was 875943804; local-player spawn, camera following and touch controls all work. The remaining match is visibly replay-driven: captured name NeymarBBJr, Hayato, default-looking clothes and vest, MP5/bat/USP, automatic shooting/kills/magazine changes while stationary, then return to main screen. The return trigger is still unknown.
+
+Build #55 changes only command 101's saved-profile fields:
+- Nickname from the persisted local profile.
+- Avatar ID from the persisted local profile (fallback 102000004, Adam).
+- Clothing IDs from persisted equipment.clothes_ids (default [0,0,0,0]).
+- UID remains the current authenticated MajorLogin UID.
+- QWi remains 16777217; command 107 and 143 remain untouched; Step 1 remains +3000 ms.
+- Skin color remains 5; captured skill list remains unchanged because no local skill selection is persisted.
+
+Validation/build:
+- Test #592 passed.
+- Full Build #55 passed.
+- Direct-PvE profile dry-run #40 passed: 1 command 101 rewritten; 22 command 107 and 9 command 143 unchanged; CRC7 and TEA round-trip valid.
+- Artifact Barbosa139-srv-55, ID 18389055969, ZIP SHA-256 6579f47fb4e2e4c2e1ca0d1a8a612999949729a3058f0b8a1b55354239d94337.
+- Signed APK SHA-256 1efb0d2e1340814519f5eb8be797ffe07faf290cef67220238092bf5f1f7dd1c.
+- Release URL: https://github.com/akshathgaming198028-cell/PrivateParty/releases/download/build139/Barbosa139-srv.apk.
+
+Device validation is pending. Test Build #55 and provide srv139.log. After confirming profile identity, investigate shot/reload/magazine/kill message paths and the match-end cause. No gameplay logic has been added.
