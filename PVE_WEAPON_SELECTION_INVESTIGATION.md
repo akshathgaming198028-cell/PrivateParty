@@ -407,3 +407,10 @@ The command-level findings and full field offsets are in docs/research/139-pve-g
 Command 105 has a confirmed 14-byte capture, while BDVMLj__Serialize writes 12 bytes. The final two bytes remain unresolved; do not assume padding. Command 419 is the AI/zombie death notification; command 107 is player death. Command 432 carries player QWi plus a damage amount in the captured 8-byte payload. Command 103 is the explicit match-end message: captured payload 03 02 00 means TimeOut (enum 3) plus secondary ushort 2; the server stream continues about 12.8 seconds after it. For a deliberate result, enum 1 is PVEWin and enum 2 is PlayerDead/loss.
 
 Build #55 rewrites nickname/avatar/skin colour/clothes only. It leaves skills and weapon-skin pairs unchanged and does not modify the separate pve_primary_weapon/loadout selection. The PvE menu selects only the main weapon; bat and USP are fixed, MP5 is the default main weapon. MP5/bat/USP appearing in the match is not proof that local main-weapon selection was used. Details and limits are in docs/research/139-pve-gameplay-message-map.md.
+
+
+## 2027-01-01 — Handler registration MethodInfo mapping closed (run #233)
+
+The registration trace now maps command 103's MethodInfo pointer 0x02E00634 to UekDT_u_dyu0080wQUb at code RVA 0x00AC7FA8. Registration callsite 0x00AD8F94; delegate creation 0x00AD8F68. Command 133 maps to UekDT_u_au0081u007FW__F at 0x00AE3644; command 134 maps to UekDT_u__q_YstJ at 0x00AE11F8. The raw runtime delegate function-pointer table remains unresolved, but MethodInfo-to-code mapping confirms the handler identities.
+
+Run #233: workflow ID 53113414574; artifact ID 18390799982; SHA-256 5095484bc936444da1d9638a79ba9ede374323cddf1593f8420b077c812abdd9. Static analysis only; no gameplay logic changed.

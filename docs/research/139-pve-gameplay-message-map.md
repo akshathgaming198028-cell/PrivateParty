@@ -261,7 +261,7 @@ Actual game handler path:
 
 For a deliberate terminal result, the server must send command 103 with `PVEWin=1` for a win or `PlayerDead=2` for a loss. `TimeOut=3` is the captured ending. The required second ushort must also be supplied; do not invent its semantic meaning or assume the captured `2` is universal.
 
-Correction to the earlier run-#229 note: `RobotClient.GameBase.OnMsgMatchEnd` at `0x024027F8` is a stress-test client path and does not inspect the DTO fields. The actual game UekDT handler above does read the fields and forwards the first byte as the match-end enum. The command-103 registration table's raw delegate function pointer is still not fully resolved, but the registration method-info pointer, DTO shape, handler body and enum/dataflow align.
+Correction to the earlier run-#229 note: `RobotClient.GameBase.OnMsgMatchEnd` at `0x024027F8` is a stress-test client path and does not inspect the DTO fields. The actual game UekDT handler above does read the fields and forwards the first byte as the match-end enum. Run #233 maps the command-103 registration MethodInfo pointer 0x02E00634 to UekDT_u_dyu0080wQUb__MethodInfo and code RVA 0x00AC7FA8. The command-103 registration callsite is 0x00AD8F94 and delegate creation is 0x00AD8F68. The raw delegate function pointer itself remains unresolved, but the MethodInfo-to-code mapping closes the production handler identity.
 
 ## What the local server must do
 
@@ -295,3 +295,12 @@ After the Build-55 profile check, the message map is sufficient to plan the loca
 - hSwTHu007FP_Serialize at 0x02251C4C confirms the command-253 field order and list serialization.
 - _BB_wuZ_lu0080_Ek_l at 0x01609608 is the ammo-state update helper used by command 207.
 - Registration-trace follow-up run #233 is pending to map the handler MethodInfo pointer to the production handler RVA; no gameplay logic changed.
+
+
+## Handler-registration follow-up — run #233
+
+- Workflow run #233 / ID 53113414574, artifact 139-spawn-narrow-method-bodies, ID 18390799982, SHA-256 5095484bc936444da1d9638a79ba9ede374323cddf1593f8420b077c812abdd9.
+- Command 103 registration callsite 0x00AD8F94 creates the delegate at 0x00AD8F68. Its MethodInfo pointer 0x02E00634 resolves to UekDT_u_dyu0080wQUb__MethodInfo and production handler RVA 0x00AC7FA8.
+- Command 133 registration maps to UekDT_u_au0081u007FW__F at 0x00AE3644 (callsite 0x00ADA5A0); command 134 maps to UekDT_u__q_YstJ at 0x00AE11F8 (callsite 0x00ADA60C).
+- The raw runtime delegate function-pointer table values remain unresolved, but the MethodInfo pointer map now ties the registrations to exact code RVAs.
+- This was static analysis only; no APK or gameplay logic changed.

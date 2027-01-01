@@ -3225,3 +3225,10 @@ Run #232 disassembled the command serializers and ammo helper. Command 104's _C_
 Command 207's PlayerNetwork.SyncWeaponAmmoInClip passes the two DTO uints at +0x0C/+0x10 to _BB_wuZ_lu0080_Ek_l at 0x01609608. Capture samples (weapon 100001, ammo 48) and (weapon 100009, ammo 20) strongly identify these as weapon ID and magazine count; the message has no separate reserve-ammo field. Command 253's serializer is confirmed as hSwTHu007FP_Serialize at 0x02251C4C.
 
 Build #55 profile scope: nickname/avatar/skin colour/clothes only; it leaves skills and weapon-skin pairs unchanged and does not alter the separate PvE main-weapon selection. Bat and USP are fixed; MP5 is the default main weapon. Run #233 is pending to close the production command-handler MethodInfo mapping. No gameplay logic changed.
+
+
+## 2027-01-01 — Handler registration MethodInfo mapping closed (run #233)
+
+The registration trace now maps command 103's MethodInfo pointer 0x02E00634 to UekDT_u_dyu0080wQUb at code RVA 0x00AC7FA8. Registration callsite 0x00AD8F94; delegate creation 0x00AD8F68. Command 133 maps to UekDT_u_au0081u007FW__F at 0x00AE3644; command 134 maps to UekDT_u__q_YstJ at 0x00AE11F8. The raw runtime delegate function-pointer table remains unresolved, but MethodInfo-to-code mapping confirms the handler identities.
+
+Run #233: workflow ID 53113414574; artifact ID 18390799982; SHA-256 5095484bc936444da1d9638a79ba9ede374323cddf1593f8420b077c812abdd9. Static analysis only; no gameplay logic changed.

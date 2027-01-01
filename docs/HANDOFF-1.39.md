@@ -141,3 +141,10 @@ Build #54 device validation confirms local ownership, camera follow and responsi
 ## 2027-01-01 serializer follow-up
 
 Command 207 magazine sync is now traced through PlayerNetwork.SyncWeaponAmmoInClip to _BB_wuZ_lu0080_Ek_l; its last two uints are high-confidence weapon-ID and clip-ammo fields. Command 105 still has a 14-byte capture versus the 12-byte BDVMLj_ serializer and needs a final extension/variant trace. Build #55 changes identity/avatar/clothes only; main PvE weapon selection is a separate pre-match path. Details: docs/research/139-pve-gameplay-message-map.md.
+
+
+## 2027-01-01 — Handler registration MethodInfo mapping closed (run #233)
+
+The registration trace now maps command 103's MethodInfo pointer 0x02E00634 to UekDT_u_dyu0080wQUb at code RVA 0x00AC7FA8. Registration callsite 0x00AD8F94; delegate creation 0x00AD8F68. Command 133 maps to UekDT_u_au0081u007FW__F at 0x00AE3644; command 134 maps to UekDT_u__q_YstJ at 0x00AE11F8. The raw runtime delegate function-pointer table remains unresolved, but MethodInfo-to-code mapping confirms the handler identities.
+
+Run #233: workflow ID 53113414574; artifact ID 18390799982; SHA-256 5095484bc936444da1d9638a79ba9ede374323cddf1593f8420b077c812abdd9. Static analysis only; no gameplay logic changed.
