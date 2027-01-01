@@ -32,6 +32,7 @@ class ModeFlowSchemaTests(unittest.TestCase):
             "map_id": 6, "game_mode": 101, "match_mode": 1,
             "flow_type": "direct_pve",
             "DIRECT_WELCOME_HEX": "0011223344556677", "DIRECT_STREAM_B64": encoded_stream(),
+            "DIRECT_JOIN_REQUEST_HEX": "0011223344556677",
             "DIRECT_STREAM_COUNT": 1, "DIRECT_STREAM_DURATION_MS": 1000,
         }
         self.assertTrue(validate_mode_streams({"zombie_pve": row}))
@@ -41,6 +42,7 @@ class ModeFlowSchemaTests(unittest.TestCase):
             "map_id": 6, "game_mode": 101, "match_mode": 1,
             "flow_type": "direct_pve",
             "DIRECT_WELCOME_HEX": "aa", "DIRECT_STREAM_B64": encoded_stream(),
+            "DIRECT_JOIN_REQUEST_HEX": "0011223344556677",
             "DIRECT_STREAM_COUNT": 1, "DIRECT_STREAM_DURATION_MS": 1000,
             "WAIT_STREAM_B64": encoded_stream(),
         }
@@ -77,6 +79,7 @@ class ModeFlowSchemaTests(unittest.TestCase):
             "map_id": True, "game_mode": 1, "match_mode": 1,
             "flow_type": "direct_pve",
             "DIRECT_WELCOME_HEX": "0011223344556677",
+            "DIRECT_JOIN_REQUEST_HEX": "0011223344556677",
             "DIRECT_STREAM_B64": encoded_stream(), "DIRECT_STREAM_COUNT": 10,
             "DIRECT_STREAM_DURATION_MS": 1000,
         }
@@ -88,6 +91,7 @@ class ModeFlowSchemaTests(unittest.TestCase):
             "map_id": 6, "game_mode": 101, "match_mode": 1,
             "flow_type": "direct_pve",
             "DIRECT_WELCOME_HEX": "not-hex",
+            "DIRECT_JOIN_REQUEST_HEX": "0011223344556677",
             "DIRECT_STREAM_B64": "eA==", "DIRECT_STREAM_COUNT": 10,
             "DIRECT_STREAM_DURATION_MS": 1000,
         }
@@ -113,6 +117,7 @@ class ModeFlowSchemaTests(unittest.TestCase):
             "map_id": 6, "game_mode": 101, "match_mode": 1,
             "flow_type": "direct_pve",
             "DIRECT_WELCOME_HEX": "0011223344556677",
+            "DIRECT_JOIN_REQUEST_HEX": "0011223344556677",
             "DIRECT_STREAM_B64": encoded_stream(),
             "DIRECT_STREAM_COUNT": 2, "DIRECT_STREAM_DURATION_MS": 1000,
         }
@@ -124,6 +129,7 @@ class ModeFlowSchemaTests(unittest.TestCase):
             "map_id": 6, "game_mode": 101, "match_mode": 1,
             "flow_type": "direct_pve",
             "DIRECT_WELCOME_HEX": "0011223344556677",
+            "DIRECT_JOIN_REQUEST_HEX": "0011223344556677",
             "DIRECT_STREAM_B64": "eA==",
             "DIRECT_STREAM_COUNT": 1, "DIRECT_STREAM_DURATION_MS": 1000,
         }
