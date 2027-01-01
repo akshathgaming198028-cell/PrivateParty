@@ -919,3 +919,11 @@ Next: test Build #55 and provide srv139.log. Then design the local authoritative
 - Missing cmd=3 echo is the leading concrete suspect for 999+; replay bursts remain a possible secondary contributor, not yet ruled out.
 - Test run 53117360131 passed on the first patch; follow-up test 53117480459 and newer candidate builds are in progress. No device match log exists yet.
 - Do not start ammo testing until a match log provides cmd=3 send/echo evidence and final reliable ACK counts. See docs/research/139-udp-ping-rtt-ack-diagnostics.md.
+
+## Immediate continuation — ping candidate ready
+
+Install/test the incremental ping-response candidate from workflow #201 (run ID 53117480500), artifact `legendary-barbosa-139-match-replay-candidate`, APK `Barbosa139-match-replay-candidate.apk`, SHA-256 `b915281045f8b334d76f1d8c5ed9457fea59bcd29b8c73a694dc053ad7fdaac9`. Artifact URL: https://github.com/akshathgaming198028-cell/PrivateParty/actions/runs/53117480500/artifacts/18393127627
+
+The APK is based on Build #55 and CI says only app.imy was replaced. Ping echo/diagnostics changed; gameplay, ammo, profile, and Step 1 +3000 ms unchanged. One device match is needed. Compare cmd=3 client send count to `UDP PING cmd=3` lines (last bad match: 87 sends). Server turnaround is not RTT; read client-reported ping. Check reliable sent/acked/pending/expired. Ammo remains blocked.
+
+Run #235 mapped response callback 0x00AEAFE4 to GCommon.PingCounter.PushPingPack(int) at 0x01A8C9B0. Run #236 is tracing PingCounter's RTT computation.
