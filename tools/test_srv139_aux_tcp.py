@@ -96,7 +96,7 @@ class AuxiliaryTcpTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "no authenticated MajorLogin UID"):
             self.srv._major_login_uid_for_client("127.0.0.77")
         with self.assertRaisesRegex(ValueError, "positive authenticated session UID"):
-            self.srv._prepare_direct_pve_replay_stream([], 0)
+            self.srv._rewrite_direct_pve_player_join_packet(b"", 0)
 
     def test_major_login_uid_is_bound_to_client_ip(self):
         self.srv._ACTIVE_MAJOR_LOGIN_UIDS.clear()
@@ -793,6 +793,7 @@ class AuxiliaryTcpTests(unittest.TestCase):
                 login = self.srv.ACCOUNT_STORE.major_login()
                 handler = object.__new__(self.srv.H)
                 handler.path = "/MajorLogin"
+                handler.client_address = ("127.0.0.1", 45678)
                 handler.command = "POST"
                 handler.headers = {"Content-Length": "0"}
                 handler.rfile = io.BytesIO()
@@ -810,6 +811,7 @@ class AuxiliaryTcpTests(unittest.TestCase):
                 self.srv.ACCOUNT_STORE.save_profile(nickname="ReturningGuest")
                 handler = object.__new__(self.srv.H)
                 handler.path = "/MajorLogin"
+                handler.client_address = ("127.0.0.1", 45678)
                 handler.command = "POST"
                 handler.headers = {"Content-Length": "0"}
                 handler.rfile = io.BytesIO()
@@ -819,6 +821,7 @@ class AuxiliaryTcpTests(unittest.TestCase):
                 handler.end_headers = lambda: None
                 self.srv.H._handle(handler)
                 self.assertEqual(handler.status, 200)
+                self.assertEqual(self.srv._major_login_uid_for_client("127.0.0.1"), grant["uid"])
                 fields = self.srv.parse_proto_fields(handler.wfile.getvalue())
                 self.assertEqual(next(value for field, wire, value in fields if field == 1 and wire == 0), grant["uid"])
                 session_jwt = next(value for field, wire, value in fields if field == 8 and wire == 2).decode("utf-8")
