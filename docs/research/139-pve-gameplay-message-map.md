@@ -367,3 +367,18 @@ Expected single-shot evidence: one accepted shot, one decrement, one live comman
 ### Focused follow-up
 
 Run #234 (workflow ID `53116527547`) is inspecting `iM_O` weapon fire/update methods, inherited `PwddaVy` ammo-update methods, the command-207 handler, and callers of `PlayerNetwork.StartFiring`. This is static research only; no gameplay logic or APK build has been made.
+
+
+## 2027-01-01 — Command-207 wire layout clarified; per-shot event remains open
+
+The 1.39 YNZT DTO is three uint32 fields (12 bytes):
+- Wire/decrypted payload offset +0x00: QWi (QWiJtu0081D, DTO object offset +0x08).
+- Wire offset +0x04: weapon/item ID (JPtvYsD, DTO object offset +0x0C).
+- Wire offset +0x08: clip count (MEU_ifX, DTO object offset +0x10).
+
+The receiving path PlayerNetwork.SyncWeaponAmmoInClip(YNZT) at RVA 0x0094F808 loads DTO object offsets +0x0C and +0x10, then branches to _BB_wuZ.lu0080_Ek_l(uint,uint) at 0x01609608. That helper uses the first value to locate the weapon item and calls the weapon object's virtual ammo-update method with the second value. Captured decrypted payloads:
+- 00 00 00 00 A1 86 01 00 30 00 00 00 = QWi 0, weapon ID 100001, clip 48.
+- 00 00 00 00 A9 86 01 00 14 00 00 00 = QWi 0, weapon ID 100009, clip 20.
+There is no reserve-ammo field in this DTO. The sample QWi is zero; do not substitute the PvE player's QWi 0x01000001 into command 207 without proving the server's player-routing/serialization requirement.
+
+Exact per-projectile local shot event is not yet confirmed. PlayerNetwork.StartFiring at 0x00951D10 sends command 104, but that method writes a fire-state packet (QWi, weapon ID, tick, state) and is not evidence of one bullet. PlayerNetwork.UpdateBehavior at 0x00951E9C is a per-frame behavior update and must not itself be equated with a shot. Static type metadata shows the active weapon class iM_O and candidate update/fire methods; the next narrow disassembly targets those methods and the inventory ammo helper. No ammo candidate/build is authorized until a specific validated per-bullet method, its input/validation reads, and its exact cadence are proven.
