@@ -41,6 +41,27 @@ PROFILE_LOCK = threading.RLock()
 from guest_accounts import GuestAccountStore
 ACCOUNT_STORE = GuestAccountStore(PROFILE_PATHS[0])
 
+# Bind the authenticated MajorLogin UID to the local client's source IP. The
+# game connects to this on-device service over loopback for both HTTP and UDP.
+_ACTIVE_MAJOR_LOGIN_UIDS = {}
+_ACTIVE_MAJOR_LOGIN_UIDS_LOCK = threading.RLock()
+
+
+def _remember_major_login_uid(client_ip, uid):
+    if not isinstance(uid, int) or isinstance(uid, bool) or uid <= 0:
+        raise ValueError('MajorLogin UID must be a positive integer')
+    with _ACTIVE_MAJOR_LOGIN_UIDS_LOCK:
+        _ACTIVE_MAJOR_LOGIN_UIDS[str(client_ip)] = uid
+
+
+def _major_login_uid_for_client(client_ip):
+    with _ACTIVE_MAJOR_LOGIN_UIDS_LOCK:
+        uid = _ACTIVE_MAJOR_LOGIN_UIDS.get(str(client_ip))
+    if not isinstance(uid, int) or isinstance(uid, bool) or uid <= 0:
+        raise ValueError('no authenticated MajorLogin UID for UDP client %s' % client_ip)
+    return uid
+
+
 # A 404 from MajorLogin is the 1.39 client's NewUser UI signal.
 # This marker is memory-only, expires quickly, and cannot authorize a later login. The client
 # proceeds to PlatformRegister; it does not automatically request a new OAuth
@@ -1143,8 +1164,10 @@ def _mark_udp_acks(session, payload):
     return removed
 
 
-def _rewrite_direct_pve_player_join_packet(packet):
-    """Rewrite only the captured direct-PvE PlayerJoin account UID."""
+def _rewrite_direct_pve_player_join_packet(packet, session_uid):
+    """Rewrite only the captured direct-PvE PlayerJoin UID to this client's login UID."""
+    if not isinstance(session_uid, int) or isinstance(session_uid, bool) or session_uid <= 0:
+        raise ValueError('direct-PvE replay requires a positive authenticated session UID')
     original = parse_udp_packet(packet)
     if original['cmd'] != 101:
         return packet, None
@@ -1157,7 +1180,7 @@ def _rewrite_direct_pve_player_join_packet(packet):
     qwi = int.from_bytes(payload[8:12], 'little')
     if old_uid != 10980858:
         raise ValueError('command-101 captured UID mismatch: expected 10980858, got %d' % old_uid)
-    new_uid = 897059078
+    new_uid = session_uid
     rewritten_payload = struct.pack('<Q', new_uid) + payload[8:]
     ciphertext = tea_encrypt(rewritten_payload, UDP_SECRET)
     rewritten = build_udp_packet(
@@ -1181,33 +1204,33 @@ def _rewrite_direct_pve_player_join_packet(packet):
     if crc7(rewritten[2:]) != rewritten[1]:
         raise ValueError('command-101 rewrite CRC7 validation failed')
     import hashlib
-    log('UDP direct-pve rewrite command=101 seq=%s order=%s uid_original=%d uid_new=%d qwi=%d payload_bytes=%d wire_bytes=%d crc7_original=%d crc7_new=%d packet_sha256=%s' % (
-        original['sequence_id'], original['order_id'], old_uid, new_uid, qwi,
+    log('UDP direct-pve rewrite command=101 seq=%s order=%s uid_original=%d session_uid=%d uid_new=%d qwi=%d payload_bytes=%d wire_bytes=%d crc7_original=%d crc7_new=%d packet_sha256=%s' % (
+        original['sequence_id'], original['order_id'], old_uid, session_uid, new_uid, qwi,
         len(payload), len(rewritten), packet[1], rewritten[1],
         hashlib.sha256(rewritten).hexdigest()
     ))
     return rewritten, {
-        'command': 101, 'old_uid': old_uid, 'new_uid': new_uid,
-        'qwi': qwi, 'sequence_id': original['sequence_id'],
+        'command': 101, 'old_uid': old_uid, 'session_uid': session_uid,
+        'new_uid': new_uid, 'qwi': qwi, 'sequence_id': original['sequence_id'],
         'order_id': original['order_id'],
     }
 
 
-def _prepare_direct_pve_replay_stream(stream):
+def _prepare_direct_pve_replay_stream(stream, session_uid):
     """Preflight the complete stream and transform exactly one command-101 packet."""
     prepared = []
     rewritten_count = 0
     for delta_ms, packet in stream:
         header = _udp_replay_header(packet)
         if header is not None and header['cmd'] == 101:
-            rewritten, _details = _rewrite_direct_pve_player_join_packet(packet)
+            rewritten, _details = _rewrite_direct_pve_player_join_packet(packet, session_uid)
             rewritten_count += 1
             prepared.append((delta_ms, rewritten))
         else:
             prepared.append((delta_ms, packet))
     if rewritten_count != 1:
         raise ValueError('direct-PvE stream must contain exactly one command-101 join packet; found %d' % rewritten_count)
-    log('UDP direct-pve rewrite preflight complete: rewritten_packets=%d command=101 movement_commands_107_143=unchanged' % rewritten_count)
+    log('UDP direct-pve rewrite preflight complete: rewritten_packets=%d command=101 session_uid=%d movement_commands_107_143=unchanged' % (rewritten_count, session_uid))
     return prepared
 
 
@@ -1217,7 +1240,9 @@ def _replay_udp_stream(sock, addr, session, stream, label):
     completed = False
     try:
         if session.get('flow_type') == 'direct_pve':
-            stream = _prepare_direct_pve_replay_stream(stream)
+            session_uid = _major_login_uid_for_client(addr[0])
+            log('UDP direct-pve authenticated session identity: client_ip=%s uid=%d' % (addr[0], session_uid))
+            stream = _prepare_direct_pve_replay_stream(stream, session_uid)
         for delta_ms, packet in stream:
             if session.get('stop'):
                 break
@@ -1709,6 +1734,7 @@ class H(http.server.BaseHTTPRequestHandler):
                 self._reply(b'', code=502)
                 return
             _write_highfps_probe('MajorLogin', account)
+            _remember_major_login_uid(self.client_address[0], account['uid'])
             self._reply(body, content_type='application/octet-stream')
             log('HTTP MajorLogin served local uid=%d needs_nickname=%s' % (
                 account['uid'], account['needs_nickname']))
