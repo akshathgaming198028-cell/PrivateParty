@@ -47,6 +47,56 @@ class AuxiliaryTcpTests(unittest.TestCase):
         cls.srv.log = lambda _message: None
 
 
+    def test_direct_pve_replay_rewrites_only_command101_uid(self):
+        payload = (
+            struct.pack("<Q", 10980858)
+            + struct.pack("<I", 16777217)
+            + bytes(543)
+        )
+        encrypted = self.srv.tea_encrypt(payload, self.srv.UDP_SECRET)
+        join = self.srv.build_udp_packet(
+            2, 101, encrypted, sequence_id=3, order_id=2, flags=1
+        )
+        match_registration = self.srv.build_udp_packet(
+            2, 107, b"match-registration-unchanged",
+            sequence_id=4, order_id=3, flags=0
+        )
+        movement = self.srv.build_udp_packet(
+            2, 143, b"movement-unchanged",
+            sequence_id=5, order_id=4, flags=0
+        )
+        stream = [(352, join), (400, match_registration), (450, movement)]
+        messages = []
+        self.srv.log = messages.append
+
+        prepared = self.srv._prepare_direct_pve_replay_stream(stream)
+
+        self.assertEqual([delta for delta, _ in prepared], [352, 400, 450])
+        rewritten_join = prepared[0][1]
+        decoded = self.srv.parse_udp_packet(rewritten_join)
+        self.assertEqual(decoded["cmd"], 101)
+        self.assertEqual(int.from_bytes(decoded["payload"][:8], "little"), 897059078)
+        self.assertEqual(int.from_bytes(decoded["payload"][8:12], "little"), 16777217)
+        self.assertEqual(decoded["payload"][12:], payload[12:])
+        self.assertEqual(len(rewritten_join), len(join))
+        self.assertEqual(prepared[1][1], match_registration)
+        self.assertEqual(prepared[2][1], movement)
+        self.assertEqual(self.srv.crc7(rewritten_join[2:]), rewritten_join[1])
+        self.assertTrue(any("rewritten_packets=1 command=101" in line for line in messages))
+        self.assertTrue(any("uid_original=10980858 uid_new=897059078" in line for line in messages))
+
+    def test_direct_pve_rewrite_rejects_unexpected_uid_and_wrong_join_count(self):
+        payload = struct.pack("<Q", 12345678) + struct.pack("<I", 16777217) + bytes(543)
+        encrypted = self.srv.tea_encrypt(payload, self.srv.UDP_SECRET)
+        bad_join = self.srv.build_udp_packet(
+            2, 101, encrypted, sequence_id=3, order_id=2, flags=1
+        )
+        with self.assertRaisesRegex(ValueError, "captured UID mismatch"):
+            self.srv._prepare_direct_pve_replay_stream([(352, bad_join)])
+        non_join = self.srv.build_udp_packet(2, 143, b"movement", sequence_id=4)
+        with self.assertRaisesRegex(ValueError, "exactly one command-101"):
+            self.srv._prepare_direct_pve_replay_stream([(450, non_join)])
+
     def test_highfps_probe_writes_three_int_keys_to_unity_playerprefs(self):
         class FakeEditor:
             def __init__(self, prefs):
