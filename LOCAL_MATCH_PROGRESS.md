@@ -2052,3 +2052,29 @@ Conclusion:
 - Do not broaden the account-UID rewrite to movement packets. Candidate scope remains command 101 only, pending exact handler/serializer and CRC/TEA framing confirmation.
 
 No rewrite, injection, build, or device test. Step 1 timing remains +3000 ms. See `docs/research/139-command101-identity-check.md`. Next: resolve the command-101 handler/serializer binding and identify the player/entity reference used by movement-state messages.
+
+
+## Command-101 delegate + compact player ID resolved — 2027-01-01
+
+Correction to earlier handoff: command 101 is **not** `EfBQTtW` / `UekDT_u_Oku0081dGRK`; that is command 182. Actual command-101 handler is `UekDT_u_u0080qUe_u0081m` at `0x00AD35C4`, DTO `i_u0080u0080tuP`.
+
+Static evidence:
+- Registration routine `UekDT_u_oZhEIs_` `0x00AD886C`; command-101 registration `0x00AD8D78`; delegate creation `0x00AD8D4C`; handler MethodInfo pointer `0x02E005F8` maps to the actual handler.
+- Serializers: `i_u0080u0080tuP_UnSerialize` `0x022537A0`; nested `x_ya_u0080F_UnSerialize` `0x021CEFD8`.
+- Handler reads UID low/high from nested +0x08/+0x0C at `0x00AD36FC/0x00AD3700`, QWi from +0x10 at `0x00AD3708`; calls player-creation path `0x00E68808` at `0x00AD3764`; calls `Player_IsLocalPlayer_1` `0x008E6AAC` at `0x00AD37C8`.
+- `Player_IsLocalPlayer` `0x008D5020` loads UID from Player +0x38/+0x3C and QWi from +0x40. `Player_IsLocalPlayer_1` first compares QWi with match-local QWi, then compares UID with `GameFacade_GetLocalPlayerUserID` `0x015F5FD4`; either match returns true.
+
+Compact ID = **16777217 / 0x01000001**:
+- Command101 carries it in join profile and passes it to player creation.
+- Command107 handler `UekDT_u__pp_WZU` `0x00AE4BFC` calls `yTXBUny_LzK__oY` `0x00E57914`, which reads QWi from `yqE_RGM+0x08`, looks up the Player with `yTXBUny_r_zu007FmBi` `0x00E1155C`, then registers it through `yTXBUny_PJJPuBJ` `0x00E58E7C`. Match data reuses/registers the ID; it does not mint a different one.
+- Command143 handler `UekDT_u_XSkcG_u0080` `0x00AEAD8C` takes `_xwY_h`; reads QWi from message +0x08 at `0x00AEAE38`, then looks up Player via `0x00E1155C` from `0x00AEAE78` before state dispatch.
+- Full capture counts: command101 1/1; command107 22/22; command143 9/9 all use QWi 16777217. No other QWi in those groups.
+
+Runs/artifacts:
+- #37 ID `53076235357`, artifact `18376326178`, ZIP SHA-256 `1a34e9038a5c7e2b5f20a021fb53febddeaaa6c0b839cac46458adabab688d85` — full compact-ID counts.
+- #226 ID `53076067702`, artifact `18376431358`, ZIP SHA-256 `f0192166ea1e2748e56567fe67929c8d294fc87f6de11aaa148243e56fc290f8` — handler/serializer/player lookup disassembly.
+- #38 ID `53076543837`, artifact `18375918249`, ZIP SHA-256 `0e2e82fc52203fd97e253f2853cba134d61129c653e264320b2e253868d40ebc` — dry-run candidate validation.
+
+Candidate (offline only): rewrite command101 payload [0:8] from UID 10980858 (`fa8da70000000000`) to local UID 897059078 (`0609783500000000`); preserve QWi `0x01000001` and every other byte. One packet only: seq3/order2, +352ms; plaintext555/cipher568/wire580 unchanged; CRC7 69 -> 87. TEA decrypt-after-encrypt, CRC7 and lengths validated. Original packet SHA `b3cfe9e1b34a8a976457c77f367f6bc77d0d53104441a17cdcdaef20fe6dabaa`; candidate packet SHA `560eb8036dbc385f8293194d6abad07732de618193d4df52fffc8db2d5aaad98`. Command107 22 and command143 movement 9; **movement rewrites = 0**.
+
+No server source change, packet injection, APK build, or device test. Step 1 remains exactly +3000 ms. Detailed report: `docs/research/139-command101-identity-check.md`.
