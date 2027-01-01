@@ -148,6 +148,9 @@ def main():
 
     report = {
         "status": "DRY_RUN_VALIDATED",
+        "captured_command101_payload_hex": payload.hex(),
+        "captured_command101_payload_sha256": hashlib.sha256(payload).hexdigest(),
+        "captured_nickname_ascii_offset": payload.find(b"Neymar bbjr"),
         "mode": "zombie_pve",
         "phase": "direct_pve",
         "stream_packet_count": len(stream),
