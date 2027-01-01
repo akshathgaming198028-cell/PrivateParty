@@ -3284,3 +3284,20 @@ Added `tools/analyze_139_br_join_and_ammo.py` and extended `.github/workflows/bu
 Ammo implementation remains gated on identifying a real discrete-shot event and validating command-207 response wire semantics. Command 104's four uints are QWi, weapon ID, tick and READY/FIRE state; do not assume FIRE state packet equals one projectile.
 
 BR/ammo capture analyzer committed at `e6498347d5abb2ecdc764ef34a9eb954a8f55ff8`; workflow integration committed at `2c87b5cf411e7c84a0ebd2e7b28acef2afde097e`. Awaiting workflow artifact containing decrypted join comparison and one-shot payload samples.
+
+
+## 2027-01-01 — Ammo gate: command-207 wire fields confirmed; shot event still unproven
+
+Command 207 YNZT is exactly 12 bytes / three little-endian uint32 values:
+- Payload byte offset +0x00: QWi; DTO object offset +0x08.
+- Payload byte offset +0x04: weapon ID; DTO object offset +0x0C.
+- Payload byte offset +0x08: clip count; DTO object offset +0x10.
+
+The receiver PlayerNetwork.SyncWeaponAmmoInClip(YNZT) RVA 0x0094F808 loads DTO +0x0C and +0x10, then branches to _BB_wuZ.lu0080_Ek_l(uint,uint) RVA 0x01609608. That helper looks up the weapon by the first argument and invokes its virtual ammo-update method with the second. Captured values:
+- 00000000 a1860100 30000000 → QWi=0, weapon=100001, clip=48.
+- 00000000 a9860100 14000000 → QWi=0, weapon=100009, clip=20.
+No reserve field exists in YNZT. Do not assume QWi=16777217 belongs in the server→client 207 payload; captured QWi is zero and routing semantics need to be preserved.
+
+The exact one-bullet event remains unconfirmed. PlayerNetwork.StartFiring 0x00951D10 sends cmd104 state; it does not prove a per-bullet event. PlayerNetwork.UpdateBehavior 0x00951E9C is a per-frame update, not proof of a shot. The active weapon type iM_O has candidate methods from metadata, but their executable bodies and callers still need focused disassembly. A narrow research-only disassembly extension was committed as a91159d17ac2fb8effe66c0a93b5b6ae4d962c99 to target weapon methods and the inventory ammo helper. No APK candidate was built.
+
+User terminology correction: Modo Classico = Classic mode = BR. Treat these as aliases for the same capture/mode in future analysis; do not treat them as separate modes.
