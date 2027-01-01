@@ -414,3 +414,10 @@ Build #55 rewrites nickname/avatar/skin colour/clothes only. It leaves skills an
 The registration trace now maps command 103's MethodInfo pointer 0x02E00634 to UekDT_u_dyu0080wQUb at code RVA 0x00AC7FA8. Registration callsite 0x00AD8F94; delegate creation 0x00AD8F68. Command 133 maps to UekDT_u_au0081u007FW__F at 0x00AE3644; command 134 maps to UekDT_u__q_YstJ at 0x00AE11F8. The raw runtime delegate function-pointer table remains unresolved, but MethodInfo-to-code mapping confirms the handler identities.
 
 Run #233: workflow ID 53113414574; artifact ID 18390799982; SHA-256 5095484bc936444da1d9638a79ba9ede374323cddf1593f8420b077c812abdd9. Static analysis only; no gameplay logic changed.
+
+
+## 2027-01-01 — Build #55 device result: weapon appearance versus ammo source
+
+Build #55 now shows the saved nickname JamesTasin and Adam avatar; camera and controls remain functional. The clothing list fell back to `[0,0,0,0]`, giving default/starter clothing. The user confirms ammo, kills, timer and HP continue ticking from the recording, while local shooting/reload do not affect them.
+
+The visible MP5/bat/USP should not be attributed to the capture solely from appearance: existing 1.39 PvE menu research identifies MP5 as the default main weapon and bat/USP as fixed weapons. The command-101 profile rewrite does not carry the separate PvE main-weapon selection. Thus weapon appearance and the source of ammo updates are separate: ammo is definitely replayed via server command 207 in the current build. The exact selected-main-weapon request path remains a separate pre-match investigation.
