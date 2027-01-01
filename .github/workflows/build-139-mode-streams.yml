@@ -44,6 +44,14 @@ jobs:
           python3 tools/extract_139_tcp_schedule.py --pcap-zip input/research/PCAPdroid.zip --output-py build/mode_tcp_schedule_data.py --summary build/mode_tcp_schedule_summary.json
           python3 tools/validate_139_tcp_schedule.py build/mode_tcp_schedule_data.py build/mode_tcp_schedule_summary.json
           python3 -m py_compile build/mode_capture_data.py build/mode_tcp_schedule_data.py
+      - name: Decrypt and compare Classic BR joins; inspect PvE fire/ammo captures
+        run: |
+          set -euo pipefail
+          python3 -m py_compile tools/analyze_139_br_join_and_ammo.py
+          python3 tools/analyze_139_br_join_and_ammo.py \
+            --mode-module build/mode_capture_data.py \
+            --tcp-conv docs/server/tcp_conv.b64 \
+            --output build/br_join_ammo_analysis.json
       - uses: actions/upload-artifact@v4
         with:
           name: 139-mode-capture-data
@@ -51,5 +59,6 @@ jobs:
             build/mode_capture_data.py
             build/game_opening_mode_candidates.json
             build/mode_tcp_schedule_summary.json
+            build/br_join_ammo_analysis.json
           if-no-files-found: error
           retention-days: 30
