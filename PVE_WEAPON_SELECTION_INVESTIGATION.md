@@ -391,3 +391,10 @@ Evidence: exact 1.39 narrow disassembly run #229, workflow ID 53110110964, artif
 Important boundary: the registration trace still reports delegate targets unresolved for command 103. The exact named handler + matching DTO type/shape is strong handler evidence, but the command-to-delegate registration edge should still be closed before implementing.
 
 Next: inspect the match-end UI event subscribers / result model to learn where win/loss is supplied; resolve registration table pointers for command 103 and 419; map the AI-death and command-253 damage handlers; disassemble ammo helper lu0080_Ek_l(uint,uint). No gameplay logic or APK build yet.
+
+
+## 2027-01-01 — Build #54 device result and PvE ammo/fire message findings
+
+Build #54 device validation confirms camera follow and touch controls after the session-bound command-101 UID fix. The match still uses the captured profile (NeymarBBJr/Hayato) and replays captured shooting, magazine changes and zombie kills; live input does not change those outcomes. Build #55 is the profile-only candidate using the saved nickname, Adam avatar fallback and saved clothes; device test pending. Build #55 keeps UID/QWi, commands 107/143 and Step 1 +3000 ms unchanged.
+
+Weapon/gameplay message map: command 104/105 = start/stop fire; 133/134 = start/stop reload; 253 = PvE hit/damage report; 207 = server ammo-in-clip update; 432 = PvE player-damage update; 419 = AI/zombie death; 103 = explicit match end. Full field offsets, counts, ARM addresses and remaining unknowns are in `docs/research/139-pve-gameplay-message-map.md`. No gameplay logic has been added.

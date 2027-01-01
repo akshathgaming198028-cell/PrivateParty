@@ -3205,3 +3205,14 @@ Evidence: exact 1.39 narrow disassembly run #229, workflow ID 53110110964, artif
 Important boundary: the registration trace still reports delegate targets unresolved for command 103. The exact named handler + matching DTO type/shape is strong handler evidence, but the command-to-delegate registration edge should still be closed before implementing.
 
 Next: inspect the match-end UI event subscribers / result model to learn where win/loss is supplied; resolve registration table pointers for command 103 and 419; map the AI-death and command-253 damage handlers; disassemble ammo helper lu0080_Ek_l(uint,uint). No gameplay logic or APK build yet.
+
+
+## 2027-01-01 — Latest checkpoint: Build #54 confirmed; Build #55 pending device test
+
+Build #54 device test confirms local ownership, camera follow and responsive touch controls. The captured match profile remains visible (NeymarBBJr/Hayato, captured clothes/vest); recorded fire, ammo, damage and zombie kills continue independently of the user's live inputs. This is expected from the current replay architecture.
+
+Build #55 changes only command-101 profile fields to the persisted local nickname, avatar (Adam fallback 102000004) and clothes. Current session UID, QWi 16777217, commands 107/143 and Step 1 +3000 ms remain unchanged. Test #592, dry-run #40 and full APK Build #55 passed. Artifact ID 18389055969; ZIP SHA-256 6579f47fb4e2e4c2e1ca0d1a8a612999949729a3058f0b8a1b55354239d94337; signed APK SHA-256 1efb0d2e1340814519f5eb8be797ffe07faf290cef67220238092bf5f1f7dd1c. Device test pending.
+
+The direct Zombie PvE message map is in `docs/research/139-pve-gameplay-message-map.md`. Inputs: 104/105 fire, 133/134 reload, 253 PvE damage; ammo state: 207; damage feedback: 432; AI death: 419; round: 431; match end: 103. The captured command-103 result is TimeOut (enum 3), and it arrives 12.8 seconds before the stream's final packet. No gameplay logic has been added.
+
+Next: test Build #55 and provide srv139.log. Then design the local authoritative PvE state engine; do not start gameplay implementation until the profile test is confirmed and the user authorizes that phase. Preserve +3000 ms Step 1 and command-101 ownership/QWi invariants.

@@ -273,3 +273,12 @@ QWi 16777217 is unchanged. Skin color remains 5. Skill IDs [1506], all other NaL
 - Release: https://github.com/akshathgaming198028-cell/PrivateParty/releases/download/build139/Barbosa139-srv.apk.
 
 Device confirmation is still pending for Build #55. The Build #54 test proved local ownership/camera/input, but the replayed movement/actions remain. After Build #55's profile test, continue with static identification of local shot/reload/ammo/kill messages and the match-end path. Do not add gameplay logic until that evidence is recorded.
+
+
+## 2027-01-01 — Build #54 device validation and Build #55 profile-only candidate
+
+Build #54 has now been tested on device. The authenticated session UID matches the rewritten command-101 UID; the player is locally owned, the camera follows, and touch controls respond. The match still shows the captured NeymarBBJr/Hayato profile and captured clothing/vest, and recorded firing/ammo/damage/kills continue independently of live input. This is the expected remaining replay behaviour, not an ownership regression.
+
+Build #55 changes only command-101 profile fields to the persisted local nickname, avatar ID (Adam fallback 102000004) and clothing IDs. It preserves the current MajorLogin UID, QWi 16777217, commands 107/143 and Step 1 +3000 ms. Test #592, profile dry-run #40 and full APK Build #55 passed. Artifact ID 18389055969; ZIP SHA-256 6579f47fb4e2e4c2e1ca0d1a8a612999949729a3058f0b8a1b55354239d94337; signed APK SHA-256 1efb0d2e1340814519f5eb8be797ffe07faf290cef67220238092bf5f1f7dd1c. Await Build #55 device test and srv139.log.
+
+The subsequent PvE gameplay message map is documented separately in `docs/research/139-pve-gameplay-message-map.md`; it does not change the command-101 ownership conclusion.

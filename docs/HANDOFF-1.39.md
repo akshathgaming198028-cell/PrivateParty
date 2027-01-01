@@ -131,3 +131,8 @@ This file is the full handoff. The same content is also available as a downloada
 - Phone-only final build. No PC steps.
 - Static analysis first; tests only when a result matters.
 - One change set per build; keep everything reversible.
+
+
+## 2027-01-01 latest handoff checkpoint
+
+Build #54 device validation confirms local ownership, camera follow and responsive controls. Build #55 is a profile-only candidate and still needs device validation. It uses saved nickname/avatar/clothes in command 101 while preserving session UID, QWi, commands 107/143 and Step 1 +3000 ms. The direct PvE fire/reload/damage/ammo/AI-death/match-end map is recorded in `docs/research/139-pve-gameplay-message-map.md`. No authoritative gameplay logic has been implemented; next action is Build #55 device test and log review.

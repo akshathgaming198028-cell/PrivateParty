@@ -2236,3 +2236,14 @@ Evidence: exact 1.39 narrow disassembly run #229, workflow ID 53110110964, artif
 Important boundary: the registration trace still reports delegate targets unresolved for command 103. The exact named handler + matching DTO type/shape is strong handler evidence, but the command-to-delegate registration edge should still be closed before implementing.
 
 Next: inspect the match-end UI event subscribers / result model to learn where win/loss is supplied; resolve registration table pointers for command 103 and 419; map the AI-death and command-253 damage handlers; disassemble ammo helper lu0080_Ek_l(uint,uint). No gameplay logic or APK build yet.
+
+
+## 2027-01-01 — Build #54 device validation; Build #55 profile candidate and PvE message map
+
+Build #54 is now device-confirmed: the session UID matches MajorLogin, the local player owns the entity, the camera follows the player, and touch controls respond. The match still shows the captured NeymarBBJr/Hayato profile and captured outfit/vest. MP5, bat and USP appear. Firing, magazine changes, damage and zombie kills continue on the captured replay even while the user stands still; local shooting/reload does not alter the replayed outcome. This confirms ownership/camera/input only, not authoritative gameplay.
+
+Build #55 is the profile-only candidate: command 101 now takes nickname, avatar ID (local saved value, Adam fallback 102000004) and clothing IDs from the persisted local profile. Current MajorLogin UID, QWi 16777217, commands 107/143 and Step 1 +3000 ms are unchanged. Test #592 and full Build #55 passed; dry-run #40 rewrote only command 101. Artifact Barbosa139-srv-55 ID 18389055969; ZIP SHA-256 6579f47fb4e2e4c2e1ca0d1a8a612999949729a3058f0b8a1b55354239d94337; signed APK SHA-256 1efb0d2e1340814519f5eb8be797ffe07faf290cef67220238092bf5f1f7dd1c. Device test is still pending.
+
+The direct PvE message map is now documented in `docs/research/139-pve-gameplay-message-map.md`. Key findings: client fire/reload inputs are commands 104/105/133/134; the detailed PvE hit report is command 253; server magazine updates are command 207; damage feedback is command 432; zombie deaths are command 419; round updates are 431; and match termination is explicit command 103. Command 103's first payload byte is MatchEndType (PVEWin=1, PlayerDead=2, TimeOut=3); the captured 03 02 00 is TimeOut with secondary ushort 2. The server stream continues about 12.8 seconds after command 103, so return-to-menu is not stream exhaustion.
+
+No gameplay logic has been implemented. The next action is to device-test Build #55 and send srv139.log. After that, proceed to design the local authoritative PvE state engine from the mapped inputs/results; do not replay captured ammo/damage/AI-death/match-end outcomes as live gameplay. Full field and handler-edge limits are recorded in the research document.
