@@ -1486,6 +1486,12 @@ def _replay_udp_stream(sock, addr, session, stream, label):
         for delta_ms, packet in stream:
             if session.get('stop'):
                 break
+            # Ping replies must be generated from the live C2S SendTickCount.
+            # Never replay a captured S2C ping response with a stale tick value.
+            if (len(packet) >= 8 and packet[0] == 0x6c
+                    and int.from_bytes(packet[3:5], 'little') == 3):
+                log('UDP replay suppressed captured cmd=3 ping response at +%dms' % delta_ms)
+                continue
             delay = (delta_ms / 1000.0) - (time.monotonic() - start_time)
             if delay > 0:
                 time.sleep(delay)
