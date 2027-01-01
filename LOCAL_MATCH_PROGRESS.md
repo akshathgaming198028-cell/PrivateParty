@@ -2263,3 +2263,14 @@ Build #55 profile scope: nickname/avatar/skin colour/clothes only; it leaves ski
 The registration trace now maps command 103's MethodInfo pointer 0x02E00634 to UekDT_u_dyu0080wQUb at code RVA 0x00AC7FA8. Registration callsite 0x00AD8F94; delegate creation 0x00AD8F68. Command 133 maps to UekDT_u_au0081u007FW__F at 0x00AE3644; command 134 maps to UekDT_u__q_YstJ at 0x00AE11F8. The raw runtime delegate function-pointer table remains unresolved, but MethodInfo-to-code mapping confirms the handler identities.
 
 Run #233: workflow ID 53113414574; artifact ID 18390799982; SHA-256 5095484bc936444da1d9638a79ba9ede374323cddf1593f8420b077c812abdd9. Static analysis only; no gameplay logic changed.
+
+
+## 2027-01-01 — Build #55 device confirmation and ammo checkpoint
+
+Build #55 is device-confirmed: saved nickname JamesTasin, Adam avatar, default/starter clothing, camera follow and controls all work. Runtime rewrite line: `session_uid=611577350 qwi=16777217`. Clothing fallback is `[0,0,0,0]`. Shooting/reload do not alter the match; kills, ammo, match timer, HP and other values continue from the recorded server stream.
+
+The visible MP5/bat/USP are consistent with the default/fixed PvE loadout (MP5 default main weapon; bat and USP fixed); this is separate from replayed magazine values. Build #55 does not alter the separate PvE main-weapon selection flow.
+
+Command 207: YNZT = QWi + weapon ID + clip count; receiver `PlayerNetwork.SyncWeaponAmmoInClip` 0x0094F808 passes weapon ID and clip count into inventory manager helper `_BB_wuZ.lu0080_Ek_l` 0x01609608. Command 104 carries QWi, weapon ID, tick and READY/FIRE state; 133 carries QWi, reload-duration float, weapon ID; 134 carries QWi, current clip count, weapon ID. Capture counts: 104=263, 207=114, 133=40.
+
+Run #234 (53116527547) extends disassembly to local weapon fire/update and handler registration. A one-decrement-per-104 proposal is not approved yet because 104 includes READY and FIRE and is a state event, not proven per-bullet. No gameplay logic/APK build yet. Full details and candidate log lines are in `docs/research/139-pve-gameplay-message-map.md`.
