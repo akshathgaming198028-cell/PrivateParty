@@ -1164,8 +1164,223 @@ def _mark_udp_acks(session, payload):
     return removed
 
 
-def _rewrite_direct_pve_player_join_packet(packet, session_uid):
-    """Rewrite only the captured direct-PvE PlayerJoin UID to this client's login UID."""
+def _command101_read_i32(payload, cursor, label):
+    if cursor < 0 or cursor + 4 > len(payload):
+        raise ValueError('command-101 truncated while reading %s' % label)
+    return struct.unpack_from('<i', payload, cursor)[0], cursor + 4
+
+
+def _command101_read_u32(payload, cursor, label):
+    if cursor < 0 or cursor + 4 > len(payload):
+        raise ValueError('command-101 truncated while reading %s' % label)
+    return struct.unpack_from('<I', payload, cursor)[0], cursor + 4
+
+
+def _command101_read_u64(payload, cursor, label):
+    if cursor < 0 or cursor + 8 > len(payload):
+        raise ValueError('command-101 truncated while reading %s' % label)
+    return struct.unpack_from('<Q', payload, cursor)[0], cursor + 8
+
+
+def _command101_read_u16(payload, cursor, label):
+    if cursor < 0 or cursor + 2 > len(payload):
+        raise ValueError('command-101 truncated while reading %s' % label)
+    return struct.unpack_from('<H', payload, cursor)[0], cursor + 2
+
+
+def _command101_read_string(payload, cursor, label, decode=True):
+    start = cursor
+    size, cursor = _command101_read_i32(payload, cursor, label + ' length')
+    if size < 0 or size > 65536 or cursor + size > len(payload):
+        raise ValueError('command-101 invalid %s length: %d' % (label, size))
+    raw = payload[cursor:cursor + size]
+    cursor += size
+    value = raw.decode('utf-8') if decode else None
+    return value, (start, cursor), cursor
+
+
+def _command101_read_u32_list(payload, cursor, label):
+    start = cursor
+    count, cursor = _command101_read_i32(payload, cursor, label + ' count')
+    if count < 0 or count > 4096 or cursor + count * 4 > len(payload):
+        raise ValueError('command-101 invalid %s count: %d' % (label, count))
+    values_start = cursor
+    values = []
+    for _ in range(count):
+        value, cursor = _command101_read_u32(payload, cursor, label + ' item')
+        values.append(value)
+    return values, (start, cursor), cursor
+
+
+def _command101_parse_profile_payload(payload):
+    """Parse the 1.39 i_u0080u0080tuP -> x_ya_u0080F + NaLeUvx wire layout."""
+    if not isinstance(payload, (bytes, bytearray)):
+        raise ValueError('command-101 payload must be bytes')
+    payload = bytes(payload)
+    cursor = 0
+    uid, cursor = _command101_read_u64(payload, cursor, 'UID')
+    qwi, cursor = _command101_read_u32(payload, cursor, 'QWi')
+
+    nickname, nickname_span, cursor = _command101_read_string(
+        payload, cursor, 'nickname', decode=True
+    )
+    # x_ya_u0080F: My_x_u0081o (3 x int32), klifV_T (3 x int16),
+    # bool + two bytes, then List<_WAg_u007F_> (count + 9 bytes per item).
+    cursor += 12 + 6 + 3
+    if cursor > len(payload):
+        raise ValueError('command-101 truncated before equipment-entry count')
+    wag_count, cursor = _command101_read_i32(payload, cursor, '_WAg list count')
+    if wag_count < 0 or wag_count > 4096 or cursor + wag_count * 9 > len(payload):
+        raise ValueError('command-101 invalid _WAg list count: %d' % wag_count)
+    cursor += wag_count * 9
+
+    # Remaining x_ya_u0080F scalar fields, followed by its final string.
+    cursor += 1 + 4 + 4 + 1 + 2 + 1 + 4 + 1 + 1 + 4 + 2 + 2 + 4 + 4 + 1
+    if cursor > len(payload):
+        raise ValueError('command-101 truncated in x_ya_u0080F scalar fields')
+    _tail_string, _tail_span, cursor = _command101_read_string(
+        payload, cursor, 'x_ya tail string', decode=False
+    )
+
+    # Outer i_u0080u0080tuP field at +0x0c.
+    outer_value, cursor = _command101_read_u32(payload, cursor, 'outer profile value')
+
+    # NaLeUvx fields are sequentially serialized. These first four values are
+    # the avatar ID, skin color, equipped clothing IDs and avatar skill IDs.
+    avatar_offset = cursor
+    avatar_id, cursor = _command101_read_u32(payload, cursor, 'avatar ID')
+    skin_offset = cursor
+    skin_color, cursor = _command101_read_u32(payload, cursor, 'skin color')
+    clothes_ids, clothes_span, cursor = _command101_read_u32_list(
+        payload, cursor, 'clothes'
+    )
+    skills_ids, skills_span, cursor = _command101_read_u32_list(
+        payload, cursor, 'avatar skills'
+    )
+
+    # Remaining NaLeUvx fields: banner, head picture, clan, rank/level,
+    # slots, pass flags, shows, profile label, and weapon-skin pairs.
+    _banner, cursor = _command101_read_u32(payload, cursor, 'banner')
+    _head_pic, cursor = _command101_read_u32(payload, cursor, 'head picture')
+    _clan, _clan_span, cursor = _command101_read_string(
+        payload, cursor, 'clan name', decode=False
+    )
+    _rank, cursor = _command101_read_u32(payload, cursor, 'rank')
+    _level, cursor = _command101_read_u32(payload, cursor, 'level')
+    _slots, _slots_span, cursor = _command101_read_u32_list(
+        payload, cursor, 'profile slots'
+    )
+    cursor += 1
+    _badge_count, cursor = _command101_read_u32(payload, cursor, 'badge count')
+    _badge_id, cursor = _command101_read_u32(payload, cursor, 'badge ID')
+    _pass_value, cursor = _command101_read_u32(payload, cursor, 'pass value')
+    cursor += 1
+    _shows, _shows_span, cursor = _command101_read_u32_list(
+        payload, cursor, 'shows'
+    )
+    _profile_label, _label_span, cursor = _command101_read_string(
+        payload, cursor, 'profile label', decode=False
+    )
+    _extra_value, cursor = _command101_read_u32(payload, cursor, 'extra profile value')
+    _weapon_skin_pairs, _weapon_skin_span, cursor = _command101_read_u32_list(
+        payload, cursor, 'weapon skin pairs'
+    )
+    _tail_value, cursor = _command101_read_u32(payload, cursor, 'profile tail')
+
+    if cursor != len(payload):
+        raise ValueError('command-101 profile parser consumed %d of %d bytes' % (
+            cursor, len(payload)
+        ))
+    return {
+        'uid': uid,
+        'qwi': qwi,
+        'nickname': nickname,
+        'nickname_span': nickname_span,
+        'outer_value': outer_value,
+        'avatar_id': avatar_id,
+        'avatar_span': (avatar_offset, avatar_offset + 4),
+        'skin_color': skin_color,
+        'skin_span': (skin_offset, skin_offset + 4),
+        'clothes_ids': clothes_ids,
+        'clothes_span': clothes_span,
+        'skills_ids': skills_ids,
+        'skills_span': skills_span,
+        'payload_bytes': len(payload),
+    }
+
+
+def _rewrite_command101_profile_payload(payload, local_profile):
+    before = _command101_parse_profile_payload(payload)
+    if not isinstance(local_profile, dict):
+        raise ValueError('saved local profile is unavailable')
+    nickname = local_profile.get('nickname')
+    if not isinstance(nickname, str) or not nickname.strip() or len(nickname.strip()) > 32:
+        raise ValueError('saved local nickname is missing or invalid')
+    nickname = nickname.strip()
+    nickname_bytes = nickname.encode('utf-8')
+    if len(nickname_bytes) > 128:
+        raise ValueError('saved local nickname exceeds the 1.39 UTF-8 limit')
+
+    avatar_value = local_profile.get('avatar_id', 0) or 102000004
+    if not isinstance(avatar_value, int) or isinstance(avatar_value, bool):
+        raise ValueError('saved local avatar ID is invalid')
+    avatar_id = int(avatar_value)
+    if avatar_id <= 0 or avatar_id > 0xffffffff:
+        raise ValueError('saved local avatar ID is out of range')
+
+    skin_value = local_profile.get('skin_color', 5)
+    if not isinstance(skin_value, int) or isinstance(skin_value, bool):
+        raise ValueError('saved local skin color is invalid')
+    skin_color = int(skin_value)
+    if skin_color < 0 or skin_color > 0xffffffff:
+        raise ValueError('saved local skin color is out of range')
+
+    equipment = local_profile.get('equipment')
+    if not isinstance(equipment, dict):
+        equipment = {}
+    clothes_ids = equipment.get('clothes_ids', [0, 0, 0, 0])
+    if not isinstance(clothes_ids, (list, tuple)) or len(clothes_ids) > 64:
+        raise ValueError('saved local clothing selection is invalid')
+    clothes_ids = list(clothes_ids)
+    for item_id in clothes_ids:
+        if (not isinstance(item_id, int) or isinstance(item_id, bool)
+                or item_id < 0 or item_id > 0xffffffff):
+            raise ValueError('saved local clothing item ID is invalid')
+
+    replacements = [
+        (before['clothes_span'], struct.pack('<i', len(clothes_ids)) +
+         b''.join(struct.pack('<I', item_id) for item_id in clothes_ids)),
+        (before['skin_span'], struct.pack('<I', skin_color)),
+        (before['avatar_span'], struct.pack('<I', avatar_id)),
+        (before['nickname_span'], struct.pack('<i', len(nickname_bytes)) + nickname_bytes),
+    ]
+    rewritten = bytearray(payload)
+    for (start, end), replacement in sorted(replacements, key=lambda item: item[0][0], reverse=True):
+        rewritten = rewritten[:start] + replacement + rewritten[end:]
+    rewritten = bytes(rewritten)
+    after = _command101_parse_profile_payload(rewritten)
+    if (after['nickname'], after['avatar_id'], after['skin_color'], after['clothes_ids']) != (
+            nickname, avatar_id, skin_color, clothes_ids):
+        raise ValueError('command-101 profile rewrite round-trip mismatch')
+    if after['uid'] != before['uid'] or after['qwi'] != before['qwi']:
+        raise ValueError('command-101 profile rewrite changed UID or QWi')
+    return rewritten, {
+        'nickname_original': before['nickname'],
+        'nickname_new': after['nickname'],
+        'avatar_id_original': before['avatar_id'],
+        'avatar_id_new': after['avatar_id'],
+        'skin_color_original': before['skin_color'],
+        'skin_color_new': after['skin_color'],
+        'clothes_original': before['clothes_ids'],
+        'clothes_new': after['clothes_ids'],
+        'skills_unchanged': before['skills_ids'],
+        'payload_bytes_original': len(payload),
+        'payload_bytes_new': len(rewritten),
+    }
+
+
+def _rewrite_direct_pve_player_join_packet(packet, session_uid, local_profile=None):
+    """Rewrite the captured direct-PvE join identity and saved local profile only."""
     if not isinstance(session_uid, int) or isinstance(session_uid, bool) or session_uid <= 0:
         raise ValueError('direct-PvE replay requires a positive authenticated session UID')
     original = parse_udp_packet(packet)
@@ -1180,8 +1395,16 @@ def _rewrite_direct_pve_player_join_packet(packet, session_uid):
     qwi = int.from_bytes(payload[8:12], 'little')
     if old_uid != 10980858:
         raise ValueError('command-101 captured UID mismatch: expected 10980858, got %d' % old_uid)
+    if qwi != 16777217:
+        raise ValueError('command-101 QWi mismatch: expected 16777217, got %d' % qwi)
+
+    if local_profile is None:
+        local_profile = load_local_profile()
+    profile_payload, profile_details = _rewrite_command101_profile_payload(
+        payload, local_profile
+    )
     new_uid = session_uid
-    rewritten_payload = struct.pack('<Q', new_uid) + payload[8:]
+    rewritten_payload = struct.pack('<Q', new_uid) + profile_payload[8:]
     ciphertext = tea_encrypt(rewritten_payload, UDP_SECRET)
     rewritten = build_udp_packet(
         original['send_option'], original['cmd'], ciphertext,
@@ -1192,10 +1415,11 @@ def _rewrite_direct_pve_player_join_packet(packet, session_uid):
     checked = parse_udp_packet(rewritten)
     if checked['payload'] != rewritten_payload:
         raise ValueError('command-101 rewrite TEA round-trip mismatch')
-    if len(rewritten) != len(packet) or len(checked['payload']) != len(payload):
-        raise ValueError('command-101 rewrite changed packet or payload length')
-    if checked['payload'][8:] != payload[8:]:
-        raise ValueError('command-101 rewrite changed bytes after the UID')
+    if len(checked['payload']) != len(rewritten_payload):
+        raise ValueError('command-101 rewrite payload length mismatch')
+    checked_profile = _command101_parse_profile_payload(checked['payload'])
+    if checked_profile['uid'] != session_uid or checked_profile['qwi'] != qwi:
+        raise ValueError('command-101 rewrite did not preserve session ownership and QWi')
     if (checked['send_option'], checked['cmd'], checked['sequence_id'],
             checked['order_id'], checked['flags']) != (
             original['send_option'], original['cmd'], original['sequence_id'],
@@ -1203,27 +1427,36 @@ def _rewrite_direct_pve_player_join_packet(packet, session_uid):
         raise ValueError('command-101 rewrite changed transport header fields')
     if crc7(rewritten[2:]) != rewritten[1]:
         raise ValueError('command-101 rewrite CRC7 validation failed')
+
     import hashlib
-    log('UDP direct-pve rewrite command=101 seq=%s order=%s uid_original=%d session_uid=%d uid_new=%d qwi=%d payload_bytes=%d wire_bytes=%d crc7_original=%d crc7_new=%d packet_sha256=%s' % (
+    log('UDP direct-pve profile rewrite command=101 nickname_original=%r nickname_new=%r avatar_id_original=%d avatar_id_new=%d skin_color_original=%d skin_color_new=%d clothes_original=%s clothes_new=%s skills_unchanged=%s' % (
+        profile_details['nickname_original'], profile_details['nickname_new'],
+        profile_details['avatar_id_original'], profile_details['avatar_id_new'],
+        profile_details['skin_color_original'], profile_details['skin_color_new'],
+        profile_details['clothes_original'], profile_details['clothes_new'],
+        profile_details['skills_unchanged'],
+    ))
+    log('UDP direct-pve rewrite command=101 seq=%s order=%s uid_original=%d session_uid=%d uid_new=%d qwi=%d payload_bytes_original=%d payload_bytes_new=%d wire_bytes_original=%d wire_bytes_new=%d crc7_original=%d crc7_new=%d packet_sha256=%s' % (
         original['sequence_id'], original['order_id'], old_uid, session_uid, new_uid, qwi,
-        len(payload), len(rewritten), packet[1], rewritten[1],
+        len(payload), len(rewritten_payload), len(packet), len(rewritten), packet[1], rewritten[1],
         hashlib.sha256(rewritten).hexdigest()
     ))
     return rewritten, {
         'command': 101, 'old_uid': old_uid, 'session_uid': session_uid,
         'new_uid': new_uid, 'qwi': qwi, 'sequence_id': original['sequence_id'],
-        'order_id': original['order_id'],
+        'order_id': original['order_id'], 'profile': profile_details,
     }
 
 
-def _prepare_direct_pve_replay_stream(stream, session_uid):
+
+def _prepare_direct_pve_replay_stream(stream, session_uid, local_profile=None):
     """Preflight the complete stream and transform exactly one command-101 packet."""
     prepared = []
     rewritten_count = 0
     for delta_ms, packet in stream:
         header = _udp_replay_header(packet)
         if header is not None and header['cmd'] == 101:
-            rewritten, _details = _rewrite_direct_pve_player_join_packet(packet, session_uid)
+            rewritten, _details = _rewrite_direct_pve_player_join_packet(packet, session_uid, local_profile)
             rewritten_count += 1
             prepared.append((delta_ms, rewritten))
         else:
@@ -1242,7 +1475,8 @@ def _replay_udp_stream(sock, addr, session, stream, label):
         if session.get('flow_type') == 'direct_pve':
             session_uid = _major_login_uid_for_client(addr[0])
             log('UDP direct-pve authenticated session identity: client_ip=%s uid=%d' % (addr[0], session_uid))
-            stream = _prepare_direct_pve_replay_stream(stream, session_uid)
+            local_profile = load_local_profile()
+            stream = _prepare_direct_pve_replay_stream(stream, session_uid, local_profile)
         for delta_ms, packet in stream:
             if session.get('stop'):
                 break

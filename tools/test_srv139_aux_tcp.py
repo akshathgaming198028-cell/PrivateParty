@@ -20,6 +20,45 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "docs" / "server"))
 
 
+def _test_command101_payload(uid=10980858, qwi=16777217, nickname="NeymarBBJr",
+                             avatar_id=102000012, clothes=None, skills=None):
+    if clothes is None:
+        clothes = [203000000, 204000000, 200000000, 200000000]
+    if skills is None:
+        skills = [1506]
+    out = bytearray()
+    pack_string = lambda value: struct.pack("<i", len(value.encode("utf-8"))) + value.encode("utf-8")
+    pack_list = lambda values: struct.pack("<i", len(values)) + b"".join(
+        struct.pack("<I", value) for value in values
+    )
+    out += struct.pack("<Q", uid) + struct.pack("<I", qwi)
+    out += pack_string(nickname)
+    out += struct.pack("<3i", 26194, 550, 5525)
+    out += struct.pack("<3h", -92, 0, -40)
+    out += b"\x00\x00\x00"
+    out += struct.pack("<i", 0)  # _WAg list
+    out += struct.pack("<BIIBHBIBBIHHIIB",
+                       0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+    out += pack_string("capture-tag")
+    out += struct.pack("<I", 0)  # outer i_u0080u0080tuP uint
+    out += struct.pack("<II", avatar_id, 5)
+    out += pack_list(clothes)
+    out += pack_list(skills)
+    out += struct.pack("<II", 901000006, 902000196)
+    out += pack_string("test-clan")
+    out += struct.pack("<II", 1, 5)
+    out += pack_list([903000008, 904000005])
+    out += b"\x00"
+    out += struct.pack("<III", 124, 1001000017, 0)
+    out += b"\x01"
+    out += pack_list([907001614, 904000005])
+    out += pack_string("")
+    out += struct.pack("<I", 0)
+    out += pack_list([903000008, 904000005])
+    out += struct.pack("<I", 0)
+    return bytes(out)
+
+
 class AuxiliaryTcpTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -47,13 +86,9 @@ class AuxiliaryTcpTests(unittest.TestCase):
         cls.srv.log = lambda _message: None
 
 
-    def test_direct_pve_replay_rewrites_only_command101_uid_to_session_identity(self):
-        session_uid = 566042909
-        payload = (
-            struct.pack("<Q", 10980858)
-            + struct.pack("<I", 16777217)
-            + bytes(543)
-        )
+    def test_direct_pve_replay_rewrites_command101_identity_and_saved_profile(self):
+        session_uid = 875943804
+        payload = _test_command101_payload()
         encrypted = self.srv.tea_encrypt(payload, self.srv.UDP_SECRET)
         join = self.srv.build_udp_packet(
             2, 101, encrypted, sequence_id=3, order_id=2, flags=1
@@ -66,11 +101,18 @@ class AuxiliaryTcpTests(unittest.TestCase):
             2, 143, b"movement-unchanged",
             sequence_id=5, order_id=4, flags=0
         )
+        local_profile = {
+            "nickname": "OfflineGuest",
+            "avatar_id": 102000004,
+            "equipment": {"clothes_ids": [0, 0, 0, 0]},
+        }
         stream = [(352, join), (400, match_registration), (450, movement)]
         messages = []
         self.srv.log = messages.append
 
-        prepared = self.srv._prepare_direct_pve_replay_stream(stream, session_uid)
+        prepared = self.srv._prepare_direct_pve_replay_stream(
+            stream, session_uid, local_profile
+        )
 
         self.assertEqual([delta for delta, _ in prepared], [352, 400, 450])
         rewritten_join = prepared[0][1]
@@ -78,19 +120,50 @@ class AuxiliaryTcpTests(unittest.TestCase):
         self.assertEqual(decoded["cmd"], 101)
         self.assertEqual(int.from_bytes(decoded["payload"][:8], "little"), session_uid)
         self.assertEqual(int.from_bytes(decoded["payload"][8:12], "little"), 16777217)
-        self.assertEqual(decoded["payload"][12:], payload[12:])
-        self.assertEqual(len(rewritten_join), len(join))
+        before = self.srv._command101_parse_profile_payload(payload)
+        after = self.srv._command101_parse_profile_payload(decoded["payload"])
+        self.assertEqual(before["nickname"], "NeymarBBJr")
+        self.assertEqual(before["avatar_id"], 102000012)
+        self.assertEqual(before["clothes_ids"], [203000000, 204000000, 200000000, 200000000])
+        self.assertEqual(after["nickname"], "OfflineGuest")
+        self.assertEqual(after["avatar_id"], 102000004)
+        self.assertEqual(after["skin_color"], 5)
+        self.assertEqual(after["clothes_ids"], [0, 0, 0, 0])
+        self.assertEqual(after["skills_ids"], before["skills_ids"])
+        self.assertEqual(len(decoded["payload"]), len(payload) + 2)
         self.assertEqual(prepared[1][1], match_registration)
         self.assertEqual(prepared[2][1], movement)
         self.assertEqual(self.srv.crc7(rewritten_join[2:]), rewritten_join[1])
         self.assertTrue(any(
-            "uid_original=10980858 session_uid=566042909 uid_new=566042909" in line
+            "nickname_original='NeymarBBJr' nickname_new='OfflineGuest'" in line
             for line in messages
         ))
         self.assertTrue(any(
-            "rewritten_packets=1 command=101 session_uid=566042909" in line
+            "avatar_id_original=102000012 avatar_id_new=102000004" in line
             for line in messages
         ))
+        self.assertTrue(any(
+            "uid_original=10980858 session_uid=875943804 uid_new=875943804" in line
+            for line in messages
+        ))
+        self.assertTrue(any(
+            "rewritten_packets=1 command=101 session_uid=875943804" in line
+            for line in messages
+        ))
+
+    def test_command101_profile_rewrite_rejects_missing_saved_nickname(self):
+        payload = _test_command101_payload()
+        with self.assertRaisesRegex(ValueError, "saved local nickname"):
+            self.srv._rewrite_command101_profile_payload(
+                payload, {"nickname": "", "avatar_id": 102000004,
+                          "equipment": {"clothes_ids": [0, 0, 0, 0]}}
+            )
+
+    def test_command101_profile_parser_rejects_truncated_payload(self):
+        with self.assertRaisesRegex(ValueError, "truncated"):
+            self.srv._command101_parse_profile_payload(_test_command101_payload()[:-3])
+
+
 
     def test_direct_pve_replay_requires_authenticated_major_login_uid(self):
         with self.assertRaisesRegex(ValueError, "no authenticated MajorLogin UID"):
