@@ -3282,3 +3282,5 @@ Ammo test is now authorized in principle, but do not decrement on command 104 me
 Added `tools/analyze_139_br_join_and_ammo.py` and extended `.github/workflows/build-139-mode-streams.yml`. The analysis will decrypt Classic BR waiting-island and battle streams using the captured matchmaking secret, count command-101 joins separately and together, parse UID/QWi and the full 1.39 profile layout, compare payload lengths/layout against direct Zombie PvE, and report the command-104/207/253 capture samples for the ammo gate. Research only: this does not alter runtime behavior or build an APK. Workflow artifact will contain `br_join_ammo_analysis.json`.
 
 Ammo implementation remains gated on identifying a real discrete-shot event and validating command-207 response wire semantics. Command 104's four uints are QWi, weapon ID, tick and READY/FIRE state; do not assume FIRE state packet equals one projectile.
+
+BR/ammo capture analyzer committed at `e6498347d5abb2ecdc764ef34a9eb954a8f55ff8`; workflow integration committed at `2c87b5cf411e7c84a0ebd2e7b28acef2afde097e`. Awaiting workflow artifact containing decrypted join comparison and one-shot payload samples.
