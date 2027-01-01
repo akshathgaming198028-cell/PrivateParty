@@ -15,6 +15,7 @@ on:
       - "tools/extract_139_tcp_schedule.py"
       - "tools/validate_139_tcp_schedule.py"
       - "tools/verify_139_apk_runtime_modules.py"
+      - "tools/test_srv139_aux_tcp.py"
       - "docs/server/mode_routing.py"
       - "docs/server/matchmaking_protocol.py"
       - "tools/build_139_replies_data.py"
