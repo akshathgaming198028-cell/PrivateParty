@@ -96,3 +96,25 @@ For one match using the candidate:
 5. For reliable delivery, reconcile the `reliable_sent`, `reliable_acked`, `reliable_pending`, and `reliable_expired` summary, plus individual ACK/expiry lines. A pending snapshot at replay finish is not necessarily final until subsequent ACK/expiry activity is accounted for.
 
 No on-device post-fix match log has been captured yet. Ammo remains on hold pending ping/ACK validation. Keep the profile rewrite and Step 1 +3000 ms timing unchanged.
+
+
+## Device confirmation — ping fixed (2027-01-01)
+
+User tested the correct incremental ping candidate (#201) on device. The displayed client ping is now approximately **17–18 ms**, not 999+. Claude's device-log review reports **95 live cmd=3 server echoes** and approximately **0.1–0.2 ms server-side turnaround**. This closes the ping-fix acceptance test. The 17–18 ms value is the client-measured RTT; server turnaround is only local processing time.
+
+### Reliable ACK counter log locations
+
+The counters are emitted by `docs/server/srv_139.py`:
+- Per acknowledged batch: `UDP ACK cleared=... pending_now=...` (currently emitted only when at least one pending packet is cleared).
+- Retry exhaustion: `UDP RELIABLE expired seq=... attempts=... pending_now=...`.
+- End-of-stream snapshot: `UDP <stage> replay finished: sent=... complete=... reliable_sent=... reliable_acked=... reliable_pending=... reliable_expired=...`.
+
+They are written by `log()` to:
+- `/sdcard/Android/data/com.tech.barbosa/files/srv139.log`
+- `/sdcard/Download/srv139.log` (when shared Download access is available).
+
+The end-of-stream summary is emitted only after the replay sender finishes its stream. If absent, inspect the full log for `UDP started`, `UDP replay failed`, and `UDP ... replay finished`; an incomplete stream or inaccessible/stale log copy can explain the missing summary. Existing ACK logging omits zero-clear ACKs, so absence of `UDP ACK` lines does not by itself prove no ACKs arrived. This is a diagnostics visibility gap, not evidence that ACK counters are wrong.
+
+### Command-101 payload-length correction
+
+The identity/profile rewrite does **not** preserve decrypted payload length. The tested profile rewrite shortened it by one byte: `payload_bytes_new=554` vs `payload_bytes_original=555`. Encrypted wire packet length remained **580 bytes**, and CRC7 changed and validated. The device accepted this packet and the ping candidate. Correct this in all prior records: the payload shrank by one byte; transport wire length stayed unchanged. Do not describe payload length as preserved.
