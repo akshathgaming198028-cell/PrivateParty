@@ -3249,3 +3249,13 @@ Assessment: missing live cmd=3 echo is currently the strongest concrete explanat
 Protocol test run 53117360131 passed on the first diagnostic commit. Follow-up run 53117480459 is running on the latest source commit bbcd00585d2155ed39306d8720f5786854323a5f. Candidate build runs 53117360123 and 53117480529 / incremental build 53117360121 and 53117480500 are overlapping; use only the newest successful candidate. No device match log has been captured yet, so actual ping/ACK counts are not yet known. Do not begin the ammo candidate until one match log confirms cmd=3 request/echo and final reliable ACK accounting.
 
 Full evidence and log schema: docs/research/139-udp-ping-rtt-ack-diagnostics.md.
+
+## Ping-response APK candidate delivered — 2027-01-01
+
+Incremental build **#201** (run ID 53117480500) succeeded on commit bbcd00585d2155ed39306d8720f5786854323a5f. Artifact: `legendary-barbosa-139-match-replay-candidate`, ID 18393127627. APK: `Barbosa139-match-replay-candidate.apk`. APK SHA-256: `b915281045f8b334d76f1d8c5ed9457fea59bcd29b8c73a694dc053ad7fdaac9`. Direct artifact: https://github.com/akshathgaming198028-cell/PrivateParty/actions/runs/53117480500/artifacts/18393127627
+
+This candidate is based on the known-good Build #55 APK (base SHA 1efb0d2e1340814519f5eb8be797ffe07faf290cef67220238092bf5f1f7dd1c). CI states original client APK entries were copied and only app.imy replaced. Delta is ping cmd=3 echo + server diagnostics and embedded data packaging; no gameplay/ammo/profile changes. Profile and Step 1 +3000 ms remain unchanged. This is the candidate to install for ping testing; no post-fix device match has been run yet.
+
+Run #235 disassembly confirms command-3 response callback UekDT_u_jju_u007FWs at 0x00AEAFE4, registered at callsite 0x00AD8C34. It reads response SendTickCount at +0x08 and passes it to GCommon.PingCounter.PushPingPack(int) at 0x01A8C9B0. Run #236 adds PingCounter internals for exact RTT calculation.
+
+For device validation, compare client cmd=3 send count with count of `UDP PING cmd=3` lines in srv139.log (previous bad match had 87 client sends). Server lines report client tick and server receive/echo/turnaround; server_turnaround_ms is not true client RTT. Read actual ping from the client display/log. Reconcile reliable_sent/acked/pending/expired counts and expiry logs. Ammo remains on hold.
