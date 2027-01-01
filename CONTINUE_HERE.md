@@ -1772,3 +1772,34 @@ Interpretation:
 
 Research detail: `docs/research/139-command101-identity-check.md`.
 Exact next action: inspect command-101 delegate/serializer binding and identify the compact player/entity identifier used by movement/state-update commands before any candidate build. Keep weapon ownership work separate.
+
+
+## Command-101 handler + compact player ID resolved — 2027-01-01
+
+**Correction:** earlier handoff text incorrectly mapped command 101 to `EfBQTtW` / `UekDT_u_Oku0081dGRK`. That handler is command 182. Actual command-101 handler is `UekDT_u_u0080qUe_u0081m` at `0x00AD35C4`, DTO `i_u0080u0080tuP`.
+
+Static delegate/serializer evidence (run #226 artifact):
+- Registration `UekDT_u_oZhEIs_` at `0x00AD886C`; command 101 registration callsite `0x00AD8D78`; delegate creation `0x00AD8D4C).
+- Handler MethodInfo pointer `0x02E005F8` maps to `UekDT_u_u0080qUe_u0081m`.
+- Outer serializer `i_u0080u0080tuP_UnSerialize` at `0x022537A0`; nested profile serializer `x_ya_u0080F_UnSerialize` at `0x021CEFD8`.
+- Handler reads nested profile UID low/high at `0x00AD36FC/0x00AD3700`, QWi at `0x00AD3708`; calls player-creation path `yTXBUny_u0082nl_A_f` at `0x00E68808` from `0x00AD3764`, and local-owner check `Player_IsLocalPlayer_1` at `0x008E6AAC` from `0x00AD37C8`.
+
+Compact ID:
+- QWi = `16777217` / `0x01000001`.
+- Command 101 carries it in nested `x_ya_u0080F` at +0x10 and passes it into player creation.
+- Command 107 handler `UekDT_u__pp_WZU` at `0x00AE4BFC` calls `yTXBUny_LzK__oY` at `0x00E57914`; that reads QWi from `yqE_RGM+0x08`, looks up the Player via `yTXBUny_r_zu007FmBi` (`0x00E1155C`) and registers it via `yTXBUny_PJJPuBJ` (`0x00E58E7C`).
+- Command 143 handler `UekDT_u_XSkcG_u0080` at `0x00AEAD8C` takes `_xwY_h`; at `0x00AEAE38` it reads QWi from message +0x08 and calls `yTXBUny_r_zu007FmBi` at `0x00E1155C` from `0x00AEAE78` to resolve the player for the state update.
+- Full stream: command101 QWi 16777217 = 1/1; command107 = 22/22; command143 = 9/9. No other QWi values in those groups.
+- Player fields: UID +0x38; QWi +0x40. `Player_IsLocalPlayer_1` checks match-local QWi first, then compares UID with `GameFacade_GetLocalPlayerUserID` at `0x015F5FD4`. Either match returns local. So change only UID; preserve QWi for movement lookup.
+
+Candidate dry-run:
+- Run #37 ID `53076235357`, artifact `18376326178`, ZIP SHA `1a34e9038a5c7e2b5f20a021fb53febddeaaa6c0b839cac46458adabab688d85`: full compact-ID counts.
+- Run #226 ID `53076067702`, artifact `18376431358`, ZIP SHA `f0192166ea1e2748e56567fe67929c8d294fc87f6de11aaa148243e56fc290f8`: static handler/serializer/movement disassembly.
+- Run #38 ID `53076543837`, artifact `18375918249`, ZIP SHA `0e2e82fc52203fd97e253f2853cba134d61129c653e264320b2e253868d40ebc`: offline one-packet rewrite dry run, successful.
+- Candidate: command101 only, seq3/order2, +352ms; UID `10980858` (`fa8da70000000000`) -> `897059078` (`0609783500000000`); QWi `0x01000001` unchanged; payload 555, ciphertext 568, wire 580 bytes unchanged; CRC7 69 -> 87; TEA roundtrip/CRC/length checks passed. Original packet SHA `b3cfe9e1b34a8a976457c77f367f6bc77d0d53104441a17cdcdaef20fe6dabaa`; candidate packet SHA `560eb8036dbc385f8293194d6abad07732de618193d4df52fffc8db2d5aaad98`.
+- Command107 22 and command143 movement 9; rewritten movement packets = 0.
+- Candidate validator is dry-run only: no server source change, packet send/injection, APK build or device test.
+- Step 1 remains exactly +3000 ms.
+
+Detailed evidence: `docs/research/139-command101-identity-check.md`.
+Next: only after explicit runtime-test go-ahead, integrate this one-packet rewrite into the replay path and preserve the existing +3000 ms Step 1 schedule. Keep command107/143 untouched.
