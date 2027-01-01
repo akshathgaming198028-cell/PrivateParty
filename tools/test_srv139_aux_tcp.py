@@ -47,7 +47,8 @@ class AuxiliaryTcpTests(unittest.TestCase):
         cls.srv.log = lambda _message: None
 
 
-    def test_direct_pve_replay_rewrites_only_command101_uid(self):
+    def test_direct_pve_replay_rewrites_only_command101_uid_to_session_identity(self):
+        session_uid = 566042909
         payload = (
             struct.pack("<Q", 10980858)
             + struct.pack("<I", 16777217)
@@ -69,21 +70,41 @@ class AuxiliaryTcpTests(unittest.TestCase):
         messages = []
         self.srv.log = messages.append
 
-        prepared = self.srv._prepare_direct_pve_replay_stream(stream)
+        prepared = self.srv._prepare_direct_pve_replay_stream(stream, session_uid)
 
         self.assertEqual([delta for delta, _ in prepared], [352, 400, 450])
         rewritten_join = prepared[0][1]
         decoded = self.srv.parse_udp_packet(rewritten_join)
         self.assertEqual(decoded["cmd"], 101)
-        self.assertEqual(int.from_bytes(decoded["payload"][:8], "little"), 897059078)
+        self.assertEqual(int.from_bytes(decoded["payload"][:8], "little"), session_uid)
         self.assertEqual(int.from_bytes(decoded["payload"][8:12], "little"), 16777217)
         self.assertEqual(decoded["payload"][12:], payload[12:])
         self.assertEqual(len(rewritten_join), len(join))
         self.assertEqual(prepared[1][1], match_registration)
         self.assertEqual(prepared[2][1], movement)
         self.assertEqual(self.srv.crc7(rewritten_join[2:]), rewritten_join[1])
-        self.assertTrue(any("rewritten_packets=1 command=101" in line for line in messages))
-        self.assertTrue(any("uid_original=10980858 uid_new=897059078" in line for line in messages))
+        self.assertTrue(any(
+            "uid_original=10980858 session_uid=566042909 uid_new=566042909" in line
+            for line in messages
+        ))
+        self.assertTrue(any(
+            "rewritten_packets=1 command=101 session_uid=566042909" in line
+            for line in messages
+        ))
+
+    def test_direct_pve_replay_requires_authenticated_major_login_uid(self):
+        with self.assertRaisesRegex(ValueError, "no authenticated MajorLogin UID"):
+            self.srv._major_login_uid_for_client("127.0.0.77")
+        with self.assertRaisesRegex(ValueError, "positive authenticated session UID"):
+            self.srv._prepare_direct_pve_replay_stream([], 0)
+
+    def test_major_login_uid_is_bound_to_client_ip(self):
+        self.srv._ACTIVE_MAJOR_LOGIN_UIDS.clear()
+        self.srv._remember_major_login_uid("127.0.0.1", 566042909)
+        self.assertEqual(self.srv._major_login_uid_for_client("127.0.0.1"), 566042909)
+        with self.assertRaisesRegex(ValueError, "no authenticated MajorLogin UID"):
+            self.srv._major_login_uid_for_client("127.0.0.2")
+        self.srv._ACTIVE_MAJOR_LOGIN_UIDS.clear()
 
     def test_direct_pve_rewrite_rejects_unexpected_uid_and_wrong_join_count(self):
         payload = struct.pack("<Q", 12345678) + struct.pack("<I", 16777217) + bytes(543)
