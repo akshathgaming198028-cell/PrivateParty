@@ -3275,3 +3275,10 @@ The user reports these counters were not visible in the log they reviewed. This 
 Correction: tested command-101 profile rewrite shortened decrypted payload 555 -> 554 bytes; encrypted wire length remained 580 bytes and CRC7 changed/validated. Device accepted it. Earlier wording that payload length was preserved was wrong. See `docs/research/139-udp-ping-rtt-ack-diagnostics.md`.
 
 Ammo test is now authorized in principle, but do not decrement on command 104 merely because it is named START_FIRE: the DTO represents a fire-state transition (READY/FIRE), not yet proven one packet per projectile. Before the one-shot candidate, prove the discrete shot event and command-207 payload/encryption/sequence contract. Keep the candidate to one validated shot, one clip decrement, one command-207 send, and suppression only of recorded command-207 updates for that weapon. Keep ping diagnostics and the profile rewrite unchanged. Keep Step 1 at +3000 ms.
+
+
+## 2027-01-01 — Classic BR join and one-shot evidence pass queued
+
+Added `tools/analyze_139_br_join_and_ammo.py` and extended `.github/workflows/build-139-mode-streams.yml`. The analysis will decrypt Classic BR waiting-island and battle streams using the captured matchmaking secret, count command-101 joins separately and together, parse UID/QWi and the full 1.39 profile layout, compare payload lengths/layout against direct Zombie PvE, and report the command-104/207/253 capture samples for the ammo gate. Research only: this does not alter runtime behavior or build an APK. Workflow artifact will contain `br_join_ammo_analysis.json`.
+
+Ammo implementation remains gated on identifying a real discrete-shot event and validating command-207 response wire semantics. Command 104's four uints are QWi, weapon ID, tick and READY/FIRE state; do not assume FIRE state packet equals one projectile.
