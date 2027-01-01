@@ -909,3 +909,13 @@ Build #55 changes only command-101 profile fields to the persisted local nicknam
 The direct Zombie PvE message map is in `docs/research/139-pve-gameplay-message-map.md`. Inputs: 104/105 fire, 133/134 reload, 253 PvE damage; ammo state: 207; damage feedback: 432; AI death: 419; round: 431; match end: 103. The captured command-103 result is TimeOut (enum 3), and it arrives 12.8 seconds before the stream's final packet. No gameplay logic has been added.
 
 Next: test Build #55 and provide srv139.log. Then design the local authoritative PvE state engine; do not start gameplay implementation until the profile test is confirmed and the user authorizes that phase. Preserve +3000 ms Step 1 and command-101 ownership/QWi invariants.
+
+
+## Latest UDP diagnostic checkpoint — 2027-01-01
+
+- The current priority before ammo work is to validate UDP ping and reliable ACK behavior.
+- Exact 1.39 metadata confirms C2S_UDP_Ping_Req / S2C_UDP_Ping_Res each carry Int32 SendTickCount; client callback RVA 0x00AEAFE4 still needs its RTT instructions disassembled.
+- Server source previously had no cmd=3 echo. Commits 05644f26a3bc896aee721a9acada6455ef65dcd3 and bbcd00585d2155ed39306d8720f5786854323a5f add live echo, ping/heartbeat timing logs, reliable ACK/expiry counters, and suppress stale replayed cmd=3 responses. No gameplay state or replay timing changed.
+- Missing cmd=3 echo is the leading concrete suspect for 999+; replay bursts remain a possible secondary contributor, not yet ruled out.
+- Test run 53117360131 passed on the first patch; follow-up test 53117480459 and newer candidate builds are in progress. No device match log exists yet.
+- Do not start ammo testing until a match log provides cmd=3 send/echo evidence and final reliable ACK counts. See docs/research/139-udp-ping-rtt-ack-diagnostics.md.
