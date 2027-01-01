@@ -3259,3 +3259,19 @@ This candidate is based on the known-good Build #55 APK (base SHA 1efb0d2e134081
 Run #235 disassembly confirms command-3 response callback UekDT_u_jju_u007FWs at 0x00AEAFE4, registered at callsite 0x00AD8C34. It reads response SendTickCount at +0x08 and passes it to GCommon.PingCounter.PushPingPack(int) at 0x01A8C9B0. Run #236 adds PingCounter internals for exact RTT calculation.
 
 For device validation, compare client cmd=3 send count with count of `UDP PING cmd=3` lines in srv139.log (previous bad match had 87 client sends). Server lines report client tick and server receive/echo/turnaround; server_turnaround_ms is not true client RTT. Read actual ping from the client display/log. Reconcile reliable_sent/acked/pending/expired counts and expiry logs. Ammo remains on hold.
+
+
+## 2027-01-01 — Device-confirmed UDP ping fix and ammo gate lifted
+
+User tested the correct incremental candidate #201. Device ping now displays approximately 17–18 ms (previously 999+). Device log review reports 95 live command-3 echoes and ~0.1–0.2 ms server-side turnaround. Ping fix is accepted.
+
+Reliable counters are in `srv139.log` at `/sdcard/Android/data/com.tech.barbosa/files/srv139.log` and, where available, `/sdcard/Download/srv139.log`. Search for:
+- `UDP ACK cleared=...` (only ACK batches that remove at least one pending sequence are currently logged)
+- `UDP RELIABLE expired ...`
+- `UDP <stage> replay finished ... reliable_sent=... reliable_acked=... reliable_pending=... reliable_expired=...`
+
+The user reports these counters were not visible in the log they reviewed. This is not evidence of failed ACKs: zero-clear ACKs are intentionally silent, and replay-finished counters appear only when the stream sender reaches its end. If still absent, investigate the full active log and whether the replay finished or failed. Add unconditional ACK-received diagnostics in a later diagnostic-only update if needed.
+
+Correction: tested command-101 profile rewrite shortened decrypted payload 555 -> 554 bytes; encrypted wire length remained 580 bytes and CRC7 changed/validated. Device accepted it. Earlier wording that payload length was preserved was wrong. See `docs/research/139-udp-ping-rtt-ack-diagnostics.md`.
+
+Ammo test is now authorized in principle, but do not decrement on command 104 merely because it is named START_FIRE: the DTO represents a fire-state transition (READY/FIRE), not yet proven one packet per projectile. Before the one-shot candidate, prove the discrete shot event and command-207 payload/encryption/sequence contract. Keep the candidate to one validated shot, one clip decrement, one command-207 send, and suppression only of recorded command-207 updates for that weapon. Keep ping diagnostics and the profile rewrite unchanged. Keep Step 1 at +3000 ms.
