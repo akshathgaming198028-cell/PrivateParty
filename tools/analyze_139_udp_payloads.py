@@ -223,6 +223,8 @@ def analyze_phase(stream, key, captured_uids=None):
     captured_uid_bytes = struct.pack("<Q", captured_uid) if captured_uid is not None else None
     identity_match_total = 0
     identity_any_offset_total = 0
+    compact_id_counts = {}
+    compact_id_packet_counts = {}
     for delta_ms, raw in stream:
         if len(raw) < 5:
             continue
@@ -231,10 +233,20 @@ def analyze_phase(stream, key, captured_uids=None):
 
         # Full-stream audit: decrypt every packet, not only the three structural
         # samples retained below. Count only exact leading UInt64 byte matches.
-        if captured_uid_bytes is not None:
+        if captured_uid_bytes is not None or command in (101, 107, 143):
             try:
                 audited = parse_udp_packet(raw, key)
                 payload = audited["payload"]
+                compact_id = None
+                if command == 101 and len(payload) >= 12:
+                    compact_id = int.from_bytes(payload[8:12], "little")
+                elif command in (107, 143) and len(payload) >= 4:
+                    compact_id = int.from_bytes(payload[:4], "little")
+                if compact_id is not None:
+                    by_command = compact_id_counts.setdefault(str(command), {})
+                    key_text = str(compact_id)
+                    by_command[key_text] = by_command.get(key_text, 0) + 1
+                    compact_id_packet_counts[str(command)] = compact_id_packet_counts.get(str(command), 0) + 1
                 if payload[:8] == captured_uid_bytes:
                     identity_matches[command] = identity_matches.get(command, 0) + 1
                     identity_match_total += 1
@@ -269,6 +281,7 @@ def analyze_phase(stream, key, captured_uids=None):
                 "send_option": parsed["send_option"],
                 "flags": parsed["flags"],
                 "sequence_id": parsed["sequence_id"],
+                "order_id": parsed["order_id"],
                 "payload_sha256": hashlib.sha256(payload).hexdigest(),
                 "protobuf_shape": find_proto_shape(payload),
             }
@@ -304,6 +317,11 @@ def analyze_phase(stream, key, captured_uids=None):
             for command, positions in sorted(identity_any_offset_positions.items())
         },
         "identity_audit_decode_error_counts": dict(sorted(identity_decode_errors.items())),
+        "compact_player_id_counts": {
+            command: dict(sorted(values.items(), key=lambda item: int(item[0])))
+            for command, values in sorted(compact_id_counts.items(), key=lambda item: int(item[0]))
+        },
+        "compact_player_id_packet_counts": dict(sorted(compact_id_packet_counts.items(), key=lambda item: int(item[0]))),
         "samples": {str(k): v for k, v in sorted(samples.items())},
         "decode_errors": {str(k): v for k, v in sorted(decode_errors.items())},
     }
