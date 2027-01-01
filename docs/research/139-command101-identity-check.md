@@ -282,3 +282,8 @@ Build #54 has now been tested on device. The authenticated session UID matches t
 Build #55 changes only command-101 profile fields to the persisted local nickname, avatar ID (Adam fallback 102000004) and clothing IDs. It preserves the current MajorLogin UID, QWi 16777217, commands 107/143 and Step 1 +3000 ms. Test #592, profile dry-run #40 and full APK Build #55 passed. Artifact ID 18389055969; ZIP SHA-256 6579f47fb4e2e4c2e1ca0d1a8a612999949729a3058f0b8a1b55354239d94337; signed APK SHA-256 1efb0d2e1340814519f5eb8be797ffe07faf290cef67220238092bf5f1f7dd1c. Await Build #55 device test and srv139.log.
 
 The subsequent PvE gameplay message map is documented separately in `docs/research/139-pve-gameplay-message-map.md`; it does not change the command-101 ownership conclusion.
+
+
+## Build #55 scope clarification — 2027-01-01
+
+The candidate rewrites nickname, avatar ID, skin colour and clothing IDs in command 101. It leaves avatar skills and the weapon-skin-pair list unchanged, and does not alter the separate Zombie PvE main-weapon selection state (equipment.pve_primary_weapon / loadouts). The main-weapon selection flow is pre-match and separate from command 101; bat and USP are fixed slots and MP5 is the default main weapon. Build #55 device validation should focus on nickname/avatar/clothes; weapon selection is a separate investigation.

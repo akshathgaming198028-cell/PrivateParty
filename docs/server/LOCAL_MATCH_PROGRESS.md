@@ -3216,3 +3216,12 @@ Build #55 changes only command-101 profile fields to the persisted local nicknam
 The direct Zombie PvE message map is in `docs/research/139-pve-gameplay-message-map.md`. Inputs: 104/105 fire, 133/134 reload, 253 PvE damage; ammo state: 207; damage feedback: 432; AI death: 419; round: 431; match end: 103. The captured command-103 result is TimeOut (enum 3), and it arrives 12.8 seconds before the stream's final packet. No gameplay logic has been added.
 
 Next: test Build #55 and provide srv139.log. Then design the local authoritative PvE state engine; do not start gameplay implementation until the profile test is confirmed and the user authorizes that phase. Preserve +3000 ms Step 1 and command-101 ownership/QWi invariants.
+
+
+## 2027-01-01 — PvE serializer follow-up (#232)
+
+Run #232 disassembled the command serializers and ammo helper. Command 104's _C_BTOw_Serialize writes four 32-bit fields (QWi, weapon ID, tick, READY/FIRE state); command 133's Zaf_MKF_Serialize writes QWi, reload-duration float and weapon ID. Command 134's BDVMLj__Serialize writes QWi, int and uint (12 bytes). The captured command-105 payload is 14 bytes, so its last two bytes remain unexplained and must not be treated as padding.
+
+Command 207's PlayerNetwork.SyncWeaponAmmoInClip passes the two DTO uints at +0x0C/+0x10 to _BB_wuZ_lu0080_Ek_l at 0x01609608. Capture samples (weapon 100001, ammo 48) and (weapon 100009, ammo 20) strongly identify these as weapon ID and magazine count; the message has no separate reserve-ammo field. Command 253's serializer is confirmed as hSwTHu007FP_Serialize at 0x02251C4C.
+
+Build #55 profile scope: nickname/avatar/skin colour/clothes only; it leaves skills and weapon-skin pairs unchanged and does not alter the separate PvE main-weapon selection. Bat and USP are fixed; MP5 is the default main weapon. Run #233 is pending to close the production command-handler MethodInfo mapping. No gameplay logic changed.

@@ -2247,3 +2247,12 @@ Build #55 is the profile-only candidate: command 101 now takes nickname, avatar 
 The direct PvE message map is now documented in `docs/research/139-pve-gameplay-message-map.md`. Key findings: client fire/reload inputs are commands 104/105/133/134; the detailed PvE hit report is command 253; server magazine updates are command 207; damage feedback is command 432; zombie deaths are command 419; round updates are 431; and match termination is explicit command 103. Command 103's first payload byte is MatchEndType (PVEWin=1, PlayerDead=2, TimeOut=3); the captured 03 02 00 is TimeOut with secondary ushort 2. The server stream continues about 12.8 seconds after command 103, so return-to-menu is not stream exhaustion.
 
 No gameplay logic has been implemented. The next action is to device-test Build #55 and send srv139.log. After that, proceed to design the local authoritative PvE state engine from the mapped inputs/results; do not replay captured ammo/damage/AI-death/match-end outcomes as live gameplay. Full field and handler-edge limits are recorded in the research document.
+
+
+## 2027-01-01 — PvE serializer follow-up (#232)
+
+Run #232 disassembled the command serializers and ammo helper. Command 104's _C_BTOw_Serialize writes four 32-bit fields (QWi, weapon ID, tick, READY/FIRE state); command 133's Zaf_MKF_Serialize writes QWi, reload-duration float and weapon ID. Command 134's BDVMLj__Serialize writes QWi, int and uint (12 bytes). The captured command-105 payload is 14 bytes, so its last two bytes remain unexplained and must not be treated as padding.
+
+Command 207's PlayerNetwork.SyncWeaponAmmoInClip passes the two DTO uints at +0x0C/+0x10 to _BB_wuZ_lu0080_Ek_l at 0x01609608. Capture samples (weapon 100001, ammo 48) and (weapon 100009, ammo 20) strongly identify these as weapon ID and magazine count; the message has no separate reserve-ammo field. Command 253's serializer is confirmed as hSwTHu007FP_Serialize at 0x02251C4C.
+
+Build #55 profile scope: nickname/avatar/skin colour/clothes only; it leaves skills and weapon-skin pairs unchanged and does not alter the separate PvE main-weapon selection. Bat and USP are fixed; MP5 is the default main weapon. Run #233 is pending to close the production command-handler MethodInfo mapping. No gameplay logic changed.

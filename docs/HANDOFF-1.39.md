@@ -136,3 +136,8 @@ This file is the full handoff. The same content is also available as a downloada
 ## 2027-01-01 latest handoff checkpoint
 
 Build #54 device validation confirms local ownership, camera follow and responsive controls. Build #55 is a profile-only candidate and still needs device validation. It uses saved nickname/avatar/clothes in command 101 while preserving session UID, QWi, commands 107/143 and Step 1 +3000 ms. The direct PvE fire/reload/damage/ammo/AI-death/match-end map is recorded in `docs/research/139-pve-gameplay-message-map.md`. No authoritative gameplay logic has been implemented; next action is Build #55 device test and log review.
+
+
+## 2027-01-01 serializer follow-up
+
+Command 207 magazine sync is now traced through PlayerNetwork.SyncWeaponAmmoInClip to _BB_wuZ_lu0080_Ek_l; its last two uints are high-confidence weapon-ID and clip-ammo fields. Command 105 still has a 14-byte capture versus the 12-byte BDVMLj_ serializer and needs a final extension/variant trace. Build #55 changes identity/avatar/clothes only; main PvE weapon selection is a separate pre-match path. Details: docs/research/139-pve-gameplay-message-map.md.

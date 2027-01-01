@@ -43,6 +43,9 @@ Validation/build:
 
 Build #55 still needs device confirmation. It is not intended to make shooting, reload, ammo or kills authoritative.
 
+Build #55 scope clarification: the command-101 rewrite changes nickname, avatar ID, skin colour and clothes IDs only. It leaves avatar skills and the serialized weapon-skin-pair list unchanged; it also does not read the local profile's equipment.pve_primary_weapon, equipment.loadouts or equipment.weapon_skins. The 1.39 Zombie PvE menu's main-weapon choice is a separate pre-match flow: only the main weapon is selectable, while bat and USP are fixed; MP5 is the default main weapon. Therefore MP5/bat/USP appearing in Build #55 is not by itself a profile-sync failure and does not prove the separate main-weapon selection path is honored.
+
+
 ## Evidence provenance
 
 - Bidirectional direct-PvE extraction run #41, workflow ID `53108438888`, artifact ID `18388963965`, artifact SHA-256 `50028d476a7c1b196774b895e2641795323bb5a2a60adae77d5ec4700c204139`.
@@ -117,7 +120,7 @@ The sender constructs `BDVMLj_`, whose metadata fields are:
 - Integer state/weapon parameter at +0x0C.
 - uint state/ammo parameter at +0x10.
 
-The captured decrypted payload is 14 bytes. The sender/DTO relationship is confirmed, but the final two bytes are not yet reconciled with the declared DTO serialization. Do not hard-code a 12-byte parser or assume the trailing two bytes are padding.
+The captured decrypted payload is 14 bytes. Follow-up run #232 disassembled BDVMLj__Serialize at 0x02165CCC: it writes exactly three 32-bit fields (12 bytes: QWi, int, uint). The sender method uses BDVMLj_, but the observed command-105 wire payload is 14 bytes. The final two bytes are therefore not explained by this DTO serializer; there may be another sender variant or an extra extension. Do not hard-code a 12-byte parser or assume the tail is padding.
 
 Remote receive methods:
 - `PlayerNetwork.SyncStopFire()` at `0x0094AC4C`.
@@ -199,7 +202,7 @@ Sample command-207 payloads:
 - `00000000 a1860100 30000000`: first field 0, second field 100001, third field 48.
 - `00000000 a9860100 14000000`: first field 0, second field 100009, third field 20.
 
-The samples strongly indicate weapon ID and ammo-in-clip values in the last two fields, but the helper `lu0080_Ek_l` still needs its own disassembly before assigning final clip/reserve semantics. This is the server-originated magazine state that is currently replayed independently of the user's reload input.
+The samples strongly indicate weapon ID and ammo-in-clip values in the last two fields. Follow-up run #232 disassembled _BB_wuZ_lu0080_Ek_l at 0x01609608: PlayerNetwork.SyncWeaponAmmoInClip passes message +0x0C as the first argument and +0x10 as the second; the helper uses both to update the corresponding weapon/item object through a virtual method. Samples (100001, 48) and (100009, 20) identify the values as weapon ID and clip ammo with high confidence. The 12-byte DTO has no separate reserve-ammo field. The first QWi field (sample 0) is used earlier by the handler to resolve the player. This is the server-originated magazine state that is currently replayed independently of the user's reload input.
 
 ## Full-ammo command 248
 
@@ -281,3 +284,14 @@ The captured 104/105/133/134/253 client packets are evidence of inputs; the capt
 Test Build #55 and provide the new `srv139.log`. Verify local nickname, Adam avatar and saved clothes while confirming camera/controls still work. Expected replayed movement, fire, magazine and kills are not a Build-55 regression; this candidate changes profile identity only.
 
 After the Build-55 profile check, the message map is sufficient to plan the local authoritative PvE state engine. No gameplay logic has been added in this research pass. Preserve Step 1 at +3000 ms and the command-101 ownership/QWi invariants.
+
+
+## Serializer follow-up — run #232
+
+- Workflow run #232 / ID 53112907446, artifact 139-spawn-narrow-method-bodies, ID 18390953055, SHA-256 da378721c0874268a8632bcbb6e54597cc15f2335f3dfc566ea54b65650175fb.
+- _C_BTOw_Serialize at 0x01742C4C writes four 32-bit fields: QWi, weapon ID, tick and fire-state enum. This confirms the 16-byte command-104 request layout.
+- Zaf_MKF_Serialize at 0x01EBB37C writes QWi, float reload duration and weapon ID (12 bytes), confirming command 133.
+- BDVMLj__Serialize at 0x02165CCC writes QWi, int and uint (12 bytes), matching command 134 but not the 14-byte command-105 capture.
+- hSwTHu007FP_Serialize at 0x02251C4C confirms the command-253 field order and list serialization.
+- _BB_wuZ_lu0080_Ek_l at 0x01609608 is the ammo-state update helper used by command 207.
+- Registration-trace follow-up run #233 is pending to map the handler MethodInfo pointer to the production handler RVA; no gameplay logic changed.
